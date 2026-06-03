@@ -1,0 +1,698 @@
+% !TEX root = main.tex
+% ============================================================
+%  FMPDF — End of Studies Project Report
+%  Euromed University of Fes — ESIDE
+%  Academic Year 2025-2026
+% ============================================================
+\documentclass[12pt, a4paper, oneside]{report}
+
+% ── Encoding & Language ──────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+
+% ── Fonts ────────────────────────────────────────────────────
+\usepackage{mathptmx}         % Times New Roman (text + math)
+\usepackage{microtype}
+
+% ── Page Layout ──────────────────────────────────────────────
+\usepackage[
+  a4paper,
+  top=2.5cm, bottom=2.5cm,
+  left=3cm,  right=2.5cm,
+  headheight=16pt
+]{geometry}
+
+% ── Headers & Footers ────────────────────────────────────────
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.5pt}
+\fancyhead[L]{\small\nouppercase{\leftmark}}
+\fancyhead[R]{\small FMPDF Platform}
+\fancyfoot[C]{\thepage}
+
+% ── Colors ───────────────────────────────────────────────────
+\usepackage[dvipsnames, table]{xcolor}
+\definecolor{uemfblue}{RGB}{0, 84, 166}       % UEMF brand blue
+\definecolor{uemfteal}{RGB}{0, 163, 173}       % accent teal
+\definecolor{lightgray}{RGB}{245, 245, 245}
+\definecolor{codebg}{RGB}{248, 248, 248}
+\definecolor{darkgray}{RGB}{80, 80, 80}
+
+% ── Graphics & Figures ───────────────────────────────────────
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{wrapfig}
+\usepackage[labelfont=bf, font=small]{caption}
+\usepackage{subcaption}
+\graphicspath{{figures/}}
+
+% ── Tables ───────────────────────────────────────────────────
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+% ── Code Listings ────────────────────────────────────────────
+\usepackage{listings}
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  captionpos=b,
+  commentstyle=\color{OliveGreen},
+  frame=single,
+  framerule=0.5pt,
+  keywordstyle=\color{uemfblue}\bfseries,
+  numbers=left,
+  numberstyle=\tiny\color{darkgray},
+  rulecolor=\color{lightgray},
+  showstringspaces=false,
+  stringstyle=\color{BrickRed},
+  tabsize=2,
+  xleftmargin=15pt,
+  extendedchars=true,
+  literate=
+    {é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1
+    {à}{{\`a}}1 {â}{{\^a}}1
+    {ù}{{\`u}}1 {û}{{\^u}}1
+    {î}{{\^i}}1 {ï}{{\"i}}1
+    {ô}{{\^o}}1
+    {ç}{{\c{c}}}1
+    {É}{{\'E}}1 {È}{{\`E}}1
+    {À}{{\`A}}1 {Â}{{\^A}}1
+    {Ç}{{\c{C}}}1,
+}
+\lstdefinelanguage{docker}{
+  keywords={FROM,RUN,CMD,LABEL,EXPOSE,ENV,ADD,COPY,ENTRYPOINT,VOLUME,USER,WORKDIR,ARG,ONBUILD,STOPSIGNAL,HEALTHCHECK,SHELL,DEPENDS_ON,PORTS,VOLUMES,SERVICES,VERSION,IMAGE,BUILD,CONTAINER_NAME,RESTART,NETWORKS},
+  keywordstyle=\color{uemfblue}\bfseries,
+  sensitive=false,
+  morestring=[b]",
+  morecomment=[l]{\#},
+}
+
+% ── Hyperlinks ───────────────────────────────────────────────
+\usepackage[
+  colorlinks=true,
+  linkcolor=uemfblue,
+  citecolor=uemfteal,
+  urlcolor=uemfteal,
+  pdftitle={FMPDF - Intelligent Warehouse and Resource Management System},
+  pdfauthor={[Author Name]},
+  pdfsubject={End of Studies Project Report - UEMF ESIDE 2025-2026},
+]{hyperref}
+
+% ── Miscellaneous ────────────────────────────────────────────
+\usepackage{enumitem}
+\usepackage{amsmath, amssymb}
+\usepackage{pifont}
+\usepackage{mdframed}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins, breakable}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, shapes, positioning, fit, backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{pgfgantt}
+\usepackage{pdflscape}
+\usepackage{fontawesome5}
+\usepackage{setspace}
+\onehalfspacing               % 1.5 line spacing (school requirement)
+\usepackage{parskip}
+\setlength{\parskip}{6pt}
+\usepackage{emptypage}      % blank pages have no header/footer
+\usepackage{pdfpages}       % if you need to include external PDFs
+
+% ── Chapter / Section Styling ────────────────────────────────
+\usepackage{titlesec}
+% School rules: Chapter 16pt bold, Section 14pt bold,
+%               Subsection 12pt bold, Sub-sub 10pt bold run-in
+\titleformat{\chapter}[display]
+  {\normalfont\fontsize{16}{20}\selectfont\bfseries\color{uemfblue}}
+  {\chaptertitlename\ \thechapter}{10pt}
+  {\fontsize{16}{20}\selectfont\bfseries}
+\titlespacing{\chapter}{0pt}{-10pt}{20pt}
+
+\titleformat{\section}
+  {\normalfont\fontsize{14}{17}\selectfont\bfseries\color{uemfblue}}
+  {\thesection}{1em}{}
+
+\titleformat{\subsection}
+  {\normalfont\fontsize{12}{15}\selectfont\bfseries\color{darkgray}}
+  {\thesubsection}{1em}{}
+
+\titleformat{\subsubsection}[runin]
+  {\normalfont\fontsize{10}{12}\selectfont\bfseries\color{darkgray}}
+  {}{0pt}{}[.]
+
+\titleformat{\paragraph}[runin]
+  {\normalfont\fontsize{10}{12}\selectfont\itshape}
+  {}{0pt}{}[.]
+
+% ── Custom Boxes ─────────────────────────────────────────────
+\newtcolorbox{infobox}[1][]{
+  colback=uemfblue!5, colframe=uemfblue,
+  boxrule=0.5pt, arc=4pt,
+  title=#1, fonttitle=\bfseries,
+}
+\newtcolorbox{warningbox}[1][]{
+  colback=yellow!10, colframe=orange!70!black,
+  boxrule=0.5pt, arc=4pt,
+  title=#1, fonttitle=\bfseries,
+}
+
+% ── Glossary / Abbreviations ─────────────────────────────────
+\usepackage[acronym, toc]{glossaries}
+\makeglossaries
+
+% ── Quotes (required by biblatex with babel) ─────────────────
+\usepackage{csquotes}
+
+% ── Bibliography ─────────────────────────────────────────────
+\usepackage[
+  backend=biber,
+  style=ieee,
+  sorting=none
+]{biblatex}
+\addbibresource{bibliography.bib}
+
+% ── List of Tables / Figures Depth ───────────────────────────
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{2}   % Only section + subsection numbered (school rule)
+
+% ════════════════════════════════════════════════════════════
+\begin{document}
+
+% ── COVER PAGE ───────────────────────────────────────────────
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+  \newgeometry{top=1.5cm, bottom=1.5cm, left=2cm, right=2cm}
+  \begin{center}
+
+    % University logo — place uemf_logo.png in figures/
+    % Uncomment once you have the logo file:
+    % \includegraphics[width=4cm]{uemf_logo}\\[0.3cm]
+
+    {\color{uemfblue}\rule{\linewidth}{2pt}}\\[0.2cm]
+
+    {\Large\bfseries\color{uemfblue} EUROMED UNIVERSITY OF FES}\\[0.1cm]
+    {\large\bfseries\color{uemfblue} EUROMED SCHOOL OF DIGITAL ENGINEERING}\\
+    {\large\bfseries\color{uemfblue} AND ARTIFICIAL INTELLIGENCE}\\[0.3cm]
+
+    {\color{uemfblue}\rule{\linewidth}{0.5pt}}\\[0.5cm]
+
+    {\normalsize\bfseries Academic Year 2025--2026}\\[0.2cm]
+    {\normalsize\bfseries State Engineering Cycle in Computer Science}\\[0.4cm]
+
+    \begin{tcolorbox}[
+      colback=lightgray, colframe=uemfblue,
+      boxrule=1pt, arc=6pt,
+      width=0.9\textwidth,
+    ]
+      \centering
+      {\large\bfseries END OF STUDIES PROJECT}\\[0.3cm]
+      {\Huge\bfseries\color{uemfblue}
+        FMPDF --- Intelligent Warehouse\\[0.2cm]
+        and Resource Management System\\[0.1cm]
+      }
+      {\large\color{darkgray}
+        Design and Implementation of a Full-Stack\\
+        Data Engineering Platform for Institutional Resource Management
+      }
+    \end{tcolorbox}
+
+    \vspace{0.8cm}
+    {\normalsize\bfseries Presented by:}\\[0.15cm]
+    {\large \textbf{[Your First \& Last Name]}}\\[1cm]
+
+    % Bottom info box — supervisor / jury
+    \begin{tcolorbox}[
+      colback=white, colframe=uemfblue!50,
+      boxrule=0.5pt, arc=4pt,
+      width=0.9\textwidth,
+    ]
+      \begin{tabular}{@{}p{0.45\textwidth}p{0.45\textwidth}@{}}
+        \textbf{Supervised by:}           & \textbf{Company Supervisor:}\\
+        Prof.\ Zakariae ALAMI MERROUNI    & Mr/Ms \_\_\_\_\_\_\_\_\_\_\_\_\\[0.4cm]
+        \textbf{Defended in:} \_\_\_\_\_  & \textbf{Hosting Institution:}\\
+                                          & FMPDF --- F\`{e}s\\[0.4cm]
+        \multicolumn{2}{@{}l}{\textbf{Jury Members:} \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_}\\
+      \end{tabular}
+    \end{tcolorbox}
+
+    \vfill
+    {\color{uemfblue}\rule{\linewidth}{2pt}}\\[0.1cm]
+    {\scriptsize
+      Universit\'{e} Euromed de F\`{e}s $\cdot$ Route de Mekn\`{e}s (Rond-Point de Bensouda), 30\,000 F\`{e}s --- MAROC\\
+      T\'{e}l: +212 (0)5 38 90 32 19 $\cdot$ Fax: +212 (0)5 38 90 31 38 $\cdot$ www.ueuromed.org
+    }
+
+  \end{center}
+  \restoregeometry
+\end{titlepage}
+
+% ── FRONT MATTER ─────────────────────────────────────────────
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+\pagestyle{plain}
+
+% Blank verso page (professional standard)
+\cleardoublepage
+
+% ── Acknowledgements ─────────────────────────────────────────
+\chapter*{Acknowledgements}
+\addcontentsline{toc}{chapter}{Acknowledgements}
+
+I would like to express my sincere gratitude to \textbf{Prof.\ Zakariae Alami Merrouni} for his
+invaluable guidance, constructive feedback, and continuous support throughout this project.
+His expertise in data engineering and software architecture was instrumental in shaping the
+direction of this work.
+
+I extend my thanks to the faculty and staff of the \textbf{Euromed School of Digital Engineering
+and Artificial Intelligence} at Euromed University of F\`{e}s for providing the academic environment
+and resources that made this project possible.
+
+I am grateful to the \textbf{Faculty of Medicine, Pharmacy, and Dental Medicine of F\`{e}s (FMPDF)}
+for welcoming this project and for the institutional context that motivated its design.
+
+Finally, I thank my family and friends for their unwavering encouragement and patience throughout
+this intensive period of study and development.
+
+\cleardoublepage
+
+% ── Abstract ─────────────────────────────────────────────────
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+This report presents the design and implementation of \textbf{FMPDF}, an intelligent warehouse and
+resource management platform developed for the Faculty of Medicine, Pharmacy, and Dental Medicine
+of F\`{e}s. The platform addresses critical shortcomings in the institution's existing resource
+management workflow, which relied on disconnected paper forms, handwritten delivery receipts, and
+ad-hoc spreadsheets with no centralized traceability.
+
+The system is architected as a full-stack data engineering platform built on \textbf{Django REST
+Framework}, \textbf{React 18}, \textbf{PostgreSQL 15}, \textbf{Redis 7}, and \textbf{Celery 5},
+deployed via Docker Compose. At its core lies a multi-stage \textbf{ETL pipeline} that ingests
+procurement documents (PDF and Excel), extracts structured data through rule-based parsing, routes
+extracted items through a staging and validation zone, and commits approved records to the
+warehouse catalog with full audit traceability.
+
+Key contributions include: a staged import pipeline with quarantine and human-in-the-loop
+validation; an immutable stock movement ledger inspired by event sourcing; asynchronous distributed
+processing via named Celery queues; an append-only audit trail; and an AI conversational assistant
+proof-of-concept that enables natural language querying of live warehouse data using a locally
+hosted large language model (Ollama + Mistral 7B).
+
+\bigskip
+\noindent\textbf{Keywords:} Data Engineering, ETL Pipeline, Warehouse Management System,
+Django REST Framework, Celery, Event Sourcing, Audit Trail, Local LLM, Ollama, Mistral.
+
+\cleardoublepage
+
+% ── Résumé (French) ──────────────────────────────────────────
+\chapter*{R\'{e}sum\'{e}}
+\addcontentsline{toc}{chapter}{R\'{e}sum\'{e}}
+
+Ce rapport pr\'{e}sente la conception et l'impl\'{e}mentation de \textbf{FMPDF}, une plateforme intelligente
+de gestion des stocks et des ressources d\'{e}velopp\'{e}e pour la Facult\'{e} de M\'{e}decine, de Pharmacie et de
+M\'{e}decine Dentaire de F\`{e}s. La plateforme r\'{e}pond aux lacunes de l'existant : formulaires papier
+fragment\'{e}s, bons de livraison manuscrits, tableurs Excel d\'{e}connect\'{e}s et absence totale de tra\c{c}abilit\'{e}.
+
+Le syst\`{e}me est con\c{c}u comme une plateforme de \textit{data engineering} full-stack reposant sur
+\textbf{Django REST Framework}, \textbf{React 18}, \textbf{PostgreSQL 15}, \textbf{Redis 7} et
+\textbf{Celery 5}, d\'{e}ploy\'{e}e via Docker Compose. Son c\oe{}ur est un pipeline \textbf{ETL multi-\'{e}tapes}
+qui ing\`{e}re des documents d'achat (PDF et Excel), en extrait des donn\'{e}es structur\'{e}es par analyse
+\`{a} base de r\`{e}gles, les achemine via une zone de staging et de validation, puis les int\`{e}gre dans le
+catalogue du magasin avec une tra\c{c}abilit\'{e} compl\`{e}te.
+
+\bigskip
+\noindent\textbf{Mots-cl\'{e}s :} G\'{e}nie des donn\'{e}es, Pipeline ETL, Gestion de Stock, Django REST
+Framework, Celery, Event Sourcing, Journal d'audit, LLM local, Ollama, Mistral.
+
+\cleardoublepage
+
+% ── List of Figures ──────────────────────────────────────────
+\listoffigures
+\addcontentsline{toc}{chapter}{List of Figures}
+\cleardoublepage
+
+% ── List of Tables ───────────────────────────────────────────
+\listoftables
+\addcontentsline{toc}{chapter}{List of Tables}
+\cleardoublepage
+
+% ── List of Abbreviations ────────────────────────────────────
+\chapter*{List of Abbreviations}
+\addcontentsline{toc}{chapter}{List of Abbreviations}
+
+\begin{longtable}{@{}L{3.5cm} L{10cm}@{}}
+\toprule
+\textbf{Abbreviation} & \textbf{Definition} \\
+\midrule
+\endhead
+API     & Application Programming Interface \\
+BC      & Bon de Commande (Purchase Order) \\
+CORS    & Cross-Origin Resource Sharing \\
+CRUD    & Create, Read, Update, Delete \\
+DRF     & Django REST Framework \\
+ETL     & Extract, Transform, Load \\
+FMPDF   & Facult\'{e} de M\'{e}decine, Pharmacie et M\'{e}decine Dentaire de F\`{e}s \\
+HTTP    & Hypertext Transfer Protocol \\
+JSON    & JavaScript Object Notation \\
+JWT     & JSON Web Token \\
+LLM     & Large Language Model \\
+MCD     & Mod\`{e}le Conceptuel de Donn\'{e}es \\
+MLD     & Mod\`{e}le Logique de Donn\'{e}es \\
+ORM     & Object-Relational Mapping \\
+PFE     & Projet de Fin d'\'{E}tudes (End of Studies Project) \\
+POC     & Proof of Concept \\
+RBAC    & Role-Based Access Control \\
+REST    & Representational State Transfer \\
+SPA     & Single Page Application \\
+SQL     & Structured Query Language \\
+TTL     & Time to Live \\
+UEMF    & Universit\'{e} Euromed de F\`{e}s \\
+UI      & User Interface \\
+UML     & Unified Modeling Language \\
+URL     & Uniform Resource Locator \\
+\bottomrule
+\end{longtable}
+
+\cleardoublepage
+
+% ── Table of Contents ────────────────────────────────────────
+\tableofcontents
+\cleardoublepage
+
+% ── General Introduction ─────────────────────────────────────
+\chapter*{General Introduction}
+\addcontentsline{toc}{chapter}{General Introduction}
+\markboth{General Introduction}{General Introduction}
+
+Public institutions such as the \textbf{Faculty of Medicine, Pharmacy, and Dental Medicine
+of F\`{e}s (FMPDF)} generate continuous flows of procurement, stock, and logistics data that
+demand structured, traceable management systems. The FMPDF warehouse (\textit{Magasin})
+currently operates with a partial IT system that covers consumable acquisition and basic stock
+tracking, but leaves inventory management, order processing, resource allocation, and reporting
+entirely manual. This hybrid approach creates concrete operational limits: inefficiency in
+procurement coordination, lack of traceability across resource movements, poor resource
+optimization, and the absence of any real-time decision support. Digitizing and automating the
+complete warehouse lifecycle is therefore not a technical exercise but a direct institutional
+necessity.
+
+The warehouse lifecycle at FMPDF is structured around four operational phases that together
+define the problem this project addresses. The first phase, \textit{Entr\'{e}es}, covers all
+procurement and physical reception: resources enter the warehouse through three channels ---
+March\'{e} (framework contracts), Bon de Commande (purchase orders), and Don (donations) ---
+coordinated between the Service \'{E}conomique, which manages ordering, tracking, and payment,
+and the Magasin, which handles physical reception and system entry. The second phase,
+\textit{Sorties}, encompasses the expression of resource needs by service heads, laboratory
+directors, and teaching staff, a process currently conducted orally, by email, or through paper
+administrative requests with no digital workflow and no audit trail. The third phase,
+\textit{Suivis}, concerns the ongoing tracking of stock movements, inventory states, and
+resource assignments, which today is only partially computerised with no centralized visibility.
+Finally, the fourth phase, \textit{Statistiques}, requires the production of consumption and
+procurement reports, an effort that currently demands slow manual cross-referencing of paper
+records with no automated analytics, as illustrated in Figure~\ref{fig:magasin-flow}.
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{magasin_flowchart.png}
+  \vspace{0.3cm}
+  \caption{Operational workflow of the FMPDF warehouse service
+  (\textit{Magasin}) --- resource flows between internal and external
+  actors (source: FMPDF)}
+  \label{fig:magasin-flow}
+\end{figure}
+
+This end-of-studies project responds directly to these four operational limitations by designing
+and implementing \textbf{FMPDF}, a full-stack data engineering platform that digitizes and
+automates the complete warehouse lifecycle across all four phases. For \textit{Entr\'{e}es},
+the platform introduces an automated ETL pipeline that ingests procurement documents in PDF and
+Excel formats, extracts their content using rule-based parsers, and commits approved items to a
+unified catalog after staged human validation. For \textit{Sorties}, a structured digital demand
+workflow replaces the existing oral and paper-based process; for \textit{Suivis}, real-time stock
+tracking and an immutable movement ledger replace manual reconciliation; and for
+\textit{Statistiques}, an automated dashboard with live KPI endpoints eliminates manual
+reporting. As an additional contribution, a proof-of-concept AI conversational assistant powered
+by a locally hosted large language model enables the Gestionnaire to query live warehouse data
+in natural language, without writing SQL.
+
+\subsection*{The Four Operational Phases}
+The platform covers the complete warehouse lifecycle across four phases:
+\begin{enumerate}
+  \item \textbf{Entr\'{e}es} (Procurement \& Reception) --- PDF/Excel import pipeline, staging,
+        and catalog commitment, covering the three procurement channels: March\'{e}, Bon de
+        Commande, and Don. Previously, each document required full manual re-entry into the
+        warehouse system with no extraction automation or staging validation.
+  \item \textbf{Sorties} (Demand \& Delivery) --- digital demand workflow, d\'{e}charge
+        generation, and signature tracking, replacing the existing oral and paper-based request
+        process. Previously, there was no digital record of who requested what, when, or on
+        whose authority.
+  \item \textbf{Suivis} (Tracking) --- real-time stock levels, inventory instance lifecycle,
+        and an append-only audit trail attributing every change to a specific authenticated
+        user. Previously, stock states were only known after a manual physical count.
+  \item \textbf{Statistiques} (Reporting) --- live dashboards, KPI endpoints, and automated
+        periodic reports covering procurement flows and consumption analytics. Previously,
+        generating a stock bilan required days of manual spreadsheet cross-referencing.
+\end{enumerate}
+
+\subsection*{Data Engineering Orientation}
+This project is framed as a data engineering problem. The procurement import workflow is
+effectively a real institutional data pipeline with extraction, transformation, validation, staging,
+and loading stages. The platform also implements event sourcing principles (immutable movement
+ledger), append-only audit logs, and asynchronous distributed processing via Celery workers.
+
+\subsection*{Report Structure}
+
+This report is organized into five chapters that follow the natural progression from context
+to implementation to evaluation.
+
+\textbf{Chapter~1} establishes the institutional context of the project: the FMPDF organization,
+the HAIM Center, the existing system and its shortcomings, and the Scrum-based methodology
+followed throughout development.
+
+\textbf{Chapter~2} is the core data engineering chapter. It presents the complete system
+analysis, the full ETL pipeline architecture, the database design across 30 models, and the
+data governance and integrity mechanisms.
+
+\textbf{Chapter~3} details the technical implementation: the six-step import pipeline,
+asynchronous distributed processing via Celery, the stock event engine, and the automated
+d\'{e}charge generation system.
+
+\textbf{Chapter~4} addresses the operational concerns of engineering maturity: containerized
+deployment, testing strategy, performance optimization, and security.
+
+\textbf{Chapter~5} presents the results and looks forward: measurable improvements over the
+existing system, the AI conversational assistant proof-of-concept, a technical evaluation,
+and perspectives for future evolution.
+
+\cleardoublepage
+
+% ════════════════════════════════════════════════════════════
+%  MAIN MATTER
+% ════════════════════════════════════════════════════════════
+\pagenumbering{arabic}
+\pagestyle{fancy}
+
+\input{chapters/chapter1}
+\input{chapters/chapter2}
+\input{chapters/chapter3}
+\input{chapters/chapter4}
+\input{chapters/chapter5}
+
+% ── General Conclusion ───────────────────────────────────────
+\chapter*{General Conclusion}
+\addcontentsline{toc}{chapter}{General Conclusion}
+\markboth{General Conclusion}{General Conclusion}
+
+This project delivered a complete, production-ready data engineering platform for institutional
+warehouse management. Starting from a fully paper-based process with no digital traceability,
+the FMPDF platform introduces a structured ETL pipeline, immutable event ledger, asynchronous
+distributed processing, role-based access control, and automated PDF reporting.
+
+The platform's most technically significant contribution is the \textbf{multi-stage import
+pipeline}: procurement documents in PDF and Excel format are ingested, parsed by deterministic
+rule-based extractors, quarantined in a staging zone for human review, and committed to the catalog
+only after gestionnaire validation. This design deliberately avoids full automation in favor of
+\textit{human-in-the-loop} validation, which is appropriate for institutional data where
+misclassified items carry real operational consequences.
+
+A second key contribution is the \textbf{AI conversational assistant proof-of-concept}: a
+lightweight natural language interface that allows gestionnaires to query live warehouse data
+using a locally hosted LLM (Ollama + Mistral 7B), with no data leaving the institution's
+infrastructure. This demonstrates a viable path toward semantic access to pipeline outputs.
+
+\subsection*{Technical Achievements}
+\begin{itemize}
+  \item Full-stack platform: Django REST Framework + React 18 + PostgreSQL 15 + Redis + Celery
+  \item Six-step ETL pipeline with staging, validation, and audit trail
+  \item Immutable stock movement ledger (event sourcing pattern)
+  \item Asynchronous distributed processing across three named Celery queues
+  \item Role-based access control for four distinct actor profiles
+  \item Automated d\'{e}charge generation (reportlab + openpyxl)
+  \item AI conversational assistant POC (Ollama + Mistral 7B, local inference)
+  \item Fully containerized deployment via Docker Compose
+\end{itemize}
+
+\subsection*{Limitations and Future Work}
+The current system uses deterministic regex-based extraction. Future versions should incorporate
+NLP-based entity extraction for more robust procurement document parsing. The AI assistant POC
+is limited to a small set of intent patterns; a full implementation would benefit from a
+vector-search RAG pipeline. Longer-term perspectives include a data warehouse layer, BI dashboards,
+predictive stock forecasting, and Apache Kafka for real-time event streaming.
+
+This project demonstrated that a well-architected data engineering platform can transform a
+fragmented paper-based institutional workflow into a reliable, traceable, and automated system ---
+while remaining grounded in the practical constraints of a public institution's deployment
+environment.
+
+\cleardoublepage
+
+% ── Glossary (add \newglossaryentry / \newacronym in preamble) ─
+\printglossaries
+
+% ── Bibliography ─────────────────────────────────────────────
+\printbibliography[heading=bibintoc, title={Bibliography}]
+\cleardoublepage
+
+% ── Annexes ──────────────────────────────────────────────────
+\appendix
+\chapter{Docker Compose Configuration}
+\label{annex:docker}
+
+The complete \texttt{docker-compose.yml} configuration for the six-container deployment
+is provided below for reference.
+
+\begin{lstlisting}[language=docker, caption={docker-compose.yml --- Full service topology}]
+version: "3.9"
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./backend:/app
+      - media_data:/app/media
+    ports:
+      - "8000:8000"
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  celery_worker:
+    build: ./backend
+    command: celery -A config worker -Q ocr,pdf,alerts -l info
+    volumes:
+      - ./backend:/app
+      - media_data:/app/media
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
+  celery_beat:
+    build: ./backend
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    env_file: .env
+    depends_on:
+      - celery_worker
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  media_data:
+\end{lstlisting}
+
+% ── API Endpoint Reference ───────────────────────────────────
+\chapter{API Endpoint Reference}
+\label{annex:api}
+
+\begin{longtable}{@{}L{4cm} L{2cm} L{4cm} L{4cm}@{}}
+\toprule
+\textbf{Endpoint} & \textbf{Method} & \textbf{Permission} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{/api/users/login/}         & POST   & Public             & Obtain JWT tokens \\
+\texttt{/api/users/me/}            & GET    & Authenticated      & Current user profile \\
+\texttt{/api/resources/stocks/}    & GET    & Gestionnaire/Admin & Stock levels list \\
+\texttt{/api/procurement/marches/} & GET,POST & Gest/Financi\`{e}re & March\'{e}s management \\
+\texttt{/api/procurement/imports/} & POST   & Financi\`{e}re/Gest & Upload document \\
+\texttt{/api/requests/demandes/}   & GET,POST & Authenticated    & Demand workflow \\
+\texttt{/api/decharge/decharges/}  & GET,POST & Gestionnaire     & D\'{e}charge management \\
+\texttt{/api/chat/query/}          & POST   & Authenticated      & AI assistant query \\
+\texttt{/api/reporting/dashboard/} & GET    & Gestionnaire/Admin & KPI dashboard \\
+\bottomrule
+\caption{Key API endpoints}
+\end{longtable}
+
+% ── Database Entity Summary ──────────────────────────────────
+\chapter{Database Entity Summary}
+\label{annex:db}
+
+\begin{longtable}{@{}L{3.5cm} L{2.5cm} L{7.5cm}@{}}
+\toprule
+\textbf{Model} & \textbf{App} & \textbf{Purpose} \\
+\midrule
+\endhead
+Utilisateur       & users       & Custom auth user with RBAC \\
+Role              & users       & Four application roles \\
+Service           & users       & Organizational department unit \\
+Ressource         & resources   & Catalog item definition \\
+Stock             & resources   & Aggregate quantity ledger (consumables) \\
+InstanceRessource & resources   & Per-unit asset tracking \\
+MouvementStock    & resources   & Immutable movement ledger \\
+MarcheBC          & procurement & Procurement contract / purchase order \\
+ImportExcelBC     & procurement & Import session tracker \\
+StagingItem       & procurement & Quarantine row for extracted data \\
+LotArticle        & procurement & Committed procurement line \\
+Demande           & requests    & Service resource demand \\
+Decharge          & decharge    & Delivery receipt document \\
+SignatureDecharge  & decharge   & Physical signature record \\
+RetourMateriel    & returns     & Material return processing \\
+JournalAudit      & alerts      & Append-only audit trail \\
+Notification      & alerts      & In-app notification \\
+\bottomrule
+\caption{Core database models by application}
+\end{longtable}
+
+\end{document}

@@ -1,0 +1,343 @@
+% ============================================================
+%  CHAPTER 4 — Deployment, Testing, and Performance Optimization
+% ============================================================
+\chapter{Deployment, Testing, and Performance Optimization}
+\label{chap:deployment}
+
+\begin{infobox}[Chapter Overview]
+This chapter demonstrates engineering maturity in the areas of infrastructure, testing, and
+quality. It covers the Dockerized deployment topology, the startup orchestration strategy,
+the testing approach across backend, frontend, and integration levels, database and async
+performance optimizations, security measures, and monitoring reliability patterns.
+\end{infobox}
+
+% ─────────────────────────────────────────────────────────────
+\section{Dockerized Infrastructure}
+\label{sec:docker}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Containerization Strategy}
+
+The FMPDF platform is fully containerized using Docker and Docker Compose~\cite{docker2024}. Each service runs in
+an isolated container with its own filesystem, network namespace, and resource constraints. This
+approach provides:
+
+\begin{itemize}
+  \item \textbf{Reproducibility}: The development environment is identical to the deployment
+    environment, eliminating ``works on my machine'' issues.
+  \item \textbf{Service isolation}: A failure in the Celery worker does not affect the Django
+    API server or the PostgreSQL database.
+  \item \textbf{Independent scalability}: Celery worker containers can be horizontally scaled
+    by adding replicas to the \texttt{celery\_worker} service, with each queue
+    (\texttt{ocr}, \texttt{pdf}, \texttt{alerts}) independently configurable.
+  \item \textbf{Simplified onboarding}: A new developer can start the full stack with a single
+    \texttt{docker-compose up -d} command.
+\end{itemize}
+
+\subsection{Persistent Volumes}
+
+Two named Docker volumes ensure data survives container restarts and rebuilds:
+
+\begin{table}[H]
+\centering
+\caption{Docker named volumes}
+\label{tab:volumes}
+\begin{tabular}{@{}L{3.5cm} L{3cm} L{6.5cm}@{}}
+\toprule
+\textbf{Volume} & \textbf{Mount point} & \textbf{Contents} \\
+\midrule
+\texttt{postgres\_data} & \texttt{/var/lib/postgresql/data} & All PostgreSQL data files \\
+\texttt{media\_data}    & \texttt{/app/media} & Uploaded documents, generated PDFs; shared between \texttt{backend} and \texttt{celery\_worker} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ─────────────────────────────────────────────────────────────
+\section{Deployment Architecture}
+\label{sec:deployment}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Service Startup Order}
+
+The \texttt{depends\_on} and \texttt{healthcheck} configuration in \texttt{docker-compose.yml}
+enforces a deterministic startup sequence that prevents race conditions:
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  svc/.style={draw, rectangle, rounded corners=4pt, fill=uemfblue!10,
+              minimum width=3cm, minimum height=0.8cm, font=\small\bfseries},
+  >=Latex, node distance=1.2cm and 2cm
+]
+  \node[svc, fill=green!15]  (db)     {db (PostgreSQL)};
+  \node[svc, right=2cm of db, fill=green!15] (redis) {redis};
+  \node[svc, below=of db]    (back)   {backend (Django)};
+  \node[svc, below=of back]  (worker) {celery\_worker};
+  \node[svc, below=of worker](beat)   {celery\_beat};
+  \node[svc, right=2cm of worker] (front) {frontend (React)};
+
+  \draw[->] (db)     -- (back)   node[midway,left,font=\tiny] {healthcheck};
+  \draw[->] (redis)  -- (back);
+  \draw[->] (back)   -- (worker);
+  \draw[->] (redis)  -- (worker);
+  \draw[->] (worker) -- (beat);
+  \draw[->] (back)   -- (front);
+\end{tikzpicture}
+\caption{Docker Compose service startup dependency graph}
+\label{fig:startup}
+\end{figure}
+
+The PostgreSQL container includes a \texttt{healthcheck} using \texttt{pg\_isready} that blocks
+dependent containers from starting until the database is accepting connections. This prevents
+Django migration errors on fresh deployments.
+
+\subsection{Environment Configuration}
+
+All runtime configuration is provided via a \texttt{.env} file following the 12-factor app
+principle, managed by \texttt{django-environ}:
+
+\begin{lstlisting}[language=bash, caption={.env environment variable structure}]
+SECRET_KEY=<django-secret>
+DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
+DATABASE_URL=postgres://postgres:<password>@db:5432/fdm
+REDIS_URL=redis://redis:6379/0
+CELERY_BROKER_URL=redis://redis:6379/0
+CELERY_RESULT_BACKEND=django-db
+VITE_API_BASE_URL=http://localhost:8000
+\end{lstlisting}
+
+% ─────────────────────────────────────────────────────────────
+\section{Testing Strategy}
+\label{sec:testing}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Backend Testing}
+
+Backend tests are organized into three categories:
+
+\textbf{API Tests} verify endpoint behavior, authentication, and permission enforcement:
+\begin{lstlisting}[language=Python, caption={Example API test --- demand submission}]
+class DemandWorkflowTest(APITestCase):
+    def setUp(self):
+        self.chef = Utilisateur.objects.create_user(
+            email='chef@fmpdf.ma', password='test',
+            id_role=Role.objects.get(nom_role='chef_service')
+        )
+        self.client.force_authenticate(user=self.chef)
+
+    def test_chef_can_submit_demand(self):
+        payload = {
+            'urgence': 'normal',
+            'justification': 'Test demand',
+            'lignes': [{'id_ressource': self.ressource.pk,
+                        'quantite_demandee': 5}]
+        }
+        response = self.client.post('/api/requests/demandes/',
+                                    payload, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Demande.objects.count(), 1)
+        self.assertTrue(
+            Demande.objects.first().numero.startswith('DEM-'))
+\end{lstlisting}
+
+\textbf{Serializer Validation Tests} verify field-level constraints, type consistency, and
+required field enforcement before data reaches the database.
+
+\textbf{Pipeline Tests} verify the full import workflow end-to-end:
+\begin{itemize}
+  \item Upload a test PDF $\rightarrow$ verify \texttt{ImportExcelBC} created with
+    \texttt{statut=brouillon}
+  \item Mock the Celery task $\rightarrow$ verify \texttt{StagingItem} records created correctly
+  \item Simulate gestionnaire classification $\rightarrow$ verify \texttt{confirmer-reception}
+    commits to catalog
+  \item Verify \texttt{MouvementStock(type=entree)} created for each committed item
+\end{itemize}
+
+\subsection{Frontend Testing}
+
+Frontend testing focuses on two areas:
+
+\begin{itemize}
+  \item \textbf{Form validation}: React Hook Form + Zod resolver tests verify that required
+    fields, quantity bounds, and cascading dropdown constraints are enforced client-side before
+    API submission.
+  \item \textbf{Workflow tests}: Key user flows (demand submission, staging classification,
+    d\'{e}charge download) are tested against a mocked API layer to verify state transitions and
+    error handling.
+\end{itemize}
+
+\subsection{Integration Testing}
+
+Integration tests cover end-to-end business scenarios across the full stack:
+
+\begin{enumerate}
+  \item \textbf{Import workflow}: Upload $\rightarrow$ extraction $\rightarrow$ staging
+    $\rightarrow$ classification $\rightarrow$ commit $\rightarrow$ verify catalog and stock
+    updated.
+  \item \textbf{Demand-to-delivery}: Submit demand $\rightarrow$ validate $\rightarrow$
+    generate d\'{e}charge $\rightarrow$ confirm signature $\rightarrow$ verify stock decremented
+    and instance in \texttt{en\_service}.
+  \item \textbf{Stock consistency}: Concurrent demand validations $\rightarrow$ verify
+    reservation constraints hold under parallel writes.
+\end{enumerate}
+
+% ─────────────────────────────────────────────────────────────
+\section{Performance Optimization}
+\label{sec:performance}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Database Optimization}
+
+The schema includes composite indexes on all high-traffic query paths identified during
+development:
+
+\begin{table}[H]
+\centering
+\caption{Composite database indexes and their target queries}
+\label{tab:indexes}
+\begin{tabular}{@{}L{3.5cm} L{3.5cm} L{6cm}@{}}
+\toprule
+\textbf{Index name} & \textbf{Columns} & \textbf{Query it optimizes} \\
+\midrule
+\texttt{demande\_statut\_date\_idx}      & \texttt{(statut, date\_demande)}          & Demand list filtered by status \\
+\texttt{demande\_service\_statut\_idx}   & \texttt{(id\_service, statut)}            & Per-service demand queries \\
+\texttt{notif\_dest\_lu\_created\_idx}   & \texttt{(destinataire, lu, created\_at)}  & Unread notification count \\
+\texttt{mouvementstock\_res\_date\_idx}  & \texttt{(id\_ressource, date\_mouvement)} & Movement history per resource \\
+\texttt{instres\_svc\_statut\_idx}       & \texttt{(id\_service\_actuel, statut)}    & Per-service instance queries \\
+\texttt{ressource\_id\_type\_actif\_idx} & \texttt{(id\_type, actif)}                & Catalog filtered by type \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+ORM-level optimizations are applied consistently across all viewsets:
+\begin{lstlisting}[language=Python,
+    caption={N+1 prevention with select\_related and prefetch\_related}]
+# Good: single query with joins
+queryset = Demande.objects.select_related(
+    'id_chef_demandeur', 'id_service', 'id_valide_par'
+).prefetch_related(
+    'lignes__id_ressource'
+).filter(statut='en_cours')
+\end{lstlisting}
+
+\subsection{Asynchronous Optimization}
+
+All operations exceeding 200\,ms are moved off the HTTP request thread:
+
+\begin{itemize}
+  \item \textbf{Document parsing}: pdfplumber/openpyxl extraction dispatched to the
+    \texttt{ocr} queue immediately after upload, keeping the upload endpoint under 100\,ms.
+  \item \textbf{PDF generation}: D\'{e}charge PDF generation dispatched to the \texttt{pdf}
+    queue, allowing the gestionnaire to continue working while the PDF renders in the background.
+  \item \textbf{Audit logging}: \texttt{AuditMiddleware} writes to \texttt{JournalAudit} in a
+    daemon thread, adding zero latency to the HTTP response.
+  \item \textbf{Notification dispatch}: \texttt{create\_notification()} is called from
+    Django signals and task callbacks, not from the view layer.
+\end{itemize}
+
+\subsection{Frontend Optimization}
+
+\begin{itemize}
+  \item \textbf{TanStack Query caching}~\cite{tanstackquery2024}: Server state is cached by
+    structured query keys.
+    The notification bell polls every 30 seconds for the unread count. Resource lists use
+    stale-while-revalidate to render immediately from cache while refreshing in the background.
+  \item \textbf{Lazy loading}: React Router v6 route-based code splitting ensures only the
+    current page's JavaScript is loaded.
+  \item \textbf{Optimistic updates}: The staging classification table uses optimistic UI updates
+    --- each row PATCH reflects immediately in the UI without waiting for the server response,
+    giving the gestionnaire a responsive classification experience across hundreds of items.
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────
+\section{Security}
+\label{sec:security}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Authentication Security}
+
+\begin{itemize}
+  \item JWT access tokens have a short 8-hour TTL. Expired tokens are automatically refreshed
+    by the Axios response interceptor using the refresh token.
+  \item Refresh tokens are stored in an \textbf{httpOnly cookie} to prevent XSS theft.
+    Access tokens are stored in memory only (not \texttt{localStorage}).
+  \item On logout, the refresh token is blacklisted via the SimpleJWT token blacklist app,
+    making it permanently invalid even if intercepted.
+\end{itemize}
+
+\subsection{Role-Based Access Control}
+
+Every API endpoint declares an explicit permission class~\cite{richardson2007restful}. There are
+no public endpoints except \texttt{/api/users/login/}. The principle of least privilege is enforced: the Service
+Financi\`{e}re cannot modify stock; the Chef de Service cannot access other services' demands;
+only the Admin can delete users.
+
+\subsection{Data Integrity as a Security Layer}
+
+The \texttt{JournalAudit} append-only trail provides non-repudiation: every data modification
+is permanently attributed to a specific authenticated user with their IP address and user agent.
+This makes it impossible to silently alter historical records without leaving a trace.
+
+\subsection{Infrastructure Security}
+
+\begin{itemize}
+  \item In production, only \texttt{backend} (port 8000) and \texttt{frontend} (port 5173)
+    expose ports to the host. PostgreSQL and Redis are accessible only within the Docker bridge
+    network.
+  \item Uploaded file paths (\texttt{marches/cps/}, \texttt{decharges/pdf/}) are not served
+    from a publicly accessible static URL --- access requires an authenticated API call.
+  \item All containers use \texttt{restart: unless-stopped} to recover automatically from
+    crashes.
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────
+\section{Monitoring and Reliability}
+\label{sec:monitoring}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Logging Strategy}
+
+Django's logging framework is configured to output structured logs at three levels:
+\begin{itemize}
+  \item \textbf{INFO}: HTTP request/response pairs, Celery task start/completion
+  \item \textbf{WARNING}: Permission denials, validation failures, retry attempts
+  \item \textbf{ERROR}: Unhandled exceptions, extraction failures, database errors
+\end{itemize}
+
+\subsection{Failure Isolation}
+
+The three-queue Celery architecture provides natural failure isolation:
+\begin{itemize}
+  \item A crash in the \texttt{ocr} queue (e.g., a malformed PDF causing an extraction
+    exception) does not affect PDF generation (\texttt{pdf} queue) or notification dispatch
+    (\texttt{alerts} queue).
+  \item Failed tasks are retried up to 3 times with backoff. After exhausting retries, the task
+    result is stored in the database with \texttt{status=FAILURE} for operator inspection.
+\end{itemize}
+
+\subsection{Health Checks}
+
+The PostgreSQL container's \texttt{pg\_isready} healthcheck is the only formal health endpoint
+currently implemented. A production deployment would extend this with:
+\begin{itemize}
+  \item \texttt{GET /api/health/} endpoint checking DB connectivity, Redis ping, and Celery
+    worker availability
+  \item Prometheus metrics export for Celery task queue depths
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────
+\section{Chapter Summary}
+\label{sec:chap4-summary}
+% ─────────────────────────────────────────────────────────────
+
+This chapter covered the operational engineering of the FMPDF platform. The Dockerized
+six-container deployment with deterministic startup ordering and persistent volumes ensures
+reliability and reproducibility. The multi-layer testing strategy covers API behavior,
+serializer validation, pipeline integrity, and end-to-end business workflows. Database indexes,
+async task offloading, and TanStack Query caching keep response times well within the 500\,ms
+target. JWT with httpOnly cookies, RBAC enforcement at the permission class level, and an
+append-only audit trail provide a comprehensive security posture.
+
+The next chapter presents the achieved results, the AI conversational assistant
+proof-of-concept, a technical evaluation, and perspectives for future evolution.

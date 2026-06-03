@@ -14,7 +14,6 @@ from rest_framework.response import Response
 
 from apps.core.permissions import (
     IsAdmin,
-    IsFournisseur,
     IsGestionnaireOrAdmin,
     IsServiceFinanciere,
 )
@@ -102,9 +101,7 @@ class MarcheBCViewSet(viewsets.ModelViewSet):
     """
     Permissions per action
     ----------------------
-    list / retrieve       : IsGestionnaireOrAdmin | IsFournisseur | IsServiceFinanciere
-                            Fournisseurs see only their own marches (queryset
-                            filtered), so no separate object-level check needed.
+    list / retrieve       : IsGestionnaireOrAdmin | IsServiceFinanciere
     create / update       : IsServiceFinanciere | IsGestionnaireOrAdmin
     destroy               : IsAdmin
     """
@@ -113,7 +110,7 @@ class MarcheBCViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
-            return [(IsGestionnaireOrAdmin | IsFournisseur | IsServiceFinanciere)()]
+            return [(IsGestionnaireOrAdmin | IsServiceFinanciere)()]
         if self.action in ("create", "update", "partial_update"):
             return [(IsServiceFinanciere | IsGestionnaireOrAdmin)()]
         if self.action == "destroy":
@@ -124,19 +121,6 @@ class MarcheBCViewSet(viewsets.ModelViewSet):
         qs = MarcheBC.objects.select_related(
             "id_fournisseur", "id_cree_par", "id_rejete_par", "import_excel"
         ).prefetch_related("etapes")
-
-        user = self.request.user
-        # Fournisseurs only see marches that belong to them.
-        if (
-            user.is_authenticated
-            and user.id_role
-            and user.id_role.nom_role == "fournisseur"
-        ):
-            fournisseur_profile = getattr(user, "fournisseur_profile", None)
-            if fournisseur_profile is not None:
-                qs = qs.filter(id_fournisseur=fournisseur_profile)
-            else:
-                qs = qs.none()
 
         if type_acquisition := self.request.query_params.get("type_acquisition"):
             if type_acquisition in ("marche", "bon_commande", "donation"):
@@ -314,8 +298,7 @@ class MarcheEtapeViewSet(viewsets.ModelViewSet):
     """
     Permissions per action
     ----------------------
-    list / retrieve  : IsGestionnaireOrAdmin | IsFournisseur | IsServiceFinanciere
-                       Fournisseurs see only etapes of their own marches.
+    list / retrieve  : IsGestionnaireOrAdmin | IsServiceFinanciere
     all write ops    : IsGestionnaireOrAdmin
     """
 
@@ -323,28 +306,14 @@ class MarcheEtapeViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
-            return [(IsGestionnaireOrAdmin | IsFournisseur | IsServiceFinanciere)()]
+            return [(IsGestionnaireOrAdmin | IsServiceFinanciere)()]
         return [IsGestionnaireOrAdmin()]
 
     def get_queryset(self):
         qs = MarcheEtape.objects.select_related("id_marche", "id_modifie_par").all()
 
-        # Narrow by ?id_marche= query param
         if id_marche := self.request.query_params.get("id_marche"):
             qs = qs.filter(id_marche=id_marche)
-
-        # Fournisseurs see only etapes of their own marches
-        user = self.request.user
-        if (
-            user.is_authenticated
-            and user.id_role
-            and user.id_role.nom_role == "fournisseur"
-        ):
-            fournisseur_profile = getattr(user, "fournisseur_profile", None)
-            if fournisseur_profile is not None:
-                qs = qs.filter(id_marche__id_fournisseur=fournisseur_profile)
-            else:
-                qs = qs.none()
 
         return qs
 

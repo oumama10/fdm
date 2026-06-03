@@ -34,17 +34,6 @@ class IsChefService(BasePermission):
         )
 
 
-class IsFournisseur(BasePermission):
-    def has_permission(self, request, view):
-        user = request.user
-        return bool(
-            user
-            and user.is_authenticated
-            and user.id_role
-            and user.id_role.nom_role == "fournisseur"
-        )
-
-
 class IsAdmin(BasePermission):
     def has_permission(self, request, view):
         user = request.user
@@ -77,10 +66,3 @@ class IsChefServiceOwner(BasePermission):
         return bool(request.user and request.user.is_authenticated and obj.id_chef_demandeur == request.user)
 
 
-class IsFournisseurOwner(BasePermission):
-    def has_object_permission(self, request, view, obj):
-        user = request.user
-        if not user or not user.is_authenticated:
-            return False
-        fournisseur_profile = getattr(user, "fournisseur_profile", None)
-        return bool(fournisseur_profile and obj.id_fournisseur == fournisseur_profile)

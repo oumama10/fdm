@@ -1,0 +1,579 @@
+% ============================================================
+%  CHAPTER 1 — General Context and Methodology
+% ============================================================
+\chapter{General Context and Methodology}
+\label{chap:context}
+
+\begin{infobox}[Chapter Overview]
+This chapter establishes the organizational and institutional context of the project. It presents
+the host organization, the existing system and its shortcomings, the proposed solution, and the
+Scrum-based development methodology followed throughout the project lifecycle.
+\end{infobox}
+
+% ─────────────────────────────────────────────────────────────
+\section{Host Organization Presentation}
+\label{sec:organization}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{The Faculty of Medicine, Pharmacy, and Dental Medicine of F\`{e}s (FMPDF)}
+
+The \textbf{Faculty of Medicine, Pharmacy, and Dental Medicine of F\`{e}s (FMPDF)} is a public
+higher-education institution operating under the Sidi Mohamed Ben Abdellah University (USMBA).
+It was created by Decree No.\,2-94-130 of 24 May 1994, amending Decree No.\,2-90-554 of
+18 February 1991, issued under the High Instructions of the late His Majesty King Hassan\,II.
+The faculty was subsequently inaugurated by His Majesty King Mohammed\,VI, marking a major
+milestone in the development of health sciences education in the F\`{e}s--Mekn\`{e}s region.
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.4cm}
+  \includegraphics[height=2.5cm]{figures/logos_usmba_fmpdf.png}
+  \vspace{0.4cm}
+  \caption{Official logos of USMBA and FMPDF}
+  \label{fig:logos}
+\end{figure}
+
+The faculty's core missions are:
+
+\begin{itemize}
+  \item To respond to the needs of Moroccan society by training qualified general and specialist
+        physicians, pharmacists, and dental surgeons.
+  \item To provide continuing education for health professionals already practising in the public
+        or private sector.
+  \item To develop medical and pharmaceutical research in compliance with universal ethical standards.
+\end{itemize}
+
+The institution hosts dozens of departments, research laboratories, pharmacies, dental clinics,
+and administrative services spread across multiple buildings. Resource management at this scale
+is handled by the \textbf{Magasin} (warehouse service), operating in close collaboration with
+the Service \'{E}conomique. Currently, the Magasin relies on a partial IT system that covers
+consumable acquisition and basic stock tracking. However, several critical processes remain
+entirely manual: inventory management, order processing, resource allocation, and global flow
+monitoring. This hybrid approach creates concrete operational limitations in terms of efficiency,
+traceability, resource optimisation, and decision support --- limitations that this project is
+designed to address.
+
+\subsection{IT Department}
+
+At the heart of the FMPDF, the IT Department plays a pivotal role in supporting the institution's
+research, teaching, and management activities. It ensures the implementation and maintenance of a
+high-performance, secure IT environment essential to the smooth running of all faculty services.
+
+The IT Department's responsibilities are organised into four domains:
+
+\begin{description}
+  \item[IT Infrastructure] Management and maintenance of the IT network; administration of
+    servers and workstations; setup and security of access to IT resources; IT asset management.
+  \item[Software] Installation and maintenance of business software (medical and management
+    applications); development of specific institutional applications; user training.
+  \item[IT Security] Implementation of security measures to protect sensitive data; management
+    of security incidents.
+  \item[Technical Support] Assistance to users with technical problems; resolution of incidents
+    and service requests.
+\end{description}
+
+The IT Department brings measurable benefits to the FMPDF: automation of administrative tasks,
+high-performance communication and data-sharing tools, real-time monitoring of activities,
+and the capacity to develop innovative healthcare applications. As part of a broader institutional
+digitalisation roadmap, the department identified warehouse management as a high-priority area
+for automation, given the volume of procurement transactions, the fragmentation of existing
+processes, and the complete absence of any digital traceability system.
+
+\subsection{HAIM Center and CARE Research Unit}
+
+The \textbf{HAIM Center} (\textit{Health Artificial Intelligence \& Medicine Center}) operates
+under the umbrella of the \textbf{CARE Research Center} (\textit{Centre for Applied Research in
+Education}) at the FMPDF. It was proposed by Prof.\ Zakariae Alami Merrouni in 2023 and received
+formal approval from the faculty commission in the same year, making it the first public Health AI
+Center in Morocco.
+
+Conceived with a forward-looking vision, the HAIM Center harnesses the transformative potential
+of artificial intelligence across medicine, pharmacy, and dentistry. It is directed by
+Prof.\ Zakariae Alami Merrouni and is supported by a multidisciplinary team of experts in
+medicine, data science, artificial intelligence, and biomedical engineering.
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.4cm}
+  \includegraphics[height=2.5cm]{figures/haim_center.png}
+  \vspace{0.4cm}
+  \caption{The HAIM Center (Health Artificial Intelligence \& Medicine), FMPDF}
+  \label{fig:haim-center}
+\end{figure}
+
+The center's key research areas include:
+
+\begin{itemize}
+  \item \textbf{AI in Radiology and Medical Imaging} --- deep learning and computer vision for
+        image interpretation, detection automation, and diagnostic precision.
+  \item \textbf{AI for Diagnosis and Predictive Medicine} --- intelligent predictive models for
+        early disease detection, risk stratification, and prognosis.
+  \item \textbf{Health Data Engineering and Analytics} --- machine learning and big data
+        technologies to structure, process, and extract actionable insights from heterogeneous
+        medical datasets.
+  \item \textbf{Clinical Decision Support Systems (CDSS)} --- intelligent tools that assist
+        healthcare professionals in diagnosis, treatment planning, and workflow optimisation.
+  \item \textbf{In Silico Modelling and Drug Discovery} --- computational methods for molecular
+        modelling, virtual screening, and simulation of biological systems.
+\end{itemize}
+
+The present project --- the FMPDF intelligent warehouse platform --- falls directly within the
+\textit{Health Data Engineering and Analytics} axis of the HAIM Center, demonstrating how
+structured data management and AI-assisted querying can be applied to institutional operational data.
+
+% ─────────────────────────────────────────────────────────────
+\section{Organizational Structure}
+\label{sec:org-structure}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Faculty Organigram}
+
+The FMPDF organizational structure is hierarchical, with the Dean's office at the top, supported
+by Vice-Deans responsible for education, research, and dental coordination, and a set of functional
+directorates and service units reporting beneath them.
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=\textwidth, keepaspectratio]{figures/organigram_fmpdf.png}
+  \vspace{0.3cm}
+  \caption{FMPDF organizational structure (source: Faculty of Medicine, F\`{e}s)}
+  \label{fig:organigram}
+\end{figure}
+
+% CHANGE 1: replaced bullet list with two sentences
+Two units sit at the operational core of this project: the Service Financier, which initiates
+procurement flows upstream by managing contracts and purchase orders, and the Gestionnaire Magasin,
+who receives physical deliveries and manages stock downstream. Together they form the backbone
+that the FMPDF platform is designed to serve.
+
+\subsection{Position of the Warehouse Service}
+
+The warehouse service sits at the intersection of procurement and consumption flows. Upstream, it
+receives goods from external suppliers via contracts managed by the financial service. Downstream,
+it satisfies resource demands from internal departments. This central position makes it both the
+primary data producer and the primary beneficiary of a structured management platform.
+
+% ─────────────────────────────────────────────────────────────
+\section{Problem Statement}
+\label{sec:problem}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Current System Shortcomings}
+\label{subsec:shortcomings}
+
+It is important to note that the FMPDF warehouse service was not entirely without digital tools.
+A partial IT system existed that covered consumable acquisition and basic stock entry
+(\textit{saisie}). However, this partial coverage made the situation in some ways more
+problematic than a fully manual system: data existed in two parallel worlds --- a limited
+digital record and a separate paper reality --- with no reconciliation mechanism between them.
+The following pain points reflect this hybrid dysfunction:
+
+\begin{enumerate}
+  \item \textbf{Fragmented data sources}: The gestionnaire was solely responsible for
+        maintaining stock records across multiple disconnected Excel files, one per resource
+        category or department. With no centralized database, keeping these files consistent
+        required constant manual effort, and any interruption --- an absence, a heavy reception
+        day, or a large procurement batch --- would immediately leave the records outdated.
+        When a service head submitted a resource request, there was no reliable way to confirm
+        actual availability without physically counting items in the warehouse.
+
+  \item \textbf{Manual procurement processing}: Every procurement document received from a
+        supplier required full manual re-entry into the warehouse system by the
+        gestionnaire. A single procurement batch could contain dozens of article lines, each
+        requiring individual data entry with no extraction automation or staging validation.
+        Beyond the time cost, this process introduced systematic transcription errors: article
+        designations entered inconsistently across documents, quantities rounded incorrectly,
+        and unit prices misrecorded --- errors that propagated silently through all downstream
+        stock records and reporting.
+
+  \item \textbf{No centralized catalog}: No structured resource catalog existed; the same
+        physical article could appear under three or four different designations depending on
+        which document or spreadsheet recorded it. When the gestionnaire received a new
+        delivery, there was no way to determine whether an article already existed in the
+        system under a different name, leading to systematic duplicate entries. Cross-service
+        reporting and consumption analysis were therefore impossible --- there was no common
+        reference to aggregate quantities across departments.
+
+  \item \textbf{Absence of traceability}: Once a resource left the warehouse with a
+        handwritten d\'{e}charge, there was no digital record of which service held it, in
+        what condition, or since when. Returning a physical item required locating the original
+        paper d\'{e}charge --- a document frequently misplaced or lost --- with no alternative
+        audit path available. At any given moment, the gestionnaire couldn't answer a simple
+        question: where is asset~X, and who is responsible for it?
+
+  \item \textbf{Slow and manual reporting}: Generating a stock report or a procurement
+        bilan required the gestionnaire to manually cross-reference paper files, Excel
+        spreadsheets, and physical warehouse counts --- a process that could take several days.
+        Reports were therefore produced infrequently, always reflected a past state rather than
+        the current reality, and were subject to the same transcription errors as the source
+        documents. Decision-makers had no access to real-time stock visibility and could not
+        anticipate shortages or procurement deadlines with any reliability.
+
+  \item \textbf{Paper-based delivery receipts}: \textit{D\'{e}charges} were produced
+        entirely by hand, requiring the gestionnaire to manually write the article designation,
+        quantity, service, and date for every delivery. Reconciling a signed d\'{e}charge with
+        the original demand record meant physically locating both documents and comparing them
+        manually --- a process that routinely identified discrepancies with no efficient
+        resolution path. Unsigned, lost, or illegible d\'{e}charges left deliveries legally
+        unconfirmed, creating accountability gaps that were impossible to resolve after the
+        fact.
+
+  \item \textbf{No alerting mechanism}: There was no automated mechanism to notify the
+        gestionnaire when stock levels fell below a minimum threshold or when a procurement
+        contract deadline was approaching. Stock-outs were discovered reactively --- only when
+        a service head submitted a demand that could not be fulfilled --- rather than
+        proactively through preventive monitoring. Similarly, financial penalties on late
+        procurement contracts went unnoticed until the deadline had already passed, with no
+        warning system to prompt timely action.
+\end{enumerate}
+
+% ─────────────────────────────────────────────────────────────
+\section{Existing System Study}
+\label{sec:existing-system}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{SWOT Analysis of the Existing System}
+
+A SWOT analysis is a structured evaluation framework that identifies the internal
+\textbf{S}trengths and \textbf{W}eaknesses of a system alongside the external
+\textbf{O}pportunities it can exploit and the \textbf{T}hreats it faces. Applied here to the
+existing warehouse management process, it provides a balanced picture of what the current
+system does adequately, where it fails operationally, and what conditions in the institutional
+environment make a digital solution both feasible and necessary.
+
+\begin{table}[H]
+\centering
+\caption{SWOT analysis of the existing warehouse management system}
+\label{tab:swot}
+\begin{tabular}{@{}p{0.45\textwidth} p{0.45\textwidth}@{}}
+\toprule
+\textbf{Strengths} & \textbf{Weaknesses} \\
+\midrule
+\begin{itemize}[leftmargin=*,topsep=0pt,noitemsep]
+  \item Familiar to existing staff
+  \item No IT dependency for basic operations
+  \item Low upfront cost
+\end{itemize}
+&
+\begin{itemize}[leftmargin=*,topsep=0pt,noitemsep]
+  \item No centralized data
+  \item No traceability
+  \item Manual re-entry of procurement documents
+  \item Slow, error-prone reporting
+\end{itemize}
+\\
+\midrule
+\textbf{Opportunities} & \textbf{Threats} \\
+\midrule
+\begin{itemize}[leftmargin=*,topsep=0pt,noitemsep]
+  \item Institutional digital transformation strategy
+  \item Availability of open-source stack (Django, React, PostgreSQL)
+  \item High demand from internal users for a digital solution
+\end{itemize}
+&
+\begin{itemize}[leftmargin=*,topsep=0pt,noitemsep]
+  \item Resistance to change from staff accustomed to paper processes
+  \item Data migration complexity from existing Excel files
+  \item Infrastructure reliability requirements in a public institution
+\end{itemize}
+\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{5W Analysis}
+
+The 5W method (\textit{What, Why, Who, When, Where}) helps frame the problem precisely:
+
+\begin{description}
+  \item[\textbf{What}] A warehouse and resource management platform that automates procurement
+    ingestion, stock tracking, demand processing, delivery, and reporting for a public educational
+    institution.
+  \item[\textbf{Why}] To eliminate manual data re-entry, provide real-time stock visibility,
+    ensure traceability of every resource movement, and reduce the time required to produce
+    procurement and consumption reports.
+  \item[\textbf{Who}] Four categories of users: the system administrator, the warehouse manager
+    (\textit{gestionnaire}), service heads (\textit{chefs de service}), and the financial service.
+  \item[\textbf{When}] During the full lifecycle of institutional resources: from procurement
+    contract creation, through delivery reception, demand processing, and delivery, to end-of-life
+    decommissioning.
+  \item[\textbf{Where}] Within the physical and administrative boundaries of the Faculty of
+    Medicine, Pharmacy, and Dental Medicine of F\`{e}s, covering multiple buildings and dozens of
+    departments.
+\end{description}
+
+% ─────────────────────────────────────────────────────────────
+\section{Proposed Solution}
+\label{sec:solution}
+% ─────────────────────────────────────────────────────────────
+
+The proposed solution is a \textbf{full-stack data engineering platform} that digitizes and
+automates the complete resource lifecycle. The proposed solution addresses each identified
+shortcoming through six integrated components:
+
+The platform is structured around the four operational phases of the FMPDF warehouse lifecycle,
+each of which was previously handled through manual or incomplete processes.
+\textbf{Phase~1 (Entr\'{e}es)} is addressed by the automated ETL import pipeline, which ingests
+March\'{e}, Bon de Commande, and donation documents without manual re-entry.
+\textbf{Phase~2 (Sorties)} is addressed by the digital demand workflow, replacing oral and
+paper-based requests with a structured, traceable submission and validation process.
+\textbf{Phase~3 (Suivis)} is addressed by real-time stock tracking, inventory instance
+management, and an immutable movement ledger.
+\textbf{Phase~4 (Statistiques)} is addressed by automated reporting endpoints and a live KPI
+dashboard, replacing manual cross-referencing with instant analytics.
+
+A single web-based application replaces all paper forms and disconnected spreadsheets, giving
+every actor role a unified interface to the same underlying data. Access is controlled through
+role-based permissions enforced at the API layer, ensuring each user sees and can act on only
+what their institutional role permits.
+
+At the core of the platform is a multi-stage Extract-Transform-Load pipeline that ingests
+procurement documents in PDF and Excel formats, parses them using rule-based extractors, and
+routes the extracted items through a human-in-the-loop staging zone where the Gestionnaire
+reviews and classifies each line before it is committed to the production catalog. This
+eliminates the manual re-entry that was the single largest source of errors in the previous
+workflow.
+
+Long-running operations --- document parsing, PDF generation, and notification dispatch ---
+are offloaded to dedicated Celery workers, keeping every HTTP response under 500\,ms regardless
+of document size. This architecture means the Service Financi\`{e}re can upload a large
+procurement file and continue working immediately while extraction proceeds in the background.
+
+Every write operation is permanently recorded in an append-only \texttt{JournalAudit} table,
+attributing each change to a specific authenticated user with their IP address and timestamp.
+This immutable trail provides the non-repudiation and regulatory traceability that the
+paper-based system could never guarantee.
+
+A React-based dashboard backed by read-only aggregation endpoints provides real-time KPIs,
+stock snapshots, movement histories, and periodic procurement reports. Queries that previously
+took days of spreadsheet cross-referencing are available in under a second.
+
+Finally, a proof-of-concept natural language query interface powered by a locally hosted
+large language model (Ollama + Mistral 7B) allows the Gestionnaire to ask questions about
+live warehouse data in plain French, without writing SQL. This component demonstrates the
+data engineering maturity axis of the HAIM Center and serves as the foundation for future
+AI-driven analytics.
+
+% ─────────────────────────────────────────────────────────────
+\section{Functional and Technical Specifications}
+\label{sec:specs}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Platform Actors and Permissions}
+
+The platform defines four roles enforced at the API permission layer through custom Django REST
+Framework permission classes. Each actor has a clearly scoped set of capabilities and a defined
+boundary that cannot be crossed.
+
+% CHANGE 3: replaced bullet list with 4 \textbf{} prose paragraphs
+\textbf{The Admin} is the system administrator, typically a member of the FMPDF IT department
+responsible for the technical governance of the platform. Without this system, tracking user
+access and auditing data changes across disconnected spreadsheets was impossible. The Admin is
+the only actor with the authority to create and deactivate accounts, assign roles, and consult
+the complete audit trail --- they cannot submit demands or generate d\'{e}charges.
+
+\medskip
+
+\textbf{The Gestionnaire Magasin} is the warehouse manager and the primary operational user of
+the platform, responsible for the physical reception, storage, and distribution of all
+institutional resources. Their daily work previously required manual stock counts, handwritten
+delivery receipts, and hours of Excel reconciliation with no traceability. They are the only
+actor who can validate service demands, generate d\'{e}charges, and commit imported procurement
+items to the production catalog --- they cannot create procurement contracts.
+
+\medskip
+
+\textbf{The Chef de Service} represents the heads of the internal departments, laboratories,
+and clinical services of FMPDF and its affiliated CHU de F\`{e}s. They hold the institutional
+authority to request resources on behalf of their service and are responsible for managing their
+department's personnel (\textit{b\'{e}n\'{e}ficiaires}). They are the only actor who physically
+signs the printed d\'{e}charge and submits material return requests --- they have read-only
+access restricted to their own service data.
+
+\medskip
+
+\textbf{The Service Financi\`{e}re} manages the institution's procurement budget, contracts
+(\textit{march\'{e}s}), and purchase orders (\textit{bons de commande}). Their work involves
+processing large volumes of supplier documents that previously required full manual re-entry
+into the warehouse system. They are the only actor who can upload procurement documents and
+trigger the ETL import pipeline --- they cannot modify stock levels, the resource catalog, or
+service demands.
+
+\begin{table}[H]
+\centering
+\caption{Platform actors, responsibilities, and key capabilities}
+\label{tab:actors}
+{\small
+\begin{tabularx}{\textwidth}{@{}L{2.5cm} L{3.5cm} L{7cm}@{}}
+\toprule
+\textbf{Actor} & \textbf{Primary Responsibility} & \textbf{Key Capabilities} \\
+\midrule
+Admin &
+  System governance &
+  User management, role assignment, supplier records, full audit trail \\
+\addlinespace
+Gestionnaire Magasin &
+  Warehouse operations &
+  Catalog, stock, inventory, imports, demand validation, d\'{e}charge generation \\
+\addlinespace
+Chef de Service &
+  Department resource management &
+  Demand submission, personnel (b\'{e}n\'{e}ficiaires) management, d\'{e}charge signing, material returns \\
+\addlinespace
+Service Financi\`{e}re &
+  Procurement oversight &
+  March\'{e}/BC creation, document upload, import pipeline trigger, financial reports \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+\subsection{Main Platform Modules}
+
+\begin{table}[H]
+\centering
+\caption{Main platform modules}
+\label{tab:modules}
+\begin{tabular}{@{}L{3cm} L{7.5cm} L{3cm}@{}}
+\toprule
+\textbf{Module} & \textbf{Description} & \textbf{Phase} \\
+\midrule
+Import pipeline  & PDF/Excel procurement document ingestion, extraction, staging, and validation & Phase 1 --- Entr\'{e}es \\
+Stock management & Consumable quantity tracking, alert thresholds, instance lifecycle management & Phase 1 \& 3 --- Entr\'{e}es / Suivis \\
+Demand workflow  & Service demand submission, gestionnaire validation, quantity allocation & Phase 2 --- Sorties \\
+D\'{e}charges    & Delivery receipt generation, PDF output, signature recording, delivery tracking & Phase 2 --- Sorties \\
+Notifications    & In-app event alerts, stock threshold notifications, deadline warnings & Phase 3 --- Suivis \\
+Reporting        & KPI dashboard, stock snapshots, periodic reports, annual procurement bilan & Phase 4 --- Statistiques \\
+AI assistant (POC) & Natural language interface to warehouse data via local LLM & Phase 4 --- Statistiques \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ─────────────────────────────────────────────────────────────
+\section{Project Methodology}
+\label{sec:methodology}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Scrum Agile Framework}
+
+The project was developed using the \textbf{Scrum} agile framework~\cite{hochreiter1997scrum},
+organized into six two-to-four week sprints covering the period from February to July 2026.
+Scrum was chosen for
+its ability to accommodate evolving requirements and its emphasis on incremental delivery and
+continuous feedback.
+
+The development process was structured around a \textbf{product backlog} containing all
+functional requirements, prioritized by business value. Each sprint began with a sprint planning
+session to select and refine backlog items, and ended with a review of the delivered increment.
+
+\begin{table}[H]
+\centering
+\caption{Sprint timeline and objectives}
+\label{tab:sprints}
+\begin{tabular}{@{}C{1.5cm} L{4cm} L{8cm}@{}}
+\toprule
+\textbf{Sprint} & \textbf{Period} & \textbf{Objective} \\
+\midrule
+Sprint 1 & Feb 2026      & Infrastructure setup, Docker Compose, authentication, RBAC \\
+Sprint 2 & Mar 2026      & Procurement models, import pipeline (extraction + staging) \\
+Sprint 3 & Mar--Apr 2026 & Resource catalog, stock engine, inventory instance management \\
+Sprint 4 & Apr--May 2026 & Demand workflow, d\'{e}charge generation and signature \\
+Sprint 5 & May 2026      & Notifications, audit trail, returns, deadline alerts \\
+Sprint 6 & Jun--Jul 2026 & Reporting, dashboard, AI assistant POC, deployment hardening \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:gantt} visualizes the sprint timeline as a Gantt chart across the
+February--July 2026 development period.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{ganttchart}[
+  hgrid,
+  vgrid={*{1}{draw=gray!35, dotted}},
+  canvas/.style={draw=gray!40},
+  title/.style={fill=uemfblue!15, draw=none},
+  title label font=\normalsize\bfseries\color{uemfblue},
+  bar label font=\normalsize,
+  bar/.style={fill=uemfblue!75, draw=uemfblue!60, rounded corners=2pt},
+  bar incomplete/.style={fill=uemfblue!30},
+  bar height=0.55,
+  x unit=1.5cm,
+  y unit title=0.7cm,
+  y unit chart=0.78cm,
+  milestone/.style={fill=uemfteal, draw=uemfteal},
+]{1}{12}
+  \gantttitle{Feb}{2}
+  \gantttitle{Mar}{2}
+  \gantttitle{Apr}{2}
+  \gantttitle{May}{2}
+  \gantttitle{Jun}{2}
+  \gantttitle{Jul}{2} \\
+  \ganttbar{Sprint 1: Infrastructure \& Auth}{1}{2} \\
+  \ganttbar{Sprint 2: Procurement Import}{3}{4} \\
+  \ganttbar{Sprint 3: Stock Engine}{3}{6} \\
+  \ganttbar{Sprint 4: Demand \& D\'{e}charge}{5}{8} \\
+  \ganttbar{Sprint 5: Notifications \& Audit}{7}{8} \\
+  \ganttbar{Sprint 6: Reporting, AI, Deploy}{9}{12} \\
+\end{ganttchart}%
+}
+\caption{Scrum sprint Gantt chart (February -- July 2026)}
+\label{fig:gantt}
+\end{figure}
+
+\subsection{Collaboration and Development Tools}
+
+\begin{table}[H]
+\centering
+\caption{Development and collaboration tools}
+\label{tab:tools}
+\begin{tabular}{@{}L{3.5cm} L{9cm}@{}}
+\toprule
+\textbf{Tool} & \textbf{Usage} \\
+\midrule
+Git / GitHub     & Version control, feature branches, pull requests \\
+GitHub Projects  & Sprint backlog and task tracking board \\
+Docker / Compose~\cite{docker2024} & Local development environment and deployment \\
+Visual Studio Code & Primary IDE with GitHub Copilot Chat AI assistance \\
+Trello           & Higher-level roadmap and milestone tracking \\
+drf-spectacular  & Auto-generated OpenAPI 3 schema (Swagger UI) for API documentation \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Development Workflow}
+
+Each sprint followed a consistent development cycle. Requirements were translated into Django
+backend models, serializers, and DRF viewsets~\cite{drfdocs2024}, then exposed as REST API endpoints.
+React~\cite{react2024} frontend components were developed in parallel, consuming the API via
+Axios with JWT authentication.
+Asynchronous features (document parsing, PDF generation, notifications) were implemented as
+Celery tasks dispatched to named queues.
+
+AI-assisted development was used throughout the project: GitHub Copilot Chat in Visual Studio
+Code accelerated scaffolding and boilerplate generation, while human review and testing ensured
+correctness and alignment with specifications.
+
+The development methodology followed a structured \textbf{40-prompt workflow} (P-00 through P-40),
+where each prompt covered a specific feature area, from project scaffolding and Docker setup
+through to frontend polish and deployment hardening. This structured approach ensured consistent
+architecture decisions and systematic coverage of all platform requirements.
+
+% ─────────────────────────────────────────────────────────────
+\section{Chapter Summary}
+\label{sec:chap1-summary}
+% ─────────────────────────────────────────────────────────────
+
+This chapter established the institutional context of the project. The FMPDF --- created in 1994,
+inaugurated by HM King Mohammed\,VI, and home to the HAIM Center for Health AI research --- faces
+genuine operational complexity that makes digital warehouse management a strategic priority.
+The SWOT and 5W analyses confirmed the critical shortcomings of the existing paper-based system.
+The proposed solution, a full-stack data engineering platform aligned with the HAIM Center's
+health data analytics axis, was presented alongside the Scrum-based development methodology with
+six sprints from February to July 2026.
+
+The following chapter provides a deep analysis of the system's data architecture, ETL pipeline
+design, and database model.

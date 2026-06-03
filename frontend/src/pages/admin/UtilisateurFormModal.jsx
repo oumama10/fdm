@@ -7,7 +7,6 @@ export default function UtilisateurFormModal({
   initialData,
   roles = [],
   services = [],
-  fournisseurs = [],
   existingUsers = [],
   onClose,
   onSubmit,
@@ -22,15 +21,8 @@ export default function UtilisateurFormModal({
     titre_poste: initialData?.titre_poste || '',
     id_role: String(initialData?.id_role?.id_role || initialData?.id_role || ''),
     id_service: String(initialData?.id_service?.id_service || initialData?.id_service || ''),
-    id_fournisseur: String(initialData?.fournisseur_profile?.id_fournisseur || ''),
   }));
   const [errors, setErrors] = useState({});
-
-  const selectedRole = useMemo(
-    () => roles.find((item) => String(item.id_role) === String(form.id_role)),
-    [roles, form.id_role]
-  );
-  const isFournisseurRole = selectedRole?.nom_role === 'fournisseur';
 
   const duplicateEmail = useMemo(() => {
     const trimmed = form.email.trim().toLowerCase();
@@ -59,9 +51,7 @@ export default function UtilisateurFormModal({
       next.password = REQUIRED_MESSAGE;
     }
 
-    if (isFournisseurRole) {
-      if (!form.id_fournisseur) next.id_fournisseur = REQUIRED_MESSAGE;
-    } else if (!form.id_service) {
+    if (!form.id_service) {
       next.id_service = REQUIRED_MESSAGE;
     }
 
@@ -84,12 +74,7 @@ export default function UtilisateurFormModal({
       payload.password = form.password;
     }
 
-    if (isFournisseurRole) {
-      payload.id_fournisseur = Number(form.id_fournisseur);
-      payload.id_service = null;
-    } else {
-      payload.id_service = Number(form.id_service);
-    }
+    payload.id_service = Number(form.id_service);
 
     await onSubmit?.(payload, { setErrors });
   }
@@ -152,37 +137,18 @@ export default function UtilisateurFormModal({
             {errors.id_role ? <span style={errorTextStyle}>{errors.id_role}</span> : null}
           </label>
 
-          {isFournisseurRole ? (
-            <label style={labelStyle}>
-              Fournisseur
-              <select
-                style={inputStyle}
-                value={form.id_fournisseur}
-                onChange={(e) => setField('id_fournisseur', e.target.value)}
-              >
-                <option value="">Sélectionner</option>
-                {fournisseurs.map((fournisseur) => (
-                  <option key={fournisseur.id_fournisseur} value={fournisseur.id_fournisseur}>
-                    {fournisseur.nom_societe}
-                  </option>
-                ))}
-              </select>
-              {errors.id_fournisseur ? <span style={errorTextStyle}>{errors.id_fournisseur}</span> : null}
-            </label>
-          ) : (
-            <label style={labelStyle}>
-              Service
-              <select style={inputStyle} value={form.id_service} onChange={(e) => setField('id_service', e.target.value)}>
-                <option value="">Sélectionner</option>
-                {services.map((service) => (
-                  <option key={service.id_service} value={service.id_service}>
-                    {service.nom_service}
-                  </option>
-                ))}
-              </select>
-              {errors.id_service ? <span style={errorTextStyle}>{errors.id_service}</span> : null}
-            </label>
-          )}
+          <label style={labelStyle}>
+            Service
+            <select style={inputStyle} value={form.id_service} onChange={(e) => setField('id_service', e.target.value)}>
+              <option value="">Sélectionner</option>
+              {services.map((service) => (
+                <option key={service.id_service} value={service.id_service}>
+                  {service.nom_service}
+                </option>
+              ))}
+            </select>
+            {errors.id_service ? <span style={errorTextStyle}>{errors.id_service}</span> : null}
+          </label>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>

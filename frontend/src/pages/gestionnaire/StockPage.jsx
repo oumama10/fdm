@@ -2659,7 +2659,7 @@ function SuiviAffectationTab({ queryClient }) {
   const [affectErr, setAffectErr] = useState('');
 
   // ── Queries ───────────────────────────────────────────────────────────────
-  const instQ  = useQuery({ queryKey: ['resources', 'instances'],  queryFn: () => getInstances(),     staleTime: 30_000 });
+  const instQ  = useQuery({ queryKey: ['resources', 'instances'],  queryFn: () => getInstances({ page_size: 1000 }),     staleTime: 30_000 });
   const svcsQ  = useQuery({ queryKey: ['users', 'services'],       queryFn: () => getServices(),      staleTime: 60_000 });
   const etabsQ = useQuery({ queryKey: ['users', 'etablissements'], queryFn: getEtablissements,        staleTime: 300_000 });
   const bensQ  = useQuery({ queryKey: ['users', 'beneficiaires'],  queryFn: () => getBeneficiaires(), staleTime: 300_000 });
@@ -3136,8 +3136,8 @@ function DebarrasTab({ queryClient }) {
   const [formErr,        setFormErr]        = useState('');
   const [instanceSearch, setInstanceSearch] = useState('');
 
-  const allInstQ = useQuery({ queryKey: ['resources', 'instances', 'all'], queryFn: () => getInstances(), staleTime: 30_000 });
-  const rebutsQ  = useQuery({ queryKey: ['returns', 'retours'],            queryFn: () => getRetours(),   staleTime: 30_000 });
+  const allInstQ = useQuery({ queryKey: ['resources', 'instances', 'all'], queryFn: () => getInstances({ page_size: 1000 }), staleTime: 30_000 });
+  const rebutsQ  = useQuery({ queryKey: ['returns', 'retours'],            queryFn: () => getRetours({ page_size: 1000 }),   staleTime: 30_000 });
 
   const allInstances = allInstQ.data?.data?.results ?? allInstQ.data?.data ?? [];
   const allRetours   = rebutsQ.data?.data?.results  ?? rebutsQ.data?.data  ?? [];

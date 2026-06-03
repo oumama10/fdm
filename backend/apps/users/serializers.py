@@ -200,17 +200,10 @@ class UtilisateurAdminSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True,
     )
-    id_fournisseur = serializers.PrimaryKeyRelatedField(
-        queryset=Fournisseur.objects.all(),
-        required=False,
-        allow_null=True,
-        write_only=True,
-    )
     password = serializers.CharField(write_only=True, required=False, min_length=6)
 
     role = RoleSerializer(source="id_role", read_only=True)
     service = ServiceSerializer(source="id_service", read_only=True)
-    fournisseur_profile = FournisseurSerializer(read_only=True)
 
     class Meta:
         model = Utilisateur
@@ -224,12 +217,10 @@ class UtilisateurAdminSerializer(serializers.ModelSerializer):
             "date_creation",
             "id_role",
             "id_service",
-            "id_fournisseur",
             "role",
             "service",
-            "fournisseur_profile",
         ]
-        read_only_fields = ["id_utilisateur", "date_creation", "role", "service", "fournisseur_profile"]
+        read_only_fields = ["id_utilisateur", "date_creation", "role", "service"]
 
     def validate_email(self, value):
         qs = Utilisateur.objects.filter(email__iexact=value)
@@ -245,60 +236,25 @@ class UtilisateurAdminSerializer(serializers.ModelSerializer):
             if set(attrs.keys()).issubset(allowed_partial_fields):
                 return attrs
 
-        role = attrs.get("id_role") or getattr(self.instance, "id_role", None)
         service = attrs.get("id_service") if "id_service" in attrs else getattr(self.instance, "id_service", None)
-        fournisseur = attrs.get("id_fournisseur")
 
         if self.instance is None and not attrs.get("password"):
             raise serializers.ValidationError({"password": "Le mot de passe est requis à la création."})
 
-        if role and role.nom_role == "fournisseur":
-            if not fournisseur:
-                raise serializers.ValidationError({
-                    "id_fournisseur": "Le fournisseur est requis pour le rôle fournisseur.",
-                })
-            if fournisseur.id_utilisateur and (self.instance is None or fournisseur.id_utilisateur_id != self.instance.pk):
-                raise serializers.ValidationError({
-                    "id_fournisseur": "Ce fournisseur est déjà lié à un autre utilisateur.",
-                })
-        else:
-            if not service:
-                raise serializers.ValidationError({"id_service": "Le service est requis pour ce rôle."})
+        if not service:
+            raise serializers.ValidationError({"id_service": "Le service est requis."})
 
         return attrs
 
-    def _sync_fournisseur_link(self, instance, fournisseur):
-        current_profile = getattr(instance, "fournisseur_profile", None)
-        if current_profile and (not fournisseur or current_profile.pk != fournisseur.pk):
-            current_profile.id_utilisateur = None
-            current_profile.save(update_fields=["id_utilisateur"])
-
-        if fournisseur:
-            fournisseur.id_utilisateur = instance
-            fournisseur.save(update_fields=["id_utilisateur"])
-
     def create(self, validated_data):
-        fournisseur = validated_data.pop("id_fournisseur", None)
         password = validated_data.pop("password")
-        role = validated_data.get("id_role")
-
-        if role and role.nom_role == "fournisseur":
-            validated_data["id_service"] = None
-
         instance = Utilisateur(**validated_data)
         instance.set_password(password)
         instance.save()
-
-        self._sync_fournisseur_link(instance, fournisseur)
         return instance
 
     def update(self, instance, validated_data):
-        fournisseur = validated_data.pop("id_fournisseur", None) if "id_fournisseur" in validated_data else None
         password = validated_data.pop("password", None)
-        role = validated_data.get("id_role", instance.id_role)
-
-        if role and role.nom_role == "fournisseur":
-            validated_data["id_service"] = None
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
@@ -307,12 +263,6 @@ class UtilisateurAdminSerializer(serializers.ModelSerializer):
             instance.set_password(password)
 
         instance.save()
-
-        if role and role.nom_role == "fournisseur":
-            self._sync_fournisseur_link(instance, fournisseur)
-        else:
-            self._sync_fournisseur_link(instance, None)
-
         return instance
 
 

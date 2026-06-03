@@ -7,6 +7,7 @@ from apps.core.permissions import (
     IsChefService,
     IsGestionnaireOrAdmin,
 )
+from apps.core.pagination import StandardResultsSetPagination
 from apps.resources.models import InstanceRessource, MouvementStock
 
 from .models import RetourMateriel
@@ -33,6 +34,7 @@ class RetourMaterielViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = RetourMaterielSerializer
+    pagination_class = StandardResultsSetPagination
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_permissions(self):

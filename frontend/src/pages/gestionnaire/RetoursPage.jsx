@@ -67,7 +67,7 @@ export default function RetoursPage() {
 
   const retoursQuery = useQuery({
     queryKey: ['gestionnaire', 'retours'],
-    queryFn: () => getRetours(),
+    queryFn: () => getRetours({ page_size: 1000 }),
     staleTime: 0,
   });
 

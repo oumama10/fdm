@@ -1,0 +1,495 @@
+% ============================================================
+%  CHAPTER 3 — Design and Implementation of the Data Pipeline
+% ============================================================
+\chapter{Design and Implementation of the Data Pipeline}
+\label{chap:implementation}
+
+\begin{infobox}[Chapter Overview]
+This chapter covers the technical implementation of the FMPDF platform. It details the backend
+modular architecture, the six-step import pipeline, asynchronous distributed processing with
+Celery, the stock event processing engine, the audit and monitoring system, and the automated
+PDF generation subsystem.
+\end{infobox}
+
+% ─────────────────────────────────────────────────────────────
+\section{Backend Architecture}
+\label{sec:backend}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Django Modular Architecture}
+
+The backend is organized as a Django 5.x project with seven feature applications. Each
+application is responsible for a single bounded domain:
+
+\begin{table}[H]
+\centering
+\caption{Django application responsibilities}
+\label{tab:django-apps}
+\begin{tabular}{@{}L{3cm} L{9.5cm}@{}}
+\toprule
+\textbf{Application} & \textbf{Responsibility} \\
+\midrule
+\texttt{users}        & Authentication, RBAC, organizational hierarchy (\'{E}tablissement $\rightarrow$ B\^{a}timent $\rightarrow$ Service), supplier management \\
+\texttt{resources}    & Resource catalog, stock ledger, inventory instances, movement log \\
+\texttt{procurement}  & Procurement contracts, import pipeline, staging zone, lot management \\
+\texttt{requests}     & Service demand submission and lifecycle \\
+\texttt{decharge}     & Delivery receipt generation, PDF output, signature workflow \\
+\texttt{returns}      & Material return recording and processing \\
+\texttt{alerts}       & Deadline alerts, in-app notifications, append-only audit trail \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{REST API Architecture}
+
+The API is built on \textbf{Django REST Framework (DRF)}~\cite{drfdocs2024} using ModelViewSets
+registered with a \texttt{DefaultRouter}. This generates standard CRUD endpoints automatically, with custom
+\texttt{@action} decorators for business logic operations (e.g.,
+\texttt{confirmer-reception}, \texttt{valider}, \texttt{signature/confirmer}).
+
+Key architectural decisions:
+\begin{itemize}
+  \item \textbf{Serializer pattern}: Read uses nested serializers; write uses
+    \texttt{PrimaryKeyRelatedField} to avoid writable nested serializer complexity.
+  \item \textbf{Camel case conversion}: \texttt{djangorestframework-camel-case} converts all
+    JSON keys between frontend camelCase and Django snake\_case automatically.
+  \item \textbf{OpenAPI schema}: \texttt{drf-spectacular} auto-generates a Swagger UI at
+    \texttt{/api/schema/swagger-ui/}.
+  \item \textbf{Filtering}: \texttt{django-filter} enables query-parameter-based filtering on
+    all list endpoints.
+\end{itemize}
+
+\subsection{Authentication and RBAC}
+
+JWT authentication is provided by \texttt{djangorestframework-simplejwt}~\cite{simplejwt2024}:
+\begin{itemize}
+  \item Access tokens have an 8-hour TTL (\texttt{ACCESS\_TOKEN\_LIFETIME}).
+  \item Refresh tokens have a 7-day TTL and are blacklisted on logout via the token blacklist app.
+  \item Role enforcement uses custom permission classes at the DRF view level:
+\end{itemize}
+
+\begin{lstlisting}[language=Python, caption={Custom permission class for role enforcement}]
+class IsGestionnaireOrAdmin(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return request.user.is_authenticated and (
+            request.user.is_gestionnaire or request.user.is_admin
+        )
+\end{lstlisting}
+
+The \texttt{Utilisateur} model exposes role-checking as \texttt{@property} methods
+(\texttt{is\_gestionnaire}, \texttt{is\_chef\_service}, \texttt{is\_financiere},
+\texttt{is\_admin}) delegating to \texttt{self.id\_role.nom\_role}.
+
+% ─────────────────────────────────────────────────────────────
+\section{Import Pipeline Implementation}
+\label{sec:import-pipeline}
+% ─────────────────────────────────────────────────────────────
+
+The import pipeline is the platform's most technically significant component. It converts supplier
+procurement documents into validated catalog and stock entries through six distinct steps.
+
+\subsection{Step 1 --- File Upload}
+
+The Service Financi\`{e}re (or Gestionnaire) uploads a PDF or XLSX file via the React UI:
+
+\begin{lstlisting}[language=Python, caption={Import endpoint --- POST /api/procurement/imports/}]
+# POST /api/procurement/imports/
+# permission: IsServiceFinanciere | IsGestionnaireOrAdmin
+
+# On success:
+# - ImportExcelBC created with statut_import='brouillon'
+# - file stored to media_data Docker volume
+# - Celery extraction task dispatched immediately
+\end{lstlisting}
+
+\subsection{Step 2 --- Asynchronous Extraction (Celery queue: \texttt{ocr})}
+
+The extraction task runs in the background on the \texttt{ocr} Celery queue:
+
+\begin{lstlisting}[language=Python, caption={Procurement extraction Celery task (simplified)}]
+@shared_task(bind=True, queue='ocr', max_retries=3)
+def extract_procurement_document(self, import_id):
+    import_obj = ImportExcelBC.objects.get(pk=import_id)
+    try:
+        if import_obj.file_type == 'pdf':
+            raw_text = extract_with_pdfplumber(
+                import_obj.fichier_excel_original.path)
+        else:
+            raw_text = extract_with_openpyxl(
+                import_obj.fichier_excel_original.path)
+
+        # Rule-based parser -- deterministic regex, NOT AI/ML
+        extractor = AIExtractor(raw_text)
+        article_lines = extractor.parse_articles()
+
+        for line in article_lines:
+            StagingItem.objects.create(
+                id_import=import_obj,
+                designation_brute=line['designation'],
+                quantite=line['quantite'],
+                prix_unitaire_ht=line['prix_unitaire'],
+                unite=line['unite'],
+            )
+        import_obj.statut_import = 'brouillon'
+        import_obj.save()
+
+    except Exception as exc:
+        import_obj.statut_import = 'non_conforme'
+        import_obj.observations = str(exc)
+        import_obj.save()
+        raise self.retry(exc=exc)
+\end{lstlisting}
+
+\subsection{Step 3 --- Staging Zone Population}
+
+One \texttt{StagingItem} is created per extracted row with \texttt{statut=en\_attente}. The
+staging zone acts as a \textbf{quarantine table}: extracted data is isolated from the production
+catalog until a human has validated it. This design prevents noisy supplier data from corrupting
+the warehouse catalog.
+
+Each \texttt{StagingItem} holds:
+\begin{itemize}
+  \item \texttt{designation\_brute} --- raw designation from the document (max 500 chars)
+  \item \texttt{designation\_normalisee} --- editable normalized form
+  \item \texttt{quantite}, \texttt{prix\_unitaire\_ht}, \texttt{prix\_total\_ht}, \texttt{unite}
+  \item \texttt{type\_detecte} --- blank initially; gestionnaire must classify
+  \item \texttt{id\_type\_suggeree}, \texttt{id\_sous\_categorie\_suggeree},
+    \texttt{id\_ressource\_liee} --- all null initially
+\end{itemize}
+
+\subsection{Step 3.5 --- Transfer to Gestionnaire}
+
+After reviewing the extracted header, the Service Financi\`{e}re sends the import to the Gestionnaire:
+
+\begin{itemize}
+  \item \texttt{POST /api/procurement/imports/\{id\}/envoyer-gestionnaire/}
+  \item Effect: \texttt{statut\_import $\rightarrow$ en\_revision}
+  \item A \texttt{IMPORT\_STAGING} notification is sent to every active gestionnaire user
+\end{itemize}
+
+\subsection{Step 4 --- Gestionnaire Classification}
+
+The gestionnaire opens the \texttt{MarcheDetailPage} and classifies each staging row using the
+inline \texttt{StagingClassificationTable} component. For each row:
+\begin{itemize}
+  \item Three cascading dropdowns allow selection of \texttt{type\_detecte} $\rightarrow$
+    cat\'{e}gorie $\rightarrow$ sous-cat\'{e}gorie
+  \item Each row is PATCHed individually via
+    \texttt{PATCH /api/procurement/staging/\{id\}/}
+  \item Rows can be rejected inline with a \texttt{motif\_rejet}
+  \item Status transitions: \texttt{en\_attente $\rightarrow$ modifie} (edited) or
+    \texttt{en\_attente $\rightarrow$ rejete} (rejected)
+\end{itemize}
+
+\subsection{Step 5 --- Validation and Commit}
+
+When all items are classified, the gestionnaire confirms reception:
+
+\begin{lstlisting}[language=Python, caption={Commit phase --- confirmer-reception endpoint (simplified)}]
+# POST /api/procurement/marches/{id}/confirmer-reception/
+# Precondition: ALL StagingItems must have type_detecte set
+
+with transaction.atomic():
+    for item in staging_items.filter(statut__in=['en_attente','modifie']):
+        if item.id_ressource_liee:
+            ressource = item.id_ressource_liee
+        else:
+            ressource = Ressource.objects.create(
+                designation=item.designation_normalisee,
+                id_type=item.id_type_suggeree,
+                id_sous_categorie=item.id_sous_categorie_suggeree,
+            )
+
+        if ressource.is_consommable:
+            stock, _ = Stock.objects.get_or_create(id_ressource=ressource)
+            stock.quantite_disponible += item.quantite
+            stock.save()
+        else:  # bien_inventaire
+            for _ in range(item.quantite):
+                InstanceRessource.objects.create(
+                    id_ressource=ressource,
+                    id_lot=lot,
+                )
+
+        LotArticle.objects.create(id_marche=marche, id_ressource=ressource,
+                                  ...)
+        MouvementStock.objects.create(type_mouvement='entree',
+                                      quantite=item.quantite, ...)
+        item.statut = 'approuve'
+        item.save()
+
+    marche.statut = 'receptionne_et_stocke'
+    marche.save()
+\end{lstlisting}
+
+% ─────────────────────────────────────────────────────────────
+\section{Asynchronous Distributed Processing}
+\label{sec:async}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Celery Worker Architecture}
+
+Long-running operations are dispatched to Celery workers~\cite{celery2024} via Redis as the broker. Three named
+queues provide independent scalability:
+
+\begin{table}[H]
+\centering
+\caption{Celery named queues and their task assignments}
+\label{tab:queues}
+\begin{tabular}{@{}L{2.5cm} L{10cm}@{}}
+\toprule
+\textbf{Queue} & \textbf{Tasks handled} \\
+\midrule
+\texttt{ocr}    & PDF extraction (\texttt{pdfplumber}), Excel extraction (\texttt{openpyxl}), AIExtractor parsing \\
+\texttt{pdf}    & D\'{e}charge PDF generation (\texttt{reportlab}), Excel template filling (\texttt{openpyxl}) \\
+\texttt{alerts} & Stock alert checks, deadline alert generation, bulk notification dispatch \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Task Reliability}
+
+Tasks are configured with:
+\begin{itemize}
+  \item \textbf{Retry logic}: \texttt{max\_retries=3} with exponential backoff on transient
+    failures (e.g., pdfplumber parse errors)
+  \item \textbf{Result storage}: \texttt{django-celery-results} stores task outcomes in the
+    database for status polling
+  \item \textbf{Periodic tasks}: \texttt{django-celery-beat} with \texttt{DatabaseScheduler}
+    manages recurring tasks (stock alert checks, deadline alerts) without cron dependency
+\end{itemize}
+
+\subsection{Periodic Tasks}
+
+\begin{table}[H]
+\centering
+\caption{Celery Beat periodic tasks}
+\label{tab:periodic}
+\begin{tabular}{@{}L{4.5cm} L{3cm} L{5.5cm}@{}}
+\toprule
+\textbf{Task} & \textbf{Schedule} & \textbf{Action} \\
+\midrule
+Stock alert check     & Every hour    & Checks \texttt{quantite\_disponible <= seuil\_alerte}; creates \texttt{ALERTE\_STOCK} notification with 24-hour deduplication window \\
+Deadline alert check  & Daily at 08:00 & Checks \texttt{MarcheBC.date\_livraison\_prevue} proximity; creates \texttt{AlerteDelai} with niveau: info / warning / critique \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ─────────────────────────────────────────────────────────────
+\section{Stock Event Processing}
+\label{sec:stock-events}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{MouvementStock as an Immutable Event Ledger}
+
+The \texttt{MouvementStock} model implements an \textbf{event sourcing} inspired pattern. Every
+change to stock quantity or inventory instance state is recorded as a new, immutable event record.
+No movement record is ever updated or deleted.
+
+This design provides:
+\begin{itemize}
+  \item \textbf{Full auditability}: The complete history of every resource's stock evolution
+    is preserved indefinitely.
+  \item \textbf{Quantity reconstruction}: Current stock levels can always be recalculated
+    from the movement ledger, independent of the \texttt{Stock} table.
+  \item \textbf{Polymorphic sourcing}: The \texttt{source} field uses a
+    \texttt{GenericForeignKey} to reference the business document that caused the movement
+    (LotArticle, LigneDecharge, RetourMateriel, etc.) without requiring separate FK columns
+    per document type.
+\end{itemize}
+
+\subsection{Movement Types}
+
+\begin{table}[H]
+\centering
+\caption{Stock movement types and their effects}
+\label{tab:movements}
+\begin{tabular}{@{}L{3cm} L{4cm} L{6.5cm}@{}}
+\toprule
+\textbf{Type} & \textbf{Trigger} & \textbf{Effect} \\
+\midrule
+\texttt{entree}    & Procurement reception (commit phase) & \texttt{quantite\_disponible} += qty \\
+\texttt{sortie}    & D\'{e}charge signature confirmed          & \texttt{quantite\_disponible} -= qty; \texttt{quantite\_reservee} decremented \\
+\texttt{retour}    & Return reception by gestionnaire      & \texttt{quantite\_disponible} += qty (consumable); instance statut updated (bien inventaire) \\
+\texttt{transfert} & Instance reassignment between services & Instance \texttt{id\_service\_actuel} updated \\
+\texttt{rebut}     & Decommissioning (\textit{d\'{e}barras})   & Instance \texttt{statut $\rightarrow$ debarras} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reservation Mechanism}
+
+When a demand is validated by the gestionnaire, the quantity is \textbf{reserved} before the
+d\'{e}charge is signed:
+
+\begin{lstlisting}[language=Python, caption={Stock reservation on demand validation}]
+# On demand validation:
+stock.quantite_reservee += ligne.quantite_accordee
+stock.save()  # DB constraint: quantite_reservee <= quantite_disponible
+
+# On decharge signature (post_save signal on SignatureDecharge):
+stock.quantite_disponible -= quantite_livree
+stock.quantite_reservee   -= quantite_livree
+stock.save()
+\end{lstlisting}
+
+This prevents double-allocation: two concurrent demand validations cannot both reserve the same
+available units because \texttt{quantite\_reelle = quantite\_disponible - quantite\_reservee}
+gives the true available balance.
+
+% ─────────────────────────────────────────────────────────────
+\section{Audit and Monitoring}
+\label{sec:audit}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{JournalAudit --- Append-Only Audit Trail}
+
+The \texttt{JournalAudit} model records every write operation on the platform:
+
+\begin{itemize}
+  \item \textbf{type\_action}: HTTP method + endpoint path (e.g.,
+    \texttt{POST /api/requests/demandes/})
+  \item \textbf{objet}: Polymorphic FK to the modified entity (via \texttt{GenericForeignKey})
+  \item \textbf{ancienne\_valeur / nouvelle\_valeur}: JSONField diffs of the entity state
+  \item \textbf{id\_utilisateur}: The authenticated user who triggered the action
+  \item \textbf{adresse\_ip}: Client IP for security monitoring
+\end{itemize}
+
+\subsection{AuditMiddleware}
+
+The audit trail is populated by \texttt{AuditMiddleware}, a custom Django middleware that:
+\begin{enumerate}
+  \item Intercepts every HTTP request
+  \item On mutating methods (POST, PUT, PATCH, DELETE), captures the before and after state
+  \item Writes the \texttt{JournalAudit} record in a \textbf{daemon thread} (fire-and-forget)
+    to avoid blocking the HTTP response
+\end{enumerate}
+
+\subsection{Notification System}
+
+In-app notifications are created via a \texttt{create\_notification()} factory function in
+\texttt{alerts/notification\_service.py}. All notification types carry a deduplication guard:
+
+\begin{lstlisting}[language=Python, caption={Notification deduplication guard}]
+def create_notification(destinataire, type, message, **kwargs):
+    window = timedelta(minutes=5)  # 24h for ALERTE_STOCK
+    recent = Notification.objects.filter(
+        destinataire=destinataire,
+        type=type,
+        created_at__gte=timezone.now() - window
+    ).exists()
+    if not recent:
+        Notification.objects.create(
+            destinataire=destinataire, type=type,
+            message=message, **kwargs
+        )
+\end{lstlisting}
+
+Table~\ref{tab:notif-types} lists the main notification event types.
+
+\begin{table}[H]
+\centering
+\caption{Main notification event types}
+\label{tab:notif-types}
+\begin{tabular}{@{}L{4.5cm} L{3cm} L{5.5cm}@{}}
+\toprule
+\textbf{Type} & \textbf{Recipient} & \textbf{Trigger} \\
+\midrule
+\texttt{DEMANDE\_SOUMISE}  & Gestionnaire       & Chef submits a demand \\
+\texttt{DEMANDE\_VALIDEE}  & Chef de Service    & Gestionnaire validates a demand \\
+\texttt{DECHARGE\_GENEREE} & Chef de Service    & Gestionnaire generates a d\'{e}charge \\
+\texttt{DECHARGE\_SIGNEE}  & Chef de Service    & Gestionnaire records physical signature \\
+\texttt{ALERTE\_STOCK}     & Gestionnaire       & Stock level falls below \texttt{seuil\_alerte} \\
+\texttt{IMPORT\_STAGING}   & All gestionnaires  & Service Financi\`{e}re sends import for review \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ─────────────────────────────────────────────────────────────
+\section{PDF and Reporting Generation}
+\label{sec:pdf}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{D\'{e}charge PDF Generation}
+
+D\'{e}charge PDFs are generated by a Celery \texttt{pdf} queue task using
+\texttt{reportlab}~\cite{reportlab2024}:
+
+\begin{enumerate}
+  \item \textbf{Institutional header}: Renders \texttt{decharge\_header.png} as a full-width
+    image (18\,cm $\times$ 3\,cm). Falls back to \texttt{decharge/logo\_center.png}; silently
+    omitted if neither file exists.
+  \item \textbf{Title block}: ``STOCK ET MAGASIN $\vert$ F\`{e}s, le DD/MM/YYYY'' row and a styled
+    ``D\'{E}CHARGE'' title.
+  \item \textbf{Articles table}: Column headers adapt to article type:
+    \begin{itemize}
+      \item Consumables: ARTICLE $\vert$ QUANTIT\'{E} $\vert$ AFFECTATION
+      \item Inventory assets: D\'{E}SIGNATION $\vert$ N\textdegree{} INV $\vert$ QTE $\vert$ AFFECTATION
+    \end{itemize}
+  \item \textbf{Signature footer}: ``SIGN\'{E} : CHEF DE SERVICE'' block.
+  \item \textbf{Storage}: PDF bytes saved to \texttt{Decharge.fichier\_pdf} (in the
+    \texttt{media\_data} Docker volume).
+\end{enumerate}
+
+\subsection{D\'{e}charge State Machine}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  state/.style={draw, rectangle, rounded corners=6pt, fill=uemfblue!10,
+                minimum width=3.5cm, minimum height=0.9cm, font=\small\bfseries},
+  >=Latex, node distance=1.8cm
+]
+  \node[state] (gen)  {generee};
+  \node[state, right=2.5cm of gen]  (att)  {en\_attente\_signature};
+  \node[state, right=2.5cm of att]  (sign) {signee};
+  \node[state, right=2.5cm of sign] (livr) {livree};
+
+  \draw[->] (gen)  -- (att)  node[midway,above,font=\tiny] {PDF generated};
+  \draw[->] (att)  -- (sign) node[midway,above,font=\tiny] {gestionnaire confirms};
+  \draw[->] (sign) -- (livr) node[midway,above,font=\tiny] {date\_livraison set};
+\end{tikzpicture}
+\caption{D\'{e}charge status state machine}
+\label{fig:decharge-states}
+\end{figure}
+
+The transition from \texttt{en\_attente\_signature} to \texttt{signee} is triggered by a
+\texttt{post\_save} signal on \texttt{SignatureDecharge}. When \texttt{statut=signe} is set,
+the signal automatically:
+\begin{itemize}
+  \item Updates \texttt{Decharge.statut $\rightarrow$ signee}
+  \item Decrements \texttt{Stock.quantite\_disponible} and \texttt{quantite\_reservee}
+  \item Updates \texttt{InstanceRessource.statut $\rightarrow$ en\_service} (for bien\_inventaire lines)
+  \item Creates \texttt{MouvementStock(type=sortie)} records
+  \item Sends \texttt{DECHARGE\_SIGNEE} notification to the chef de service
+\end{itemize}
+
+\subsection{Reporting Endpoints}
+
+Reporting data is provided by read-only aggregation endpoints that perform SQL-level aggregation
+without dedicated reporting models:
+
+\begin{itemize}
+  \item \texttt{GET /api/reporting/dashboard/} --- KPI summary: total demands, stock alerts,
+    pending signatures, recent movements
+  \item \texttt{GET /api/reporting/stock/instantane/} --- Point-in-time stock snapshot per
+    resource
+  \item \texttt{GET /api/reporting/stock/periodique/} --- Stock evolution over a date range
+  \item \texttt{GET /api/reporting/bilan\_annuel/} --- Annual procurement and consumption bilan
+  \item \texttt{GET /api/reporting/statistiques\_achats/} --- Purchase statistics by type,
+    supplier, and period
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────
+\section{Chapter Summary}
+\label{sec:chap3-summary}
+% ─────────────────────────────────────────────────────────────
+
+This chapter detailed the technical implementation of the FMPDF platform's core components: the
+modular Django backend with DRF, the six-step import pipeline from upload to catalog commit, the
+Celery-based asynchronous processing architecture with three named queues, the event-sourcing
+inspired stock movement ledger with reservation mechanism, the append-only audit trail via
+\texttt{AuditMiddleware}, and the automated d\'{e}charge PDF generation workflow.
+
+The next chapter addresses deployment infrastructure, testing strategy, performance optimization,
+and security measures.
