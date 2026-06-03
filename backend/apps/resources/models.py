@@ -95,6 +95,7 @@ class Ressource(SoftDeleteModel):
         null=True,
         blank=True,
     )
+    seuil_alerte = models.IntegerField(null=True, blank=True)
 
     class Meta:
         verbose_name = "ressource"
@@ -117,15 +118,19 @@ class Ressource(SoftDeleteModel):
 
     @property
     def est_en_alerte(self):
-        if not self.is_consommable:
+        if self.seuil_alerte is None:
             return False
+        if self.is_consommable:
+            try:
+                stock = self.stock
+            except Exception:
+                return False
+            return stock.quantite_disponible <= self.seuil_alerte
+        # bien_inventaire: compare instances en stock to threshold
         try:
-            stock = self.stock
+            return self.instances_en_stock <= self.seuil_alerte
         except Exception:
             return False
-        if stock.seuil_alerte is None:
-            return False
-        return stock.quantite_disponible <= stock.seuil_alerte
 
 
 class Stock(TimestampedModel):

@@ -1,15 +1,15 @@
-[1] Config.pm:328> INFO - This is Biber 2.21
+[0] Config.pm:328> INFO - This is Biber 2.21
 [1] Config.pm:331> INFO - Logfile is 'C:\Users\hp\OneDrive\Bureau\fdm\report\main.blg'
-[644] biber-MSWIN64:342> INFO - === 
-[841] Biber.pm:421> INFO - Reading 'C:\Users\hp\OneDrive\Bureau\fdm\report\main.bcf'
-[1576] Biber.pm:1002> INFO - Found 15 citekeys in bib section 0
-[1702] Biber.pm:4487> INFO - Processing section 0
-[1817] Biber.pm:4678> INFO - Looking for bibtex file 'bibliography.bib' for section 0
-[2034] bibtex.pm:1713> INFO - LaTeX decoding ...
-[2111] bibtex.pm:1519> INFO - Found BibTeX data source 'C:\Users\hp\OneDrive\Bureau\fdm\report\bibliography.bib'
-[2700] UCollate.pm:68> INFO - Overriding locale 'en-US' defaults 'variable = shifted' with 'variable = non-ignorable'
-[2701] UCollate.pm:68> INFO - Overriding locale 'en-US' defaults 'normalization = NFD' with 'normalization = prenormalized'
-[2701] Biber.pm:4307> INFO - Sorting list 'none/global//global/global/global' of type 'entry' with template 'none' and locale 'en-US'
-[2701] Biber.pm:4313> INFO - No sort tailoring available for locale 'en-US'
-[2772] bbl.pm:676> INFO - Writing 'C:\Users\hp\OneDrive\Bureau\fdm\report\main.bbl' with encoding 'UTF-8'
-[2803] bbl.pm:779> INFO - Output to C:\Users\hp\OneDrive\Bureau\fdm\report\main.bbl
+[1669] biber-MSWIN64:342> INFO - === 
+[2007] Biber.pm:421> INFO - Reading 'C:\Users\hp\OneDrive\Bureau\fdm\report\main.bcf'
+[3741] Biber.pm:1002> INFO - Found 15 citekeys in bib section 0
+[3990] Biber.pm:4487> INFO - Processing section 0
+[4105] Biber.pm:4678> INFO - Looking for bibtex file 'bibliography.bib' for section 0
+[4463] bibtex.pm:1713> INFO - LaTeX decoding ...
+[4657] bibtex.pm:1519> INFO - Found BibTeX data source 'C:\Users\hp\OneDrive\Bureau\fdm\report\bibliography.bib'
+[6638] UCollate.pm:68> INFO - Overriding locale 'en-US' defaults 'normalization = NFD' with 'normalization = prenormalized'
+[6638] UCollate.pm:68> INFO - Overriding locale 'en-US' defaults 'variable = shifted' with 'variable = non-ignorable'
+[6639] Biber.pm:4307> INFO - Sorting list 'none/global//global/global/global' of type 'entry' with template 'none' and locale 'en-US'
+[6639] Biber.pm:4313> INFO - No sort tailoring available for locale 'en-US'
+[6754] bbl.pm:676> INFO - Writing 'C:\Users\hp\OneDrive\Bureau\fdm\report\main.bbl' with encoding 'UTF-8'
+[6805] bbl.pm:779> INFO - Output to C:\Users\hp\OneDrive\Bureau\fdm\report\main.bbl

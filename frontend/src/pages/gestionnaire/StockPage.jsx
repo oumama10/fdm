@@ -11,6 +11,7 @@ import {
   getSousCategories, createSousCategory, updateSousCategory, deleteSousCategory,
   getRessources, createRessource, updateRessource, deleteRessource,
   getStock, getInstances, updateInstance, deleteInstance, getMouvements,
+  setRessourceSeuil,
 } from '../../api/resources';
 import {
   getBeneficiaires,
@@ -381,9 +382,7 @@ function ArticlesTab({ queryClient }) {
       ? (stock?.quantiteDisponible ?? stock?.quantite_disponible ?? 0)
       : (r.instancesEnStock ?? r.instances_en_stock ?? 0);
 
-    const seuilAlerte = isC
-      ? (stock?.seuilAlerte ?? stock?.seuil_alerte ?? r.seuilAlerte ?? r.seuil_alerte ?? null)
-      : (r.seuilAlerte ?? r.seuil_alerte ?? null);
+    const seuilAlerte = r.seuilAlerte ?? r.seuil_alerte ?? null;
 
     const sub = r.sousCategorie ?? r.sous_categorie;
 
@@ -404,7 +403,7 @@ function ArticlesTab({ queryClient }) {
       _idCategorie:     r.idCategorie ?? r.id_categorie ?? '',
       _idSousCategorie: r.idSousCategorie ?? r.id_sous_categorie ?? '',
     };
-  }), [rawRes, stockById]);
+  }).sort((a, b) => a.id - b.id), [rawRes, stockById]);
 
   const filtered = useMemo(() => {
     if (!search.trim()) return articles;
@@ -728,8 +727,8 @@ function ArticlesTab({ queryClient }) {
                   style={selectStyle}
                 >
                   <option value="">— Sélectionner —</option>
-                  {rawTypes.map((t) => (
-                    <option key={t.id_categorie ?? t.idCategorie} value={String(t.id_categorie ?? t.idCategorie)}>
+                  {rawTypes.map((t, i) => (
+                    <option key={t.id_categorie ?? t.idCategorie ?? i} value={String(t.id_categorie ?? t.idCategorie)}>
                       {formatTypeDisplayName(t.nom_categorie ?? t.nomCategorie)}
                     </option>
                   ))}
@@ -746,8 +745,8 @@ function ArticlesTab({ queryClient }) {
                   disabled={!form.idType}
                 >
                   <option value="">— Aucune —</option>
-                  {formCats.map((c) => (
-                    <option key={getCatId(c)} value={String(getCatId(c))}>
+                  {formCats.map((c, i) => (
+                    <option key={getCatId(c) ?? i} value={String(getCatId(c))}>
                       {getCatNom(c)}
                     </option>
                   ))}
@@ -764,8 +763,8 @@ function ArticlesTab({ queryClient }) {
                   disabled={!form.idCategorie}
                 >
                   <option value="">— Aucune —</option>
-                  {formSousCats.map((s) => (
-                    <option key={getSubId(s)} value={String(getSubId(s))}>
+                  {formSousCats.map((s, i) => (
+                    <option key={getSubId(s) ?? i} value={String(getSubId(s))}>
                       {getSubNom(s)}
                     </option>
                   ))}

@@ -19,7 +19,7 @@
 \contentsline {section}{\numberline {1.4}Existing System Study}{6}{section.1.4}%
 \contentsline {subsection}{\numberline {1.4.1}SWOT Analysis of the Existing System}{6}{subsection.1.4.1}%
 \contentsline {subsection}{\numberline {1.4.2}5W Analysis}{7}{subsection.1.4.2}%
-\contentsline {section}{\numberline {1.5}Proposed Solution}{7}{section.1.5}%
+\contentsline {section}{\numberline {1.5}Proposed Solution}{8}{section.1.5}%
 \contentsline {section}{\numberline {1.6}Functional and Technical Specifications}{9}{section.1.6}%
 \contentsline {subsection}{\numberline {1.6.1}Platform Actors and Permissions}{9}{subsection.1.6.1}%
 \contentsline {subsection}{\numberline {1.6.2}Main Platform Modules}{10}{subsection.1.6.2}%

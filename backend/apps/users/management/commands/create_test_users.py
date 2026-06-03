@@ -21,7 +21,7 @@ class Command(BaseCommand):
         # Create a default service
         service, _ = Service.objects.get_or_create(
             nom_service="Administration",
-            defaults={"type_service": "administratif", "description": "Default admin service"}
+            defaults={"description": "Default admin service"}
         )
 
         # User data
@@ -37,16 +37,23 @@ class Command(BaseCommand):
         self.stdout.write("="*60 + "\n")
 
         for email, password, nom_complet, role_name in users_data:
-            Utilisateur.objects.filter(email=email).delete()
-            user = Utilisateur.objects.create_user(
+            user, created = Utilisateur.objects.get_or_create(
                 email=email,
-                password=password,
-                nom_complet=nom_complet,
-                id_role=roles[role_name],
-                id_service=service,
-                is_staff=(role_name == "admin")
+                defaults={
+                    "nom_complet": nom_complet,
+                    "id_role": roles[role_name],
+                    "id_service": service,
+                    "is_staff": (role_name == "admin"),
+                }
             )
-            self.stdout.write(self.style.SUCCESS(f"✓ {role_name.upper()}"))
+            if not created:
+                user.nom_complet = nom_complet
+                user.id_role = roles[role_name]
+                user.is_staff = (role_name == "admin")
+                user.save()
+            user.set_password(password)
+            user.save()
+            self.stdout.write(self.style.SUCCESS(f"[OK] {role_name.upper()}"))
             self.stdout.write(f"  Email:    {email}")
             self.stdout.write(f"  Password: {password}")
             self.stdout.write(f"  Name:     {nom_complet}\n")
