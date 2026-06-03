@@ -81,15 +81,15 @@ export default function UtilisateursPage() {
         ...(filterRole ? { id_role: filterRole } : {}),
         ...(filterService ? { id_service: filterService } : {}),
         ...(filterActif ? { actif: filterActif } : {}),
-      }),
+      }).then((r) => r.data),
     staleTime: 10000,
   });
 
-  const rolesQuery = useQuery({ queryKey: ['users', 'roles'], queryFn: () => getRoles(), staleTime: 300000 });
-  const servicesQuery = useQuery({ queryKey: ['users', 'services'], queryFn: () => getServices(), staleTime: 300000 });
-  const fournisseursQuery = useQuery({ queryKey: ['users', 'fournisseurs'], queryFn: () => getFournisseurs(), staleTime: 300000 });
-  const etablissementsQuery = useQuery({ queryKey: ['users', 'etablissements'], queryFn: () => getEtablissements(), staleTime: 300000 });
-  const batimentsQuery = useQuery({ queryKey: ['users', 'batiments'], queryFn: () => getBatiments(), staleTime: 300000 });
+  const rolesQuery = useQuery({ queryKey: ['users', 'roles'], queryFn: () => getRoles().then((r) => r.data), staleTime: 300000 });
+  const servicesQuery = useQuery({ queryKey: ['users', 'services'], queryFn: () => getServices().then((r) => r.data), staleTime: 300000 });
+  const fournisseursQuery = useQuery({ queryKey: ['users', 'fournisseurs'], queryFn: () => getFournisseurs().then((r) => r.data), staleTime: 300000 });
+  const etablissementsQuery = useQuery({ queryKey: ['users', 'etablissements'], queryFn: () => getEtablissements().then((r) => r.data), staleTime: 300000 });
+  const batimentsQuery = useQuery({ queryKey: ['users', 'batiments'], queryFn: () => getBatiments().then((r) => r.data), staleTime: 300000 });
 
   const createMutation = useMutation({
     mutationFn: (data) => createUtilisateur(data),
@@ -107,27 +107,27 @@ export default function UtilisateursPage() {
     },
   });
 
-  const rawRows = utilisateursQuery.data?.data || [];
+  const rawRows = utilisateursQuery.data || [];
 
   const roles = useMemo(
-    () => (rolesQuery.data?.data || []).map(normalizeRole).filter((item) => item?.id_role),
-    [rolesQuery.data?.data]
+    () => (rolesQuery.data || []).map(normalizeRole).filter((item) => item?.id_role),
+    [rolesQuery.data]
   );
   const services = useMemo(
-    () => (servicesQuery.data?.data || []).map(normalizeService).filter((item) => item?.id_service),
-    [servicesQuery.data?.data]
+    () => (servicesQuery.data || []).map(normalizeService).filter((item) => item?.id_service),
+    [servicesQuery.data]
   );
   const fournisseurs = useMemo(
-    () => (fournisseursQuery.data?.data || []).map(normalizeFournisseur).filter((item) => item?.id_fournisseur),
-    [fournisseursQuery.data?.data]
+    () => (fournisseursQuery.data || []).map(normalizeFournisseur).filter((item) => item?.id_fournisseur),
+    [fournisseursQuery.data]
   );
   const etablissements = useMemo(
-    () => (etablissementsQuery.data?.data || []).map(normalizeEtablissement).filter((item) => item?.idEtablissement),
-    [etablissementsQuery.data?.data]
+    () => (etablissementsQuery.data || []).map(normalizeEtablissement).filter((item) => item?.idEtablissement),
+    [etablissementsQuery.data]
   );
   const batiments = useMemo(
-    () => (batimentsQuery.data?.data || []).map(normalizeBatiment).filter((item) => item?.idBatiment),
-    [batimentsQuery.data?.data]
+    () => (batimentsQuery.data || []).map(normalizeBatiment).filter((item) => item?.idBatiment),
+    [batimentsQuery.data]
   );
 
   const roleById = useMemo(() => new Map(roles.map((item) => [String(item.id_role), item])), [roles]);

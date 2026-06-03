@@ -174,19 +174,14 @@ class RessourceViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
         ressource = self.get_object()
-        if not ressource.is_consommable:
-            return Response(
-                {"detail": "Le seuil d'alerte ne s'applique qu'aux ressources consommables."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        stock = Stock.objects.filter(id_ressource=ressource).first()
-        if stock is None:
-            return Response(
-                {"detail": "Aucun stock trouvé pour cette ressource."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        stock.seuil_alerte = val
-        stock.save(update_fields=["seuil_alerte"])
+        ressource.seuil_alerte = val
+        ressource.save(update_fields=["seuil_alerte"])
+        # Keep Stock.seuil_alerte in sync for consommables
+        if ressource.is_consommable:
+            stock = Stock.objects.filter(id_ressource=ressource).first()
+            if stock is not None:
+                stock.seuil_alerte = val
+                stock.save(update_fields=["seuil_alerte"])
         return Response(RessourceSerializer(self.get_queryset().get(pk=ressource.pk)).data)
 
 

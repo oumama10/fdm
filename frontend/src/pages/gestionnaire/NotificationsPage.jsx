@@ -28,7 +28,7 @@ function groupNotificationsByPeriod(notifications) {
   const older = [];
 
   notifications.forEach((notif) => {
-    const date = parseISO(notif.created_at);
+    const date = parseISO(notif.createdAt ?? notif.created_at);
     if (isToday(date)) today.push(notif);
     else if (isYesterday(date)) yesterday.push(notif);
     else if (isThisWeek(date)) thisWeek.push(notif);
@@ -51,7 +51,7 @@ function NotificationItem({ notif, onMarkAsRead, navigate }) {
 
   const handleClick = async () => {
     if (!notif.lu) {
-      await onMarkAsRead(notif.id_notification);
+      await onMarkAsRead(notif.idNotification ?? notif.id_notification);
     }
     if (notif.lien) {
       navigate(notif.lien);
@@ -191,7 +191,7 @@ export default function NotificationsPage() {
                 <div className="space-y-3">
                   {group.notifications.map((notif) => (
                     <NotificationItem
-                      key={notif.id_notification}
+                      key={notif.idNotification ?? notif.id_notification}
                       notif={notif}
                       onMarkAsRead={handleMarkAsRead}
                       navigate={navigate}

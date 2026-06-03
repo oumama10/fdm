@@ -156,14 +156,14 @@ export default function TypesPage() {
         if (modalMode === 'create') {
           await createServiceTypeM.mutateAsync(payload);
         } else if (selectedItem) {
-          const id = selectedItem.id_type_service;
+          const id = selectedItem.idTypeService ?? selectedItem.id_type_service;
           await updateServiceTypeM.mutateAsync({ id, data: payload });
         }
       } else {
         if (modalMode === 'create') {
           await createBenefTypeM.mutateAsync(payload);
         } else if (selectedItem) {
-          const id = selectedItem.id_type_beneficiaire;
+          const id = selectedItem.idTypeBeneficiaire ?? selectedItem.id_type_beneficiaire;
           await updateBenefTypeM.mutateAsync({ id, data: payload });
         }
       }
@@ -181,12 +181,12 @@ export default function TypesPage() {
   function handleDelete(item) {
     const name = item.nom;
     if (activeTab === 'service') {
-      const id = item.id_type_service;
+      const id = item.idTypeService ?? item.id_type_service;
       if (window.confirm(`Supprimer le type de service "${name}" ?`)) {
         deleteServiceTypeM.mutate(id);
       }
     } else {
-      const id = item.id_type_beneficiaire;
+      const id = item.idTypeBeneficiaire ?? item.id_type_beneficiaire;
       if (window.confirm(`Supprimer le type de bénéficiaire "${name}" ?`)) {
         deleteBenefTypeM.mutate(id);
       }
@@ -288,7 +288,9 @@ export default function TypesPage() {
                 </tr>
               ) : (
                 filteredList.map((item) => {
-                  const id = activeTab === 'service' ? item.id_type_service : item.id_type_beneficiaire;
+                  const id = activeTab === 'service'
+                    ? (item.idTypeService ?? item.id_type_service)
+                    : (item.idTypeBeneficiaire ?? item.id_type_beneficiaire);
                   return (
                     <tr key={id} style={{ borderTop: '1px solid #f3f4f6' }}>
                       <td style={{ ...tdS, color: '#6b7280' }}>

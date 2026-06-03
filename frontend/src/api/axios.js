@@ -9,7 +9,9 @@ const apiClient = axios.create({
 apiClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('accessToken');
-    if (token) {
+    const url = config.url || '';
+    const isAuthRoute = url.includes('/auth/login/') || url.includes('/auth/refresh/') || url.includes('/auth/logout/');
+    if (token && !isAuthRoute) {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;

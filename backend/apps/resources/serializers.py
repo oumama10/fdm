@@ -82,15 +82,7 @@ class RessourceSerializer(serializers.ModelSerializer):
     est_en_alerte = serializers.SerializerMethodField()
 
     def get_est_en_alerte(self, obj):
-        if not obj.is_consommable:
-            return False
-        try:
-            stock = obj.stock
-        except Exception:
-            return False
-        if stock.seuil_alerte is None:
-            return False
-        return stock.quantite_disponible <= stock.seuil_alerte
+        return obj.est_en_alerte
 
     class Meta:
         model = Ressource
@@ -100,6 +92,7 @@ class RessourceSerializer(serializers.ModelSerializer):
             "marque",
             "description",
             "unite_mesure",
+            "seuil_alerte",
             "est_en_alerte",
             "instances_en_stock",
             "id_type",
@@ -111,6 +104,17 @@ class RessourceSerializer(serializers.ModelSerializer):
             "is_consommable",
             "is_bien_inventaire",
         ]
+
+    def update(self, instance, validated_data):
+        instance = super().update(instance, validated_data)
+        # Keep Stock.seuil_alerte in sync for consommables (used by stock alert queries)
+        if instance.is_consommable and "seuil_alerte" in validated_data:
+            try:
+                instance.stock.seuil_alerte = validated_data["seuil_alerte"]
+                instance.stock.save(update_fields=["seuil_alerte"])
+            except Exception:
+                pass
+        return instance
 
 
 class StockSerializer(serializers.ModelSerializer):
