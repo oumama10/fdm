@@ -127,11 +127,12 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
   });
   const services = svcQuery.data?.data || [];
 
-  // ── Beneficiaires for user's service ────────────────────────────────────
+  // ── Beneficiaires for user's service or selected service ────────────────
+  const activeSvcId = userSvcId || selectedServiceId;
   const benefQuery = useQuery({
-    queryKey: ['hierarchy', 'beneficiaires', userSvcId],
-    queryFn: () => getBeneficiaires({ id_service: userSvcId }),
-    enabled: Boolean(userSvcId),
+    queryKey: ['hierarchy', 'beneficiaires', activeSvcId],
+    queryFn: () => getBeneficiaires({ id_service: activeSvcId }),
+    enabled: Boolean(activeSvcId),
     staleTime: 10_000,
   });
   const beneficiaires = benefQuery.data?.data || [];
@@ -139,6 +140,13 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
   const _benId   = (b) => b.idBeneficiaire ?? b.id_beneficiaire;
   const _benNom  = (b) => b.nom;
   const _benRole = (b) => b.typeBeneficiaireDisplay?.nom ?? b.type_beneficiaire_display?.nom ?? b.roleType ?? b.role_type;
+
+  const _eId   = (e) => e.idEtablissement ?? e.id_etablissement;
+  const _eNom  = (e) => e.nom;
+  const _bId   = (b) => b.idBatiment ?? b.id_batiment;
+  const _bNom  = (b) => b.nom;
+  const _sId   = (s) => s.idService ?? s.id_service;
+  const _sNom  = (s) => s.nomService ?? s.nom_service;
 
   const ROLE_LABELS = {
     chef_service:   'Chef de Service',
@@ -229,7 +237,7 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
 
   async function handleSubmit() {
     setFormError('');
-    if (!userSvcId) { setFormError('Votre compte n\'est pas associé à un service.'); return; }
+    if (!activeSvcId) { setFormError('Veuillez sélectionner un service.'); return; }
     if (!selectedBenefId) { setFormError('Veuillez sélectionner un bénéficiaire.'); return; }
     if (!lignes.length) { setFormError('Ajoutez au moins une ligne.'); return; }
 
@@ -266,7 +274,7 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
       beneficiaire_nom: benefNom,
       beneficiaire_detail: benefDetail,
       justification,
-      id_service: userSvcId,
+      id_service: activeSvcId,
       id_beneficiaire: actualBenefId,
       lignes: lignes.map((l) => ({
         id_ressource: Number(l.id_ressource),
