@@ -8,15 +8,13 @@ The PDF reproduces the official university template:
   - Articles table  (layout depends on type)
   - "SIGNE : CHEF DE SERVICE" footer
 
-Logos
------
-Place image files (PNG/JPG) in the directory pointed to by
-``settings.DECHARGE_LOGO_DIR`` (default: ``<BASE_DIR>/static/decharge/``):
-  logo_left.png    — Faculty logo (left column)
-  logo_center.png  — University shield / central crest
-  logo_right.png   — University logo (right column)
-
-Missing files are silently skipped; text placeholders are used instead.
+Header image
+------------
+A single full-width image (18 cm × 3 cm) is rendered at the top of the page.
+Lookup order:
+  <BASE_DIR>/static/decharge_header.png   — preferred (pre-composed header)
+  <BASE_DIR>/static/decharge/logo_center.png — fallback (centre logo only)
+If neither file exists the header is omitted silently.
 
 Table formats
 -------------
@@ -75,14 +73,6 @@ def _notify_gestionnaires(msg_titre: str, msg_body: str, ref_obj=None) -> None:
         logger.exception(
             "generate_decharge_pdf: failed to notify gestionnaires ('%s')", msg_titre
         )
-
-
-def _logo_path(filename: str) -> Path | None:
-    """Return the full path of a logo file if it exists, else None."""
-    logo_dir = Path(getattr(settings, "DECHARGE_LOGO_DIR",
-                             Path(settings.BASE_DIR) / "static" / "decharge"))
-    p = logo_dir / filename
-    return p if p.is_file() else None
 
 
 # ---------------------------------------------------------------------------

@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   createUtilisateur,
-  getFournisseurs,
   getRoles,
   getServices,
   getUtilisateurs,
@@ -32,14 +31,6 @@ function normalizeService(raw) {
   };
 }
 
-function normalizeFournisseur(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  return {
-    id_fournisseur: raw.id_fournisseur ?? raw.idFournisseur ?? raw.id,
-    nom_societe: raw.nom_societe ?? raw.nomSociete ?? '',
-  };
-}
-
 export default function UtilisateursPage() {
   const queryClient = useQueryClient();
 
@@ -63,7 +54,6 @@ export default function UtilisateursPage() {
 
   const rolesQuery = useQuery({ queryKey: ['users', 'roles'], queryFn: () => getRoles(), staleTime: 300000 });
   const servicesQuery = useQuery({ queryKey: ['users', 'services'], queryFn: () => getServices(), staleTime: 300000 });
-  const fournisseursQuery = useQuery({ queryKey: ['users', 'fournisseurs'], queryFn: () => getFournisseurs(), staleTime: 300000 });
 
   const createMutation = useMutation({
     mutationFn: createUtilisateur,
@@ -90,11 +80,6 @@ export default function UtilisateursPage() {
     () => (servicesQuery.data?.data || []).map(normalizeService).filter((item) => item?.id_service),
     [servicesQuery.data?.data]
   );
-  const fournisseurs = useMemo(
-    () => (fournisseursQuery.data?.data || []).map(normalizeFournisseur).filter((item) => item?.id_fournisseur),
-    [fournisseursQuery.data?.data]
-  );
-
   const roleById = useMemo(() => new Map(roles.map((item) => [String(item.id_role), item])), [roles]);
   const serviceById = useMemo(() => new Map(services.map((item) => [String(item.id_service), item])), [services]);
 
@@ -263,7 +248,6 @@ export default function UtilisateursPage() {
           initialData={selectedUser}
           roles={roles}
           services={services}
-          fournisseurs={fournisseurs}
           existingUsers={tableRows}
           isSubmitting={createMutation.isPending || updateMutation.isPending}
           onSubmit={submitForm}

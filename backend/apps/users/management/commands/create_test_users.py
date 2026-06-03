@@ -11,7 +11,6 @@ class Command(BaseCommand):
             ("gestionnaire_magasin", "Warehouse Manager"),
             ("chef_service", "Service Chief"),
             ("admin", "Administrator"),
-            ("fournisseur", "Supplier"),
         ]
 
         roles = {}
@@ -31,7 +30,6 @@ class Command(BaseCommand):
             ("gestionnaire@test.com", "gestionnaire123", "Bob Gestionnaire", "gestionnaire_magasin"),
             ("chef@test.com", "chef123", "Charlie Chef", "chef_service"),
             ("admin@test.com", "admin123", "Admin User", "admin"),
-            ("fournisseur@test.com", "fournisseur123", "David Fournisseur", "fournisseur"),
         ]
 
         self.stdout.write("\n" + "="*60)
@@ -45,7 +43,7 @@ class Command(BaseCommand):
                 password=password,
                 nom_complet=nom_complet,
                 id_role=roles[role_name],
-                id_service=service if role_name != "fournisseur" else None,
+                id_service=service,
                 is_staff=(role_name == "admin")
             )
             self.stdout.write(self.style.SUCCESS(f"✓ {role_name.upper()}"))

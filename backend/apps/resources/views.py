@@ -7,6 +7,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 
 from apps.core.permissions import IsGestionnaireOrAdmin, IsGestionnaireOrFinanciereOrAdmin
+from apps.core.pagination import StandardResultsSetPagination
 
 from .models import (
     Categorie,
@@ -251,6 +252,7 @@ class StockViewSet(_ReadUpdateViewSet):
 
 class InstanceRessourceViewSet(viewsets.ModelViewSet):
     serializer_class = InstanceRessourceSerializer
+    pagination_class = StandardResultsSetPagination
 
     def perform_update(self, serializer):
         serializer.validated_data.pop("type_affectation", None)
