@@ -174,20 +174,13 @@ function ConsommableBlock({ ligne, stockMap, selection, onChange, readOnly }) {
 }
 
 // ── Bien-inventaire block ─────────────────────────────────────────────────
-function BienInventaireBlock({ ligne, selection, onChange, readOnly }) {
+function BienInventaireBlockInner({ ligne, instances, isLoading, selection, onChange, readOnly }) {
   const rid    = _rid(ligne);
   const maxQty = _qd(ligne);
 
-  const instancesQuery = useQuery({
-    queryKey: ['resources', 'instances', 'available', rid],
-    queryFn:  () => getInstances({ id_ressource: rid, statut: 'en_stock', etat__in: ['en_stock', 'retourne'] }),
-    enabled:  Boolean(rid) && !readOnly,
-    staleTime: 30000,
-  });
-
   const _instDate = (i) => i.dateAcquisition ?? i.dateAcquisitionDisplay ?? i.date_acquisition ?? i.date_acquisition_display;
 
-  const instances = [...(instancesQuery.data?.data || [])].sort((a, b) =>
+  const sorted = [...instances].sort((a, b) =>
     new Date(_instDate(a) ?? 0) - new Date(_instDate(b) ?? 0)
   );
 
@@ -221,14 +214,14 @@ function BienInventaireBlock({ ligne, selection, onChange, readOnly }) {
         </span>
       </div>
 
-      {instancesQuery.isLoading && (
+      {isLoading && (
         <div style={{ padding: '10px 0', fontSize: 13, color: T.textMuted }}>Chargement…</div>
       )}
-      {!instancesQuery.isLoading && instances.length === 0 && (
+      {!isLoading && sorted.length === 0 && (
         <div style={{ padding: '10px 0', fontSize: 13, color: T.red }}>Aucune instance disponible en stock.</div>
       )}
 
-      {instances.length > 0 && (
+      {sorted.length > 0 && (
         <div style={{ overflowX: 'auto', borderRadius: T.radiusSm, border: `1px solid ${T.border}` }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
@@ -239,7 +232,7 @@ function BienInventaireBlock({ ligne, selection, onChange, readOnly }) {
               </tr>
             </thead>
             <tbody>
-              {instances.map((inst) => {
+              {sorted.map((inst) => {
                 const instId  = _instId(inst);
                 const checked = selectedIds.includes(instId);
                 const blocked = !checked && selectedIds.length >= maxQty;
@@ -265,7 +258,7 @@ function BienInventaireBlock({ ligne, selection, onChange, readOnly }) {
                     <td style={{ ...tdStyle, fontWeight: 600, fontFamily: 'monospace', color: T.textDark }}>
                       {inst.numeroInventaire ?? inst.numero_inventaire ?? '—'}
                     </td>
-                    <td style={tdStyle}>{fmtDateShort(_instDate(inst))}</td>
+                    <td style={tdStyle}>{fmtDateShort(inst.dateAcquisition ?? inst.date_acquisition)}</td>
                     <td style={tdStyle}><EtatBadge value={inst.etat} /></td>
                     <td style={{ ...tdStyle, color: T.textMuted }}>{inst.observation ?? '—'}</td>
                   </tr>
@@ -276,6 +269,27 @@ function BienInventaireBlock({ ligne, selection, onChange, readOnly }) {
         </div>
       )}
     </div>
+  );
+}
+
+// Wrapper that owns the query (hooks allowed here — top-level component)
+function BienInventaireBlock({ ligne, selection, onChange, readOnly }) {
+  const rid = _rid(ligne);
+  const instancesQuery = useQuery({
+    queryKey: ['resources', 'instances', 'available', rid],
+    queryFn:  () => getInstances({ id_ressource: rid, statut: 'en_stock', etat__in: ['en_stock', 'retourne'] }),
+    enabled:  Boolean(rid) && !readOnly,
+    staleTime: 30000,
+  });
+  return (
+    <BienInventaireBlockInner
+      ligne={ligne}
+      instances={instancesQuery.data?.data || []}
+      isLoading={instancesQuery.isLoading}
+      selection={selection}
+      onChange={onChange}
+      readOnly={readOnly}
+    />
   );
 }
 
@@ -507,7 +521,7 @@ export default function DemandeDetailPage() {
           {(demande.lignes || []).map((ligne) => {
             const lid      = _ligneId(ligne);
             const rid      = _rid(ligne);
-            const isCons   = _catNom(ligne) === 'Consommable';
+            const isCons   = _catNom(ligne)?.toLowerCase() === 'consommable';
             const pct      = Number(ligne.disponibilitePct ?? ligne.disponibilite_pct ?? 0);
             const ref      = ligne.ressource?.reference ?? `ART-${String(rid).padStart(3, '0')}`;
             const expanded = expandedLines.has(lid);

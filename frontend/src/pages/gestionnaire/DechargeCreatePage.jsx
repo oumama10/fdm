@@ -83,7 +83,7 @@ export default function DechargeCreatePage() {
   }
 
   const lignes = (demande.lignes || []).map((ligne) => {
-    const isCons = ligne.ressource?.categorie_nom === 'Consommable';
+    const isCons = ligne.ressource?.categorie_nom?.toLowerCase() === 'consommable';
     const state = lineState[ligne.id_ligne] || {};
 
     return {
