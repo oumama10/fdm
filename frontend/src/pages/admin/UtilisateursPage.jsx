@@ -5,12 +5,12 @@ import {
   createUtilisateur,
   getBatiments,
   getEtablissements,
-  getFournisseurs,
   getRoles,
   getServices,
   getUtilisateurs,
   updateUtilisateur,
 } from '../../api/users';
+
 import UtilisateurFormModal from './UtilisateurFormModal';
 
 function normalizeRole(raw) {
@@ -35,14 +35,7 @@ function normalizeService(raw) {
   };
 }
 
-function normalizeFournisseur(raw) {
-  if (!raw) return null;
-  if (typeof raw !== 'object') return null;
-  return {
-    id_fournisseur: raw.id_fournisseur ?? raw.idFournisseur ?? raw.id,
-    nom_societe: raw.nom_societe ?? raw.nomSociete ?? '',
-  };
-}
+
 
 function normalizeEtablissement(raw) {
   if (!raw) return null;
@@ -87,9 +80,9 @@ export default function UtilisateursPage() {
 
   const rolesQuery = useQuery({ queryKey: ['users', 'roles'], queryFn: () => getRoles().then((r) => r.data), staleTime: 300000 });
   const servicesQuery = useQuery({ queryKey: ['users', 'services'], queryFn: () => getServices().then((r) => r.data), staleTime: 300000 });
-  const fournisseursQuery = useQuery({ queryKey: ['users', 'fournisseurs'], queryFn: () => getFournisseurs().then((r) => r.data), staleTime: 300000 });
   const etablissementsQuery = useQuery({ queryKey: ['users', 'etablissements'], queryFn: () => getEtablissements().then((r) => r.data), staleTime: 300000 });
   const batimentsQuery = useQuery({ queryKey: ['users', 'batiments'], queryFn: () => getBatiments().then((r) => r.data), staleTime: 300000 });
+
 
   const createMutation = useMutation({
     mutationFn: (data) => createUtilisateur(data),
@@ -110,21 +103,20 @@ export default function UtilisateursPage() {
   const rawRows = utilisateursQuery.data || [];
 
   const roles = useMemo(
-    () => (rolesQuery.data || []).map(normalizeRole).filter((item) => item?.id_role),
+    () => (rolesQuery.data || [])
+      .map(normalizeRole)
+      .filter((item) => item?.id_role && item?.nom_role !== 'fournisseur'),
     [rolesQuery.data]
   );
   const services = useMemo(
     () => (servicesQuery.data || []).map(normalizeService).filter((item) => item?.id_service),
     [servicesQuery.data]
   );
-  const fournisseurs = useMemo(
-    () => (fournisseursQuery.data || []).map(normalizeFournisseur).filter((item) => item?.id_fournisseur),
-    [fournisseursQuery.data]
-  );
   const etablissements = useMemo(
     () => (etablissementsQuery.data || []).map(normalizeEtablissement).filter((item) => item?.idEtablissement),
     [etablissementsQuery.data]
   );
+
   const batiments = useMemo(
     () => (batimentsQuery.data || []).map(normalizeBatiment).filter((item) => item?.idBatiment),
     [batimentsQuery.data]
@@ -148,10 +140,8 @@ export default function UtilisateursPage() {
           nom_complet: raw.nom_complet ?? raw.nomComplet ?? '',
           email: raw.email ?? '',
           actif: raw.actif ?? raw.is_active ?? raw.isActive ?? false,
-          titre_poste: raw.titre_poste ?? raw.titrePoste ?? '',
           id_role: roleObj,
           id_service: serviceObj,
-          fournisseur_profile: normalizeFournisseur(raw.fournisseur_profile ?? raw.fournisseurProfile),
         };
       }),
     [rawRows, roleById, serviceById]
@@ -293,12 +283,11 @@ export default function UtilisateursPage() {
       {formError ? <div style={{ color: '#b91c1c', fontSize: 13 }}>{formError}</div> : null}
 
       {isModalOpen ? (
-        <UtilisateurFormModal
+      <UtilisateurFormModal
           mode={formMode}
           initialData={selectedUser}
           roles={roles}
           services={services}
-          fournisseurs={fournisseurs}
           etablissements={etablissements}
           batiments={batiments}
           existingUsers={tableRows}
@@ -306,6 +295,7 @@ export default function UtilisateursPage() {
           onSubmit={submitForm}
           onClose={closeModal}
         />
+
       ) : null}
     </div>
   );
