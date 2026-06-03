@@ -218,6 +218,11 @@ export default function BeneficiairesPage() {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   
+  // Table filters
+  const [filterEtablissement, setFilterEtablissement] = useState('');
+  const [filterBatiment, setFilterBatiment] = useState('');
+  const [filterService, setFilterService] = useState('');
+
   // Modals state
   const [modalMode, setModalMode] = useState('closed'); // 'closed' | 'create' | 'edit'
   const [selectedItem, setSelectedItem] = useState(null);
@@ -351,24 +356,54 @@ export default function BeneficiairesPage() {
 
   // Filtering
   const filteredBeneficiaires = useMemo(() => {
+    if (!filterService) return [];
+    
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return beneficiaires;
-    return beneficiaires.filter((item) => {
-      const name = (item.nom ?? '').toLowerCase();
-      const role = getTypeLabel((item.typeBeneficiaireDisplay?.nom ?? item.type_beneficiaire_display?.nom)).toLowerCase();
-      
+    
+    let filtered = beneficiaires;
+    
+    // 1. Apply dropdown filters
+    filtered = filtered.filter((item) => {
       const svc = svcMap[item.idService ?? item.id_service];
-      const svcName = (svc?.nomService ?? svc?.nom_service ?? '').toLowerCase();
-      
-      const bat = batMap[svc?.idBatiment ?? svc?.id_batiment];
-      const batName = (bat?.nom ?? '').toLowerCase();
-      
-      const etab = etMap[bat?.idEtablissement ?? bat?.id_etablissement];
-      const etabName = (etab?.nom ?? '').toLowerCase();
-
-      return name.includes(q) || role.includes(q) || svcName.includes(q) || batName.includes(q) || etabName.includes(q);
+      const svcId = String(svc?.idService ?? svc?.id_service ?? '');
+      if (svcId !== filterService) return false;
+      return true;
     });
-  }, [beneficiaires, svcMap, batMap, etMap, searchQuery]);
+
+    // 2. Apply search query if present
+    if (q) {
+      filtered = filtered.filter((item) => {
+        const name = (item.nom ?? '').toLowerCase();
+        const role = getTypeLabel((item.typeBeneficiaireDisplay?.nom ?? item.type_beneficiaire_display?.nom)).toLowerCase();
+        
+        const svc = svcMap[item.idService ?? item.id_service];
+        const svcName = (svc?.nomService ?? svc?.nom_service ?? '').toLowerCase();
+        
+        const bat = batMap[svc?.idBatiment ?? svc?.id_batiment];
+        const batName = (bat?.nom ?? '').toLowerCase();
+        
+        const etab = etMap[bat?.idEtablissement ?? bat?.id_etablissement];
+        const etabName = (etab?.nom ?? '').toLowerCase();
+
+        return name.includes(q) || role.includes(q) || svcName.includes(q) || batName.includes(q) || etabName.includes(q);
+      });
+    }
+
+    return filtered;
+  }, [beneficiaires, svcMap, batMap, etMap, searchQuery, filterService]);
+
+
+
+  // Options for table filters
+  const filterBatimentsOptions = useMemo(() => {
+    if (!filterEtablissement) return batiments;
+    return batiments.filter((b) => String(b.idEtablissement ?? b.id_etablissement) === filterEtablissement);
+  }, [batiments, filterEtablissement]);
+
+  const filterServicesOptions = useMemo(() => {
+    if (!filterBatiment) return services;
+    return services.filter((s) => String(s.idBatiment ?? s.id_batiment) === filterBatiment);
+  }, [services, filterBatiment]);
 
   const isLoading = beneficiairesQ.isLoading || servicesQ.isLoading || batimentsQ.isLoading || etablissementsQ.isLoading || typesBeneficiaireQ.isLoading;
 
@@ -384,20 +419,74 @@ export default function BeneficiairesPage() {
         </button>
       </div>
 
-      {/* Search and Count */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', borderBottom: '1px solid #e5e7eb', paddingBottom: 12 }}>
-        <div style={{ fontSize: 14, color: '#6b7280' }}>
-          Total : <strong>{filteredBeneficiaires.length}</strong> bénéficiaire(s)
+      {/* Filters and Count */}
+      <div style={{ display: 'grid', gap: 12, borderBottom: '1px solid #e5e7eb', paddingBottom: 16 }}>
+        {/* Top row: Dropdowns */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+          <select 
+            style={inputStyle} 
+            value={filterEtablissement} 
+            onChange={(e) => {
+              setFilterEtablissement(e.target.value);
+              setFilterBatiment('');
+              setFilterService('');
+            }}
+          >
+            <option value="">Tous les établissements</option>
+            {etablissements.map(e => (
+              <option key={e.idEtablissement ?? e.id_etablissement} value={e.idEtablissement ?? e.id_etablissement}>
+                {e.nom}
+              </option>
+            ))}
+          </select>
+
+          <select 
+            style={inputStyle} 
+            value={filterBatiment} 
+            onChange={(e) => {
+              setFilterBatiment(e.target.value);
+              setFilterService('');
+            }}
+            disabled={!filterEtablissement && filterBatimentsOptions.length === 0}
+          >
+            <option value="">{filterEtablissement ? 'Tous les bâtiments' : 'Tous les bâtiments'}</option>
+            {filterBatimentsOptions.map(b => (
+              <option key={b.idBatiment ?? b.id_batiment} value={b.idBatiment ?? b.id_batiment}>
+                {b.nom}
+              </option>
+            ))}
+          </select>
+
+          <select 
+            style={inputStyle} 
+            value={filterService} 
+            onChange={(e) => setFilterService(e.target.value)}
+            disabled={!filterBatiment && filterServicesOptions.length === 0}
+          >
+            <option value="">{filterBatiment ? 'Tous les services' : 'Tous les services'}</option>
+            {filterServicesOptions.map(s => (
+              <option key={s.idService ?? s.id_service} value={s.idService ?? s.id_service}>
+                {s.nomService ?? s.nom_service}
+              </option>
+            ))}
+          </select>
         </div>
-        <div style={{ position: 'relative', width: 'min(300px, 100%)' }}>
-          <Search size={16} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
-          <input
-            type="text"
-            placeholder="Rechercher un bénéficiaire..."
-            style={{ ...inputStyle, paddingLeft: 34, width: '100%' }}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+
+        {/* Bottom row: Count & Search */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <div style={{ fontSize: 14, color: '#6b7280' }}>
+            Total : <strong>{filteredBeneficiaires.length}</strong> bénéficiaire(s)
+          </div>
+          <div style={{ position: 'relative', width: 'min(300px, 100%)' }}>
+            <Search size={16} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
+            <input
+              type="text"
+              placeholder="Rechercher un bénéficiaire..."
+              style={{ ...inputStyle, paddingLeft: 34, width: '100%' }}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
         </div>
       </div>
 
@@ -425,11 +514,12 @@ export default function BeneficiairesPage() {
               {filteredBeneficiaires.length === 0 ? (
                 <tr>
                   <td colSpan={6} style={{ padding: 20, textAlign: 'center', color: '#6b7280' }}>
-                    Aucun bénéficiaire trouvé.
+                    {!filterService ? "Veuillez sélectionner un service pour afficher ses bénéficiaires." : "Aucun bénéficiaire trouvé dans ce service."}
                   </td>
                 </tr>
               ) : (
                 filteredBeneficiaires.map((item) => {
+
                   const id = item.idBeneficiaire ?? item.id_beneficiaire;
                   const roleKey = item.typeBeneficiaireDisplay?.nom ?? item.type_beneficiaire_display?.nom;
                   const roleLabel = getTypeLabel(roleKey);
