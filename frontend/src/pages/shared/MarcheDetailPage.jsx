@@ -12,8 +12,8 @@ import StagingClassificationTable from '../../components/procurement/StagingClas
 // ── Constants ────────────────────────────────────────────────────────────────
 
 const ORDERED_ETAPES = [
-  'marche_cree', 'en_attente_livraison', 'livraison_en_cours',
-  'receptionne_magasin', 'controle_qualite', 'stocker_au_magasin',
+  'marche_cree', 'contrat_signe', 'en_attente_livraison', 'livraison_en_cours',
+  'receptionne_magasin', 'controle_qualite', 'bl_valide', 'stocker_au_magasin',
   'paiement_en_cours', 'paiement_effectue',
 ];
 
@@ -440,6 +440,17 @@ export default function MarcheDetailPage() {
             <FormRow label="Délai prévu">
               <input style={{ ...inputStyle, background: '#f8fafc', color: '#94a3b8' }} value={(marche.delaiReceptionJours ?? marche.delai_reception_jours) != null ? `${marche.delaiReceptionJours ?? marche.delai_reception_jours} jours` : '—'} disabled />
             </FormRow>
+            {!isDonation && <>
+              <FormRow label="Date d'attribution">
+                <input style={inputStyle} type="date" value={infosForm.date_attribution} onChange={e => setInfosForm(f => ({ ...f, date_attribution: e.target.value }))} />
+              </FormRow>
+              <FormRow label="Marque">
+                <input style={inputStyle} value={infosForm.marque} onChange={e => setInfosForm(f => ({ ...f, marque: e.target.value }))} />
+              </FormRow>
+              <FormRow label="Comité de conformité">
+                <input style={inputStyle} value={infosForm.comite_conformite} onChange={e => setInfosForm(f => ({ ...f, comite_conformite: e.target.value }))} />
+              </FormRow>
+            </>}
             {!isDonation && (fournisseur || importExcel) && <>
               <FormRow label="Fournisseur">
                 <input style={inputStyle} value={infosForm.fournisseur_denomination} onChange={e => setInfosForm(f => ({ ...f, fournisseur_denomination: e.target.value }))} />
@@ -479,6 +490,7 @@ export default function MarcheDetailPage() {
           </form>
         ) : (
           <div>
+            <InfoRow label="Référence" value={marche.reference} />
             {(importExcel?.titre_fichier || importExcel?.titreFichier) && (
               <InfoRow label="Titre" value={importExcel.titre_fichier || importExcel.titreFichier} />
             )}

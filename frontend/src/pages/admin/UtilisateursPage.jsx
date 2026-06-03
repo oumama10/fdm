@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   createUtilisateur,
+  getBatiments,
+  getEtablissements,
+  getFournisseurs,
   getRoles,
   getServices,
   getUtilisateurs,
@@ -28,6 +31,36 @@ function normalizeService(raw) {
     nom_service: raw.nom_service ?? raw.nomService ?? '',
     type_service: raw.type_service ?? raw.typeService ?? '',
     description: raw.description ?? '',
+    id_batiment: raw.id_batiment ?? raw.idBatiment ?? '',
+  };
+}
+
+function normalizeFournisseur(raw) {
+  if (!raw) return null;
+  if (typeof raw !== 'object') return null;
+  return {
+    id_fournisseur: raw.id_fournisseur ?? raw.idFournisseur ?? raw.id,
+    nom_societe: raw.nom_societe ?? raw.nomSociete ?? '',
+  };
+}
+
+function normalizeEtablissement(raw) {
+  if (!raw) return null;
+  if (typeof raw !== 'object') return null;
+  return {
+    idEtablissement: raw.idEtablissement ?? raw.id_etablissement ?? raw.id,
+    nom: raw.nom ?? '',
+  };
+}
+
+function normalizeBatiment(raw) {
+  if (!raw) return null;
+  if (typeof raw !== 'object') return null;
+  return {
+    idBatiment: raw.idBatiment ?? raw.id_batiment ?? raw.id,
+    nom: raw.nom ?? '',
+    idEtablissement:
+      raw.idEtablissement ?? raw.id_etablissement?.id_etablissement ?? raw.id_etablissement,
   };
 }
 
@@ -54,9 +87,12 @@ export default function UtilisateursPage() {
 
   const rolesQuery = useQuery({ queryKey: ['users', 'roles'], queryFn: () => getRoles(), staleTime: 300000 });
   const servicesQuery = useQuery({ queryKey: ['users', 'services'], queryFn: () => getServices(), staleTime: 300000 });
+  const fournisseursQuery = useQuery({ queryKey: ['users', 'fournisseurs'], queryFn: () => getFournisseurs(), staleTime: 300000 });
+  const etablissementsQuery = useQuery({ queryKey: ['users', 'etablissements'], queryFn: () => getEtablissements(), staleTime: 300000 });
+  const batimentsQuery = useQuery({ queryKey: ['users', 'batiments'], queryFn: () => getBatiments(), staleTime: 300000 });
 
   const createMutation = useMutation({
-    mutationFn: createUtilisateur,
+    mutationFn: (data) => createUtilisateur(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users', 'utilisateurs'] });
       closeModal();
@@ -72,6 +108,7 @@ export default function UtilisateursPage() {
   });
 
   const rawRows = utilisateursQuery.data?.data || [];
+
   const roles = useMemo(
     () => (rolesQuery.data?.data || []).map(normalizeRole).filter((item) => item?.id_role),
     [rolesQuery.data?.data]
@@ -80,6 +117,19 @@ export default function UtilisateursPage() {
     () => (servicesQuery.data?.data || []).map(normalizeService).filter((item) => item?.id_service),
     [servicesQuery.data?.data]
   );
+  const fournisseurs = useMemo(
+    () => (fournisseursQuery.data?.data || []).map(normalizeFournisseur).filter((item) => item?.id_fournisseur),
+    [fournisseursQuery.data?.data]
+  );
+  const etablissements = useMemo(
+    () => (etablissementsQuery.data?.data || []).map(normalizeEtablissement).filter((item) => item?.idEtablissement),
+    [etablissementsQuery.data?.data]
+  );
+  const batiments = useMemo(
+    () => (batimentsQuery.data?.data || []).map(normalizeBatiment).filter((item) => item?.idBatiment),
+    [batimentsQuery.data?.data]
+  );
+
   const roleById = useMemo(() => new Map(roles.map((item) => [String(item.id_role), item])), [roles]);
   const serviceById = useMemo(() => new Map(services.map((item) => [String(item.id_service), item])), [services]);
 
@@ -248,6 +298,9 @@ export default function UtilisateursPage() {
           initialData={selectedUser}
           roles={roles}
           services={services}
+          fournisseurs={fournisseurs}
+          etablissements={etablissements}
+          batiments={batiments}
           existingUsers={tableRows}
           isSubmitting={createMutation.isPending || updateMutation.isPending}
           onSubmit={submitForm}

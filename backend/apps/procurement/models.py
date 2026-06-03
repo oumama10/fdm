@@ -83,6 +83,7 @@ class MarcheBC(SoftDeleteModel):
     _DELIVERY_DATE_TRIGGERS = {"date_attribution", "delai_reception_jours", "type_acquisition"}
 
     def save(self, *args, **kwargs):
+        is_creation = self._state.adding
         if self.type_acquisition == "marche":
             self.delai_reception_jours = 90
         elif self.type_acquisition == "donation":
@@ -175,6 +176,9 @@ class MarcheEtape(models.Model):
             (5, "receptionne_magasin"),
             (6, "controle_qualite"),
             (7, "bl_valide"),
+            (8, "stocker_au_magasin"),
+            (9, "paiement_en_cours"),
+            (10, "paiement_effectue"),
         ]
         now = timezone.now()
         etapes = []
