@@ -21,6 +21,7 @@ class RetourMateriel(TimestampedModel):
     STATUT_CHOICES = [
         ("en_attente", "en_attente"),
         ("receptionne", "receptionne"),
+        ("traite", "traite"),
     ]
 
     id_retour = models.AutoField(primary_key=True)
@@ -63,6 +64,7 @@ class RetourMateriel(TimestampedModel):
     class Meta:
         verbose_name = "retour materiel"
         verbose_name_plural = "retours materiel"
+        ordering = ["-date_retour", "-id_retour"]
 
     def __str__(self):
         return f"Retour {self.id_retour} - {self.id_ressource}"
