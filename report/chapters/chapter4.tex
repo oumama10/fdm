@@ -226,7 +226,7 @@ queryset = Demande.objects.select_related(
 All operations exceeding 200\,ms are moved off the HTTP request thread:
 
 \begin{itemize}
-  \item \textbf{Document parsing}: pdfplumber/openpyxl extraction dispatched to the
+  \item \textbf{Document parsing}: pdfplumber extraction dispatched to the
     \texttt{ocr} queue immediately after upload, keeping the upload endpoint under 100\,ms.
   \item \textbf{PDF generation}: D\'{e}charge PDF generation dispatched to the \texttt{pdf}
     queue, allowing the gestionnaire to continue working while the PDF renders in the background.
@@ -271,7 +271,7 @@ All operations exceeding 200\,ms are moved off the HTTP request thread:
 Every API endpoint declares an explicit permission class~\cite{richardson2007restful}. There are
 no public endpoints except \texttt{/api/users/login/}. The principle of least privilege is enforced: the Service
 Financi\`{e}re cannot modify stock; the Chef de Service cannot access other services' demands;
-only the Admin can delete users.
+only the Admin can deactivate user accounts (deletion is intentionally disabled at the API level).
 
 \subsection{Data Integrity as a Security Layer}
 

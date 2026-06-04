@@ -296,7 +296,7 @@ role-based permissions enforced at the API layer, ensuring each user sees and ca
 what their institutional role permits.
 
 At the core of the platform is a multi-stage Extract-Transform-Load pipeline that ingests
-procurement documents in PDF and Excel formats, parses them using rule-based extractors, and
+procurement documents in PDF format, parses them using rule-based extractors, and
 routes the extracted items through a human-in-the-loop staging zone where the Gestionnaire
 reviews and classifies each line before it is committed to the production catalog. This
 eliminates the manual re-entry that was the single largest source of errors in the previous
@@ -337,8 +337,11 @@ boundary that cannot be crossed.
 \textbf{The Admin} is the system administrator, typically a member of the FMPDF IT department
 responsible for the technical governance of the platform. Without this system, tracking user
 access and auditing data changes across disconnected spreadsheets was impossible. The Admin is
-the only actor with the authority to create and deactivate accounts, assign roles, and consult
-the complete audit trail --- they cannot submit demands or generate d\'{e}charges.
+the only actor with the authority to create, activate, or deactivate user accounts (deletion is
+intentionally disabled), assign roles and services, manage the organizational hierarchy
+(services, buildings), manage beneficiary types and beneficiaries, consult read-only supplier
+records, and search the complete system audit trail --- they cannot submit demands, generate
+d\'{e}charges, or upload procurement documents.
 
 \medskip
 
@@ -363,57 +366,36 @@ access restricted to their own service data.
 \textbf{The Service Financi\`{e}re} manages the institution's procurement budget, contracts
 (\textit{march\'{e}s}), and purchase orders (\textit{bons de commande}). Their work involves
 processing large volumes of supplier documents that previously required full manual re-entry
-into the warehouse system. They are the only actor who can upload procurement documents and
-trigger the ETL import pipeline --- they cannot modify stock levels, the resource catalog, or
-service demands.
+into the warehouse system. They share with the Gestionnaire Magasin the ability to upload procurement documents and
+trigger the ETL import pipeline.
 
-\begin{table}[H]
-\centering
-\caption{Platform actors, responsibilities, and key capabilities}
-\label{tab:actors}
-{\small
-\begin{tabularx}{\textwidth}{@{}L{2.5cm} L{3.5cm} L{7cm}@{}}
-\toprule
-\textbf{Actor} & \textbf{Primary Responsibility} & \textbf{Key Capabilities} \\
-\midrule
-Admin &
-  System governance &
-  User management, role assignment, supplier records, full audit trail \\
-\addlinespace
-Gestionnaire Magasin &
-  Warehouse operations &
-  Catalog, stock, inventory, imports, demand validation, d\'{e}charge generation \\
-\addlinespace
-Chef de Service &
-  Department resource management &
-  Demand submission, personnel (b\'{e}n\'{e}ficiaires) management, d\'{e}charge signing, material returns \\
-\addlinespace
-Service Financi\`{e}re &
-  Procurement oversight &
-  March\'{e}/BC creation, document upload, import pipeline trigger, financial reports \\
-\bottomrule
-\end{tabularx}
-}
-\end{table}
 
 \subsection{Main Platform Modules}
 
+\setlength{\extrarowheight}{3pt}
 \begin{table}[H]
 \centering
 \caption{Main platform modules}
 \label{tab:modules}
-\begin{tabular}{@{}L{3cm} L{7.5cm} L{3cm}@{}}
-\toprule
+\small
+\begin{tabular}{|L{3cm}|L{7.5cm}|L{3cm}|}
+\hline
 \textbf{Module} & \textbf{Description} & \textbf{Phase} \\
-\midrule
-Import pipeline  & PDF/Excel procurement document ingestion, extraction, staging, and validation & Phase 1 --- Entr\'{e}es \\
-Stock management & Consumable quantity tracking, alert thresholds, instance lifecycle management & Phase 1 \& 3 --- Entr\'{e}es / Suivis \\
-Demand workflow  & Service demand submission, gestionnaire validation, quantity allocation & Phase 2 --- Sorties \\
-D\'{e}charges    & Delivery receipt generation, PDF output, signature recording, delivery tracking & Phase 2 --- Sorties \\
-Notifications    & In-app event alerts, stock threshold notifications, deadline warnings & Phase 3 --- Suivis \\
-Reporting        & KPI dashboard, stock snapshots, periodic reports, annual procurement bilan & Phase 4 --- Statistiques \\
-AI assistant (POC) & Natural language interface to warehouse data via local LLM & Phase 4 --- Statistiques \\
-\bottomrule
+\hline
+Import pipeline  & PDF procurement document ingestion, extraction, staging, and validation & Entr\'{e}es \\
+\hline
+Stock management & Consumable quantity tracking, alert thresholds, instance lifecycle management & Entr\'{e}es / Suivis \\
+\hline
+Demand workflow  & Service demand submission, gestionnaire validation, quantity allocation & Sorties \\
+\hline
+D\'{e}charges    & Delivery receipt generation, PDF output, signature recording, delivery tracking & Sorties \\
+\hline
+Notifications    & In-app event alerts, stock threshold notifications, deadline warnings & Suivis \\
+\hline
+Reporting        & KPI dashboard, stock snapshots, periodic reports, annual procurement bilan & Statistiques \\
+\hline
+AI assistant (POC) & Natural language interface to warehouse data via local LLM & Statistiques \\
+\hline
 \end{tabular}
 \end{table}
 
@@ -424,36 +406,16 @@ AI assistant (POC) & Natural language interface to warehouse data via local LLM 
 
 \subsection{Scrum Agile Framework}
 
-The project was developed using the \textbf{Scrum} agile framework~\cite{hochreiter1997scrum},
-organized into six two-to-four week sprints covering the period from February to July 2026.
-Scrum was chosen for
-its ability to accommodate evolving requirements and its emphasis on incremental delivery and
-continuous feedback.
-
-The development process was structured around a \textbf{product backlog} containing all
-functional requirements, prioritized by business value. Each sprint began with a sprint planning
-session to select and refine backlog items, and ended with a review of the delivered increment.
-
-\begin{table}[H]
-\centering
-\caption{Sprint timeline and objectives}
-\label{tab:sprints}
-\begin{tabular}{@{}C{1.5cm} L{4cm} L{8cm}@{}}
-\toprule
-\textbf{Sprint} & \textbf{Period} & \textbf{Objective} \\
-\midrule
-Sprint 1 & Feb 2026      & Infrastructure setup, Docker Compose, authentication, RBAC \\
-Sprint 2 & Mar 2026      & Procurement models, import pipeline (extraction + staging) \\
-Sprint 3 & Mar--Apr 2026 & Resource catalog, stock engine, inventory instance management \\
-Sprint 4 & Apr--May 2026 & Demand workflow, d\'{e}charge generation and signature \\
-Sprint 5 & May 2026      & Notifications, audit trail, returns, deadline alerts \\
-Sprint 6 & Jun--Jul 2026 & Reporting, dashboard, AI assistant POC, deployment hardening \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Figure~\ref{fig:gantt} visualizes the sprint timeline as a Gantt chart across the
-February--July 2026 development period.
+The project was developed using the \textbf{Scrum} agile
+framework~\cite{hochreiter1997scrum}, organized into six
+sprints covering the period from February to July 2026.
+Scrum was chosen for its ability to accommodate evolving
+requirements and its emphasis on incremental delivery and
+continuous feedback. Each sprint began with a planning
+session to select and refine backlog items, and ended
+with a review of the delivered increment.
+Figure~\ref{fig:gantt} illustrates the full sprint
+timeline across the development period.
 
 \begin{figure}[H]
 \centering
@@ -490,6 +452,110 @@ February--July 2026 development period.
 \caption{Scrum sprint Gantt chart (February -- July 2026)}
 \label{fig:gantt}
 \end{figure}
+
+\subsection{Chronological Description of Development Sprints}
+
+\textbf{Sprint 1 (February 2026) ---}
+\textit{Context analysis, infrastructure setup, authentication, and RBAC.}
+
+Sprint 1 began with a thorough context analysis before any line of code was written. The
+existing FMPDF warehouse workflow was studied across its four operational phases
+(Entr\'{e}es, Sorties, Suivis, Statistiques), the pain points of the hybrid manual/digital
+system were documented through direct observation and discussion with the warehouse staff,
+and the functional and technical requirements were formalized into a prioritized product
+backlog. With the institutional context established and requirements validated, implementation
+of the technical backbone began: six Docker containers were configured (PostgreSQL 15,
+Redis 7, Django backend, React frontend, Celery worker, Celery Beat) with a shared bridge
+network and named volumes for data persistence across container restarts. JWT authentication
+was implemented using SimpleJWT with httpOnly refresh token cookies and in-memory access
+tokens to prevent XSS theft, and the four RBAC roles (Admin, Gestionnaire Magasin, Chef de
+Service, Service Financi\`{e}re) were enforced through custom DRF permission classes at the
+API layer. This sprint delivered a fully containerized, authenticated, and role-secured
+platform skeleton ready for feature development.
+
+\medskip
+\textbf{Sprint 2 (March 2026) ---}
+\textit{Procurement models and import pipeline (extraction + staging).}
+
+This sprint introduced the platform's most technically significant component: the ETL import
+pipeline. The procurement domain models were designed --- MarcheBC, MarcheEtape,
+ImportExcelBC, StagingItem, and LotArticle --- covering the three procurement types
+(march\'{e}, bon de commande, donation). The Celery \texttt{ocr} queue was configured to
+handle asynchronous PDF extraction using \texttt{pdfplumber}, with the deterministic
+rule-based \texttt{AIExtractor} parser mapping raw extracted text to structured article lines
+without any machine learning involvement. The staging zone quarantine pattern was implemented,
+isolating extracted data from the production catalog pending gestionnaire validation and
+classification. This sprint delivered a working import pipeline from PDF upload through to
+populated \texttt{StagingItem} records awaiting human review.
+
+\medskip
+\textbf{Sprint 3 (March--April 2026) ---}
+\textit{Resource catalog, stock engine, and inventory instance management.}
+
+With the procurement pipeline operational, this sprint built the catalog and stock layer that
+procurement data commits into. The three-level taxonomy (TypeArticle $\rightarrow$
+Cat\'{e}gorie $\rightarrow$ Sous-cat\'{e}gorie $\rightarrow$ Ressource) was implemented with
+soft-delete support via the \texttt{SoftDeleteModel} abstract base model, preserving
+historical references without physically removing records. The fundamental resource type split
+was enforced at both the application and database layers: consumables tracked via aggregate
+\texttt{Stock} records with \texttt{CheckConstraint} database-level validation, and inventory
+assets tracked individually via \texttt{InstanceRessource} records with auto-generated
+\texttt{INV-YYYY-XXXX} serial numbers. The \texttt{MouvementStock} immutable event ledger was
+implemented as the single source of truth for all stock changes, enabling full quantity
+reconstruction from the movement history alone. This sprint delivered a complete, type-safe
+resource catalog with a fully operational stock and inventory engine.
+
+\medskip
+\textbf{Sprint 4 (April--May 2026) ---}
+\textit{Demand workflow, d\'{e}charge generation, and signature.}
+
+This sprint implemented the complete Sorties phase from service demand submission through to
+physical delivery confirmation. The \texttt{Demande} and \texttt{LigneDemande} models were
+built with auto-generated DEM-YYYY-XXXX sequential numbering using
+\texttt{select\_for\_update()} inside \texttt{transaction.atomic()} to prevent duplicate
+reference numbers under concurrent requests. The d\'{e}charge generation workflow was
+implemented end-to-end: the gestionnaire validates a demand, a Celery \texttt{pdf} queue task
+generates a \texttt{reportlab} PDF filling the institutional d\'{e}charge template, the chef
+de service physically signs the printed document and returns it to the gestionnaire, and the
+gestionnaire records the signature in the platform --- a \texttt{post\_save} signal then
+automatically decrements stock reservations, updates \texttt{InstanceRessource} statut to
+\texttt{en\_service}, and notifies the chef de service. This sprint delivered a fully
+operational demand-to-delivery workflow with automated PDF generation and signal-driven stock
+reconciliation.
+
+\medskip
+\textbf{Sprint 5 (May 2026) ---}
+\textit{Notifications, audit trail, returns, and deadline alerts.}
+
+This sprint focused on operational reliability and institutional traceability. The in-app
+notification system was built with a deduplication guard preventing duplicate alerts within a
+configurable time window, covering all domain events including \texttt{DEMANDE\_SOUMISE},
+\texttt{DECHARGE\_GENEREE}, and \texttt{ALERTE\_STOCK}. The \texttt{AuditMiddleware} was
+implemented to intercept every HTTP write request and write to the append-only
+\texttt{JournalAudit} table in a non-blocking daemon thread, recording the authenticated user,
+their IP address, and a structured diff of the changed data. The \texttt{RetourMateriel}
+workflow was added covering \texttt{panne} and \texttt{inutilise} return motifs, with each
+return traceable back to its original d\'{e}charge delivery line. Celery Beat periodic tasks
+were configured for automated stock alert checks and procurement deadline monitoring with three
+severity levels (info, warning, critique). This sprint delivered a fully traceable and
+auditable platform with automated real-time alerting.
+
+\medskip
+\textbf{Sprint 6 (June--July 2026) ---}
+\textit{Reporting, dashboard, AI assistant POC, and deployment hardening.}
+
+The final sprint delivered the analytics layer and the project's primary AI contribution.
+Read-only aggregation endpoints were built for dashboard KPIs, stock snapshots, periodic
+movement reports, and annual procurement bilans, consumed by a React dashboard with Recharts
+visualizations. The AI conversational assistant proof-of-concept was implemented as a new
+\texttt{chat} Django application: an intent parser maps natural language questions in French to
+ORM read-only queries, structured results are injected as context into a Mistral 7B prompt via
+Ollama running entirely on the institution's own server, ensuring no institutional data leaves
+the faculty's infrastructure. Deployment hardening covered composite database indexes on all
+high-traffic query paths, \texttt{select\_related} and \texttt{prefetch\_related} optimizations
+across all list endpoints, and \texttt{restart: unless-stopped} policies on all Docker
+containers. This sprint delivered a complete, production-ready platform with real-time analytics
+and a working AI assistant proof-of-concept.
 
 \subsection{Collaboration and Development Tools}
 

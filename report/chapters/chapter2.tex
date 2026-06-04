@@ -22,8 +22,8 @@ The FMPDF platform covers five main business processes that form the complete re
 of the institution:
 
 \begin{enumerate}
-  \item \textbf{Procurement Ingestion (\textit{Entr\'{e}es})} --- Procurement documents (PDFs,
-    Excel files) are uploaded, parsed, staged, reviewed, and committed to the catalog. This is
+  \item \textbf{Procurement Ingestion (\textit{Entr\'{e}es})} --- Procurement documents (PDFs)
+    are uploaded, parsed, staged, reviewed, and committed to the catalog. This is
     the platform's ETL pipeline and its most technically significant process.
 
   \item \textbf{Stock Lifecycle} --- Consumables are tracked by aggregate quantity through
@@ -141,7 +141,7 @@ pipeline is illustrated in Figure~\ref{fig:data-flow}.
 % ══════════════════════════════════════════════════════════════
 \node[pbox, fill=orange!20, draw=orange!70!black]
       (upload) at (2, 1.7)
-      {Upload\\PDF / XLSX};
+      {Upload\\PDF};
 
 \node[pbox, fill=orange!10, draw=orange!50!black]
       (post) at (6, 1.7)
@@ -165,7 +165,7 @@ pipeline is illustrated in Figure~\ref{fig:data-flow}.
 % ══════════════════════════════════════════════════════════════
 \node[pbox, fill=blue!10, draw=uemfblue]
       (pdfplumber) at (6, -1.2)
-      {\texttt{pdfplumber}\\or \texttt{openpyxl}};
+      {\texttt{pdfplumber}\\extraction};
 
 \node[pbox, fill=blue!10, draw=uemfblue]
       (aiext) at (10, -1.2)
@@ -240,12 +240,12 @@ pipeline is illustrated in Figure~\ref{fig:data-flow}.
 \subsection{Pipeline Stages}
 
 \begin{description}
-  \item[\textbf{Ingestion}] A PDF or Excel procurement document is uploaded via the React
+  \item[\textbf{Ingestion}] A PDF procurement document is uploaded via the React
     frontend. An \texttt{ImportExcelBC} record is created with
     \texttt{statut\_import=brouillon} and a Celery extraction task is dispatched immediately.
 
-  \item[\textbf{Extraction}] The Celery task uses \texttt{pdfplumber} (for PDF) or
-    \texttt{openpyxl} (for Excel) to extract raw text and tables. A deterministic rule-based
+  \item[\textbf{Extraction}] The Celery task uses \texttt{pdfplumber} to extract raw text and tables
+    from the uploaded PDF document. A deterministic rule-based
     parser (the \texttt{AIExtractor}, which uses regex --- not machine learning) maps the raw
     output to structured article lines: designation, quantity, unit price, total price, unit.
 
@@ -282,14 +282,12 @@ ETL (Extract, Transform, Load) pattern with an additional human validation stage
 
 \subsection{Extract}
 
+Extraction is handled exclusively by \texttt{pdfplumber}, which opens the PDF document and extracts both structured tables (preferred) and raw text page by page.
+
 \begin{description}
   \item[\textbf{PDF Extraction}] \texttt{pdfplumber}~\cite{pdfplumber2024} opens the uploaded
-    file and extracts both structured tables (preferred) and raw text page by page. This handles the majority of
+    file and extracts both structured tables (preferred) and raw text page by page. This handles all
     institutional procurement documents, which are digitally-generated PDFs from supplier systems.
-
-  \item[\textbf{Excel Extraction}] \texttt{openpyxl} reads every non-empty row from the Excel
-    file and joins cells into pipe-separated text lines, which are then parsed by the
-    \texttt{AIExtractor}.
 
   \item[\textbf{Rule-based Parser (\texttt{AIExtractor})}] The \texttt{AIExtractor} is a
     deterministic parser using regular expressions. \textbf{It does not use any machine learning
