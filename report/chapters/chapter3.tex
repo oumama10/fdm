@@ -90,7 +90,7 @@ procurement documents into validated catalog and stock entries through six disti
 
 \subsection{Step 1 --- File Upload}
 
-The Service Financi\`{e}re (or Gestionnaire) uploads a PDF or XLSX file via the React UI:
+The Service Financi\`{e}re (or Gestionnaire) uploads a PDF file via the React UI:
 
 \begin{lstlisting}[language=Python, caption={Import endpoint --- POST /api/procurement/imports/}]
 # POST /api/procurement/imports/
@@ -111,12 +111,8 @@ The extraction task runs in the background on the \texttt{ocr} Celery queue:
 def extract_procurement_document(self, import_id):
     import_obj = ImportExcelBC.objects.get(pk=import_id)
     try:
-        if import_obj.file_type == 'pdf':
-            raw_text = extract_with_pdfplumber(
-                import_obj.fichier_excel_original.path)
-        else:
-            raw_text = extract_with_openpyxl(
-                import_obj.fichier_excel_original.path)
+        raw_text = extract_with_pdfplumber(
+            import_obj.fichier_excel_original.path)
 
         # Rule-based parser -- deterministic regex, NOT AI/ML
         extractor = AIExtractor(raw_text)
@@ -240,7 +236,7 @@ queues provide independent scalability:
 \toprule
 \textbf{Queue} & \textbf{Tasks handled} \\
 \midrule
-\texttt{ocr}    & PDF extraction (\texttt{pdfplumber}), Excel extraction (\texttt{openpyxl}), AIExtractor parsing \\
+\texttt{ocr}    & PDF extraction (\texttt{pdfplumber}), AIExtractor parsing \\
 \texttt{pdf}    & D\'{e}charge PDF generation (\texttt{reportlab}), Excel template filling (\texttt{openpyxl}) \\
 \texttt{alerts} & Stock alert checks, deadline alert generation, bulk notification dispatch \\
 \bottomrule
