@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Bell, CheckCheck, CheckCircle, ExternalLink, Info, Package } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../../store/authStore';
 
 import {
   getNotifications,
@@ -76,6 +77,22 @@ export default function NotificationBell() {
   const [open, setOpen]   = useState(false);
   const [limit, setLimit] = useState(10);
 
+  const { user } = useAuthStore();
+  const userRole = user?.id_role?.nom_role ?? user?.role ?? '';
+
+  // Remap backend links to the correct role-based frontend route.
+  // Needed because some older notifications were saved with /gestionnaire/ paths
+  // even when the recipient is a chef_service.
+  function resolveNotifLink(lien) {
+    if (!lien) return null;
+    if (userRole === 'chef_service') {
+      return lien
+        .replace(/^\/gestionnaire\/decharges\//, '/chef/decharges/')
+        .replace(/^\/gestionnaire\/demandes\//, '/chef/demandes/');
+    }
+    return lien;
+  }
+
   // ── Poll unread count every 30 s ──────────────────────────────────────
   const { data: countData } = useQuery({
     queryKey: ['notifications', 'unread-count'],
@@ -120,7 +137,21 @@ export default function NotificationBell() {
   // ── Mutations ─────────────────────────────────────────────────────────
   const markReadMutation = useMutation({
     mutationFn: markNotificationAsRead,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onMutate: () => {
+      // Optimistic: decrement the badge immediately
+      queryClient.setQueryData(['notifications', 'unread-count'], (old) => {
+        if (!old) return old;
+        const currentCount = old.data?.count ?? 0;
+        return {
+          ...old,
+          data: {
+            ...old.data,
+            count: Math.max(0, currentCount - 1),
+          },
+        };
+      });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
   const markAllMutation = useMutation({
@@ -139,14 +170,19 @@ export default function NotificationBell() {
     const id = notif.id ?? notif.idNotification ?? notif.id_notification;
     const lu = notif.lu ?? notif.isRead ?? notif.is_read ?? false;
     if (!lu) markReadMutation.mutate(id);
-    const lien = notif.lien ?? notif.link ?? null;
+    const lien = resolveNotifLink(notif.lien ?? notif.link ?? null);
     if (lien) navigate(lien);
     setOpen(false);
     setLimit(10);
   }
 
   function handleSeeAll() {
-    navigate('/gestionnaire/alertes');
+    const dest = userRole === 'chef_service'
+      ? '/chef/decharges'
+      : userRole === 'service_financiere'
+      ? '/financiere/marches'
+      : '/gestionnaire/alertes';
+    navigate(dest);
     setOpen(false);
     setLimit(10);
   }

@@ -139,7 +139,6 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
 
   const _benId   = (b) => b.idBeneficiaire ?? b.id_beneficiaire;
   const _benNom  = (b) => b.nom;
-  const _benRole = (b) => b.typeBeneficiaireDisplay?.nom ?? b.type_beneficiaire_display?.nom ?? b.roleType ?? b.role_type;
 
   const _eId   = (e) => e.idEtablissement ?? e.id_etablissement;
   const _eNom  = (e) => e.nom;
@@ -156,7 +155,17 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
     prof:           'Prof',
     personnel:      'Personnel',
   };
-  const _roleLabel = (role) => ROLE_LABELS[role] || role || 'Bénéficiaire';
+  // Returns null when no role — callers skip the parenthetical
+  const _roleLabel = (role) => ROLE_LABELS[role] || null;
+
+  // Try nested type object first, then check if nom itself is a role code (seeded data)
+  const _benRole = (b) => {
+    const fromType = b.typeBeneficiaireDisplay?.nom ?? b.type_beneficiaire_display?.nom ?? b.roleType ?? b.role_type;
+    if (fromType) return fromType;
+    // Fallback: some seeded beneficiaires have nom = role code (e.g. "prof", "secretariat")
+    const nomLower = (b.nom || '').toLowerCase().replace(/\s+/g, '_');
+    return Object.prototype.hasOwnProperty.call(ROLE_LABELS, nomLower) ? nomLower : null;
+  };
 
   // Split beneficiaries into personnel and non-personnel
   const nonPersonnelBeneficiaires = useMemo(() => {
@@ -389,8 +398,8 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
                 <Select
                   value={selectedBenefId}
                   onChange={(e) => { setSelectedBenefId(e.target.value); setSelectedPersonnelId(''); }}
-                  disabled={!selectedServiceId}
-                  style={{ color: !selectedServiceId ? C.textMuted : undefined }}
+                  disabled={!activeSvcId}
+                  style={{ color: !activeSvcId ? C.textMuted : undefined }}
                 >
                   <option value="">— Choisir —</option>
                   {nonPersonnelBeneficiaires.map((b) => {
@@ -398,12 +407,12 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
                     const roleLabel = _roleLabel(role);
                     return (
                       <option key={_benId(b)} value={_benId(b)}>
-                        {_benNom(b)} ({roleLabel})
+                        {_benNom(b)}{roleLabel ? ` (${roleLabel})` : ''}
                       </option>
                     );
                   })}
                   {personnelBeneficiaires.length > 0 && (
-                    <option value="personnel_group">Personnel</option>
+                    <option value="personnel_group">Personnel (choisir ci-dessous)</option>
                   )}
                 </Select>
               </Field>
@@ -416,9 +425,15 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
                   onChange={(e) => setSelectedPersonnelId(e.target.value)}
                 >
                   <option value="">— Choisir un personnel —</option>
-                  {personnelBeneficiaires.map((b) => (
-                    <option key={_benId(b)} value={_benId(b)}>{_benNom(b)}</option>
-                  ))}
+                  {personnelBeneficiaires.map((b) => {
+                    const role = _benRole(b);
+                    const roleLabel = _roleLabel(role);
+                    return (
+                      <option key={_benId(b)} value={_benId(b)}>
+                        {_benNom(b)}{roleLabel ? ` (${roleLabel})` : ''}
+                      </option>
+                    );
+                  })}
                 </Select>
               </Field>
             )}
