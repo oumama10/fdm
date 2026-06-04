@@ -87,6 +87,7 @@ export default function DechargesListPage() {
   const [filterStatut, setFilterStatut] = useState('');
   const [dateFrom,     setDateFrom]     = useState('');
   const [dateTo,       setDateTo]       = useState('');
+  const [searchQuery,  setSearchQuery]  = useState('');
   const [showFilters,  setShowFilters]  = useState(false);
   const [pendingId,    setPendingId]    = useState(null);
   const [hoveredId,    setHoveredId]    = useState(null);
@@ -111,8 +112,17 @@ export default function DechargesListPage() {
       .filter((r) => (filterStatut ? _statut(r) === filterStatut : true))
       .filter((r) => (dateFrom ? new Date(_date(r)) >= new Date(dateFrom) : true))
       .filter((r) => (dateTo ? new Date(_date(r)) <= new Date(`${dateTo}T23:59:59`) : true))
+      .filter((r) => {
+        if (!searchQuery) return true;
+        const q = searchQuery.toLowerCase();
+        const num = _num(r).toLowerCase();
+        const demRef = _demRef(r).toLowerCase();
+        const svc = _svc(r).toLowerCase();
+        const type = dechargeType(r.lignes).toLowerCase();
+        return num.includes(q) || demRef.includes(q) || svc.includes(q) || type.includes(q);
+      })
       .sort((a, b) => new Date(_date(b) ?? 0) - new Date(_date(a) ?? 0));
-  }, [dechargesQuery.data?.data, filterStatut, dateFrom, dateTo]);
+  }, [dechargesQuery.data?.data, filterStatut, dateFrom, dateTo, searchQuery]);
 
   const IconFilter = () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}>
@@ -147,6 +157,13 @@ export default function DechargesListPage() {
       {/* Filters */}
       {showFilters && (
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', padding: '12px 16px', background: T.bgSubtle, borderRadius: T.radius, border: `1px solid ${T.border}` }}>
+          <input
+            type="text"
+            placeholder="Rechercher par référence, service..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{ ...filterInput, minWidth: 240, flex: 1 }}
+          />
           <select value={filterStatut} onChange={(e) => setFilterStatut(e.target.value)} style={filterInput}>
             <option value="">Tous statuts</option>
             <option value="non_generee">Non généré</option>

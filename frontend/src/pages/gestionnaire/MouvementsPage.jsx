@@ -33,6 +33,7 @@ function TypeBadge({ value }) {
 
 export default function MouvementsPage() {
   const { id } = useParams();
+  const [showFilters, setShowFilters] = useState(false);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [typeMouvement, setTypeMouvement] = useState('');
@@ -59,60 +60,101 @@ export default function MouvementsPage() {
     );
   }, [mouvementsQuery.data?.data]);
 
+  const IconFilter = () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}>
+      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+    </svg>
+  );
+
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1 style={{ margin: 0 }}>Mouvements de stock — Ressource #{id}</h1>
-        <Link to="/gestionnaire/stock">Retour stock</Link>
+        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Mouvements de stock — Ressource #{id}</h1>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <button
+            style={{
+              border: `1px solid #cbd5e1`,
+              borderRadius: 8,
+              padding: '8px 16px',
+              background: showFilters ? '#e2e8f0' : '#fff',
+              color: '#0f172a',
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: 13,
+              display: 'inline-flex',
+              alignItems: 'center',
+            }}
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            <IconFilter /> {showFilters ? 'Masquer filtres' : 'Filtres'}
+          </button>
+          <Link
+            to="/gestionnaire/stock"
+            style={{
+              textDecoration: 'none',
+              color: '#0C447C',
+              fontWeight: 600,
+              fontSize: 14,
+              border: '1px solid #cbd5e1',
+              padding: '8px 16px',
+              borderRadius: 8,
+              background: '#fff'
+            }}
+          >
+            Retour stock
+          </Link>
+        </div>
       </div>
 
-      <div
-        style={{
-          border: '1px solid #e5e7eb',
-          borderRadius: 12,
-          background: '#fff',
-          padding: 12,
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr 1fr auto',
-          gap: 10,
-          alignItems: 'end',
-        }}
-      >
-        <label style={labelStyle}>
-          Date début
-          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={inputStyle} />
-        </label>
-
-        <label style={labelStyle}>
-          Date fin
-          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={inputStyle} />
-        </label>
-
-        <label style={labelStyle}>
-          Type mouvement
-          <select value={typeMouvement} onChange={(e) => setTypeMouvement(e.target.value)} style={inputStyle}>
-            <option value="">Tous</option>
-            <option value="entree">Entrée</option>
-            <option value="sortie">Sortie</option>
-            <option value="retour">Retour</option>
-            <option value="transfert">Transfert</option>
-            <option value="rebut">Rebut</option>
-          </select>
-        </label>
-
-        <button
-          style={buttonStyle}
-          onClick={() =>
-            setAppliedFilters({
-              date_from: dateFrom,
-              date_to: dateTo,
-              type_mouvement: typeMouvement,
-            })
-          }
+      {showFilters && (
+        <div
+          style={{
+            border: '1px solid #e5e7eb',
+            borderRadius: 12,
+            background: '#fff',
+            padding: 12,
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr 1fr auto',
+            gap: 10,
+            alignItems: 'end',
+          }}
         >
-          Filtrer
-        </button>
-      </div>
+          <label style={labelStyle}>
+            Date début
+            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={inputStyle} />
+          </label>
+
+          <label style={labelStyle}>
+            Date fin
+            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={inputStyle} />
+          </label>
+
+          <label style={labelStyle}>
+            Type mouvement
+            <select value={typeMouvement} onChange={(e) => setTypeMouvement(e.target.value)} style={inputStyle}>
+              <option value="">Tous</option>
+              <option value="entree">Entrée</option>
+              <option value="sortie">Sortie</option>
+              <option value="retour">Retour</option>
+              <option value="transfert">Transfert</option>
+              <option value="rebut">Rebut</option>
+            </select>
+          </label>
+
+          <button
+            style={buttonStyle}
+            onClick={() =>
+              setAppliedFilters({
+                date_from: dateFrom,
+                date_to: dateTo,
+                type_mouvement: typeMouvement,
+              })
+            }
+          >
+            Filtrer
+          </button>
+        </div>
+      )}
 
       <div style={{ border: '1px solid #e5e7eb', borderRadius: 12, background: '#fff' }}>
         {mouvementsQuery.isLoading ? (

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
@@ -62,6 +62,11 @@ function StatutBadge({ value }) {
 
 export default function DechargesPage() {
   const navigate = useNavigate();
+  const [showFilters, setShowFilters] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterStatut, setFilterStatut] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   const dechargesQuery = useQuery({
     queryKey: ['decharge', 'chef-list'],
@@ -71,11 +76,72 @@ export default function DechargesPage() {
 
   const rows = useMemo(() => {
     const raw = dechargesQuery.data?.data || [];
-    return [...raw].sort((a, b) => new Date(_date(b) ?? 0) - new Date(_date(a) ?? 0));
-  }, [dechargesQuery.data?.data]);
+    return [...raw]
+      .filter((r) => (filterStatut ? _statut(r) === filterStatut : true))
+      .filter((r) => (dateFrom ? new Date(_date(r)) >= new Date(dateFrom) : true))
+      .filter((r) => (dateTo ? new Date(_date(r)) <= new Date(`${dateTo}T23:59:59`) : true))
+      .filter((r) => {
+        if (!searchQuery) return true;
+        const q = searchQuery.toLowerCase();
+        const num = _num(r).toLowerCase();
+        const articles = articleResume(r.lignes).toLowerCase();
+        return num.includes(q) || articles.includes(q);
+      })
+      .sort((a, b) => new Date(_date(b) ?? 0) - new Date(_date(a) ?? 0));
+  }, [dechargesQuery.data?.data, filterStatut, dateFrom, dateTo, searchQuery]);
+
+  const IconFilter = () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}>
+      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+    </svg>
+  );
 
   return (
     <div style={{ display: 'grid', gap: 16 }}>
+      {/* Header action */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 style={{ fontSize: 20, fontWeight: 700, color: T.textDark, margin: 0 }}>Mes bons de décharge</h2>
+        <button
+          style={{
+            border: `1px solid ${T.border}`,
+            borderRadius: T.radiusSm,
+            padding: '8px 16px',
+            background: showFilters ? '#e2e8f0' : '#fff',
+            color: T.textDark,
+            cursor: 'pointer',
+            fontWeight: 600,
+            fontSize: 13,
+            display: 'inline-flex',
+            alignItems: 'center',
+          }}
+          onClick={() => setShowFilters(!showFilters)}
+        >
+          <IconFilter /> {showFilters ? 'Masquer filtres' : 'Filtres'}
+        </button>
+      </div>
+
+      {/* Filters */}
+      {showFilters && (
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', padding: '12px 16px', background: T.bgSubtle, borderRadius: T.radius, border: `1px solid ${T.border}` }}>
+          <input
+            type="text"
+            placeholder="Rechercher par référence..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{ ...filterInput, minWidth: 240, flex: 1 }}
+          />
+          <select value={filterStatut} onChange={(e) => setFilterStatut(e.target.value)} style={filterInput}>
+            <option value="">Tous statuts</option>
+            <option value="non_generee">Non généré</option>
+            <option value="en_attente">Non signé</option>
+            <option value="valide">Signé</option>
+            <option value="rejete">Rejeté</option>
+          </select>
+          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={filterInput} />
+          <input type="date" value={dateTo}   onChange={(e) => setDateTo(e.target.value)}   style={filterInput} />
+        </div>
+      )}
+
       <div style={{ border: `1px solid ${T.border}`, borderRadius: T.radius, background: T.bgWhite, overflow: 'hidden' }}>
         {dechargesQuery.isLoading ? (
           <div style={{ padding: 16 }}><div style={{ height: 180, borderRadius: 8, background: T.bgSubtle }} /></div>
@@ -141,6 +207,7 @@ export default function DechargesPage() {
 }
 
 // ── Styles ─────────────────────────────────────────────────────────────────
+const filterInput = { border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: '8px 10px', fontSize: 14, background: T.bgWhite };
 const thStyle    = { padding: '10px 12px', fontWeight: 600, color: T.textMuted, fontSize: 13 };
 const tdStyle    = { padding: '10px 12px', color: T.textMid };
 const btnBase    = { border: 'none', borderRadius: 6, padding: '5px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', lineHeight: '18px' };

@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
 import { downloadDechargeAuto, getDecharges } from '../../api/decharge';
-import { getNotifications } from '../../api/alerts';
 import { getDemandeById } from '../../api/requests';
 
 // ── Design tokens ──────────────────────────────────────────────────────────
@@ -71,10 +70,11 @@ const URGENCE_MAP = {
 };
 const SIG_MAP = {
   non_generee: { label: 'Non générée', bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' },
-  en_attente:  { label: 'En attente',  bg: '#fef3c7', color: '#92400e', border: '#fcd34d' },
-  signe:       { label: 'Décharge Signé', bg: '#dbeafe', color: '#1e3a8a', border: '#bfdbfe' },
+  non_signe:   { label: 'Non signée',  bg: '#fef3c7', color: '#92400e', border: '#fcd34d' },
+  en_attente:  { label: 'Non signée',  bg: '#fef3c7', color: '#92400e', border: '#fcd34d' },
+  signe:       { label: 'Décharge signée', bg: '#dbeafe', color: '#1e3a8a', border: '#bfdbfe' },
   valide:      { label: 'Confirmée',   bg: '#bbf7d0', color: '#14532d', border: '#86efac' },
-  rejete:      { label: 'Rejeté',      bg: '#fee2e2', color: '#991b1b', border: '#fca5a5' },
+  rejete:      { label: 'Rejetée',     bg: '#fee2e2', color: '#991b1b', border: '#fca5a5' },
 };
 
 function Pill({ map, value }) {
@@ -116,11 +116,6 @@ export default function DemandeStatusPage() {
     queryFn:  getDecharges,
     staleTime: 30000,
   });
-  const notificationsQuery = useQuery({
-    queryKey: ['alerts', 'notifications'],
-    queryFn:  getNotifications,
-    staleTime: 30000,
-  });
 
   const demande  = demandeQuery.data?.data;
   const decharge = useMemo(() => {
@@ -129,13 +124,6 @@ export default function DemandeStatusPage() {
   }, [dechargesQuery.data?.data, id]);
 
   const stepIndex = getStepIndex(demande, decharge);
-
-  const notifHistory = useMemo(() => {
-    const rows = notificationsQuery.data?.data || [];
-    return rows
-      .filter((n) => Number(n.objectId ?? n.object_id) === Number(id))
-      .sort((a, b) => new Date(b.dateEnvoi ?? b.date_envoi ?? 0) - new Date(a.dateEnvoi ?? a.date_envoi ?? 0));
-  }, [notificationsQuery.data?.data, id]);
 
   function handleDownload() {
     const did = _did(decharge);
@@ -324,36 +312,7 @@ export default function DemandeStatusPage() {
         </div>
       ) : null}
 
-      {/* ── Notifications ── */}
-      <div style={card}>
-        <h3 style={sectionTitle}>Historique des notifications</h3>
-        {notifHistory.length === 0 ? (
-          <p style={{ marginTop: 12, fontSize: 13, color: T.textMuted }}>Aucune notification liée à cette demande.</p>
-        ) : (
-          <ul style={{ margin: '12px 0 0', padding: 0, listStyle: 'none', display: 'grid', gap: 8 }}>
-            {notifHistory.map((n) => {
-              const nid  = n.idNotification ?? n.id_notification;
-              const date = n.dateEnvoi      ?? n.date_envoi;
-              return (
-                <li key={nid} style={{
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-                  padding: '10px 14px', borderRadius: T.radiusSm,
-                  background: T.bgSubtle, border: `1px solid ${T.border}`,
-                  gap: 12,
-                }}>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: T.lightGreen, marginTop: 4, flexShrink: 0 }} />
-                    <span style={{ fontSize: 13, fontWeight: 600, color: T.textDark }}>{n.titre ?? n.title ?? '—'}</span>
-                  </div>
-                  <span style={{ fontSize: 12, color: T.textMuted, whiteSpace: 'nowrap', flexShrink: 0 }}>
-                    {fmtDateTime(date)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+
 
     </div>
   );

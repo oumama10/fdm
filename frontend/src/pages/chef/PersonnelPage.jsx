@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import { getBeneficiaires, createBeneficiaire, updateBeneficiaire, deleteBeneficiaire, getTypesBeneficiaire } from '../../api/users';
@@ -49,6 +49,8 @@ export default function PersonnelPage() {
   const serviceName = user?.service?.nom || '—';
 
   const [showForm, setShowForm] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [editItem, setEditItem] = useState(null);
   const [nom, setNom] = useState('');
   const [id_type_beneficiaire, setIdTypeBeneficiaire] = useState('');
@@ -61,6 +63,16 @@ export default function PersonnelPage() {
     staleTime: 30_000,
   });
   const beneficiaires = benefQuery.data?.data || [];
+
+  const filteredBeneficiaires = useMemo(() => {
+    if (!searchQuery.trim()) return beneficiaires;
+    const q = searchQuery.toLowerCase();
+    return beneficiaires.filter((b) => {
+      const nomMatch = (b.nom || '').toLowerCase().includes(q);
+      const roleMatch = getTypeLabel(getBenefRole(b)).toLowerCase().includes(q);
+      return nomMatch || roleMatch;
+    });
+  }, [beneficiaires, searchQuery]);
 
   const typesQuery = useQuery({
     queryKey: ['chef', 'types-beneficiaire'],
@@ -156,12 +168,62 @@ export default function PersonnelPage() {
               Service : <strong>{serviceName}</strong> — Gérez les bénéficiaires de votre service.
             </p>
           </div>
-          <button style={btnPrimary} onClick={openCreate}>
-            + Ajouter
-          </button>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              style={{
+                border: `1px solid ${C.border}`,
+                borderRadius: C.radiusSm,
+                padding: '8px 16px',
+                background: showFilters ? '#e2e8f0' : '#fff',
+                color: C.textDark,
+                cursor: 'pointer',
+                fontWeight: 600,
+                fontSize: 13,
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}>
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+              </svg>
+              {showFilters ? 'Masquer filtres' : 'Filtres'}
+            </button>
+            <button style={btnPrimary} onClick={openCreate}>
+              + Ajouter
+            </button>
+          </div>
         </div>
         <div style={{ height: 3, background: C.lightGreen, borderRadius: 2, margin: '16px -24px 0' }} />
       </div>
+
+      {/* ── Filters ── */}
+      {showFilters && (
+        <div style={{
+          display: 'flex', gap: 10, padding: '12px 16px',
+          background: C.bgSubtle, borderRadius: C.radius,
+          border: `1px solid ${C.border}`
+        }}>
+          <input
+            type="text"
+            placeholder="Rechercher par nom ou rôle..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '10px 14px',
+              fontSize: 14,
+              color: C.textDark,
+              background: C.bgWhite,
+              border: `1px solid ${C.border}`,
+              borderRadius: C.radiusSm,
+              boxSizing: 'border-box',
+              outline: 'none',
+              fontFamily: 'inherit'
+            }}
+          />
+        </div>
+      )}
 
       {/* ── Inline form ── */}
       {showForm && (
@@ -217,9 +279,9 @@ export default function PersonnelPage() {
           <div style={{ padding: 20 }}>
             <div style={{ height: 120, borderRadius: C.radiusSm, background: C.bgSubtle }} />
           </div>
-        ) : beneficiaires.length === 0 ? (
+        ) : filteredBeneficiaires.length === 0 ? (
           <div style={{ padding: 24, textAlign: 'center', color: C.textMuted, fontSize: 14 }}>
-            Aucun bénéficiaire. Cliquez sur <strong>+ Ajouter</strong> pour en créer.
+            Aucun bénéficiaire trouvé.
           </div>
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
@@ -231,7 +293,7 @@ export default function PersonnelPage() {
               </tr>
             </thead>
             <tbody>
-              {beneficiaires.map((b) => {
+              {filteredBeneficiaires.map((b) => {
                 const bid = b.idBeneficiaire ?? b.id_beneficiaire;
                 const bRole = getBenefRole(b);
                 return (
