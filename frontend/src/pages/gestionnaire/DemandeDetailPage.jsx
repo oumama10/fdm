@@ -284,7 +284,7 @@ function BienInventaireBlock({ ligne, selection, onChange, readOnly }) {
   return (
     <BienInventaireBlockInner
       ligne={ligne}
-      instances={instancesQuery.data?.data || []}
+      instances={instancesQuery.data?.data?.results ?? instancesQuery.data?.data ?? []}
       isLoading={instancesQuery.isLoading}
       selection={selection}
       onChange={onChange}
