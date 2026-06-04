@@ -27,8 +27,19 @@ const ROLE_LABELS = {
   prof:           'Prof',
   personnel:      'Personnel',
 };
-function getTypeLabel(nom) {
-  return ROLE_LABELS[nom] || nom || '—';
+
+// Resolve role code from a beneficiaire object:
+// 1. Try type_beneficiaire_display.nom (proper FK)
+// 2. Fallback: check if b.nom itself is a role code (seeded data)
+function getBenefRole(b) {
+  const fromType = b?.typeBeneficiaireDisplay?.nom ?? b?.type_beneficiaire_display?.nom;
+  if (fromType) return fromType;
+  const nomLower = (b?.nom || '').toLowerCase().replace(/\s+/g, '_');
+  return Object.prototype.hasOwnProperty.call(ROLE_LABELS, nomLower) ? nomLower : null;
+}
+
+function getTypeLabel(roleCode) {
+  return ROLE_LABELS[roleCode] || '—';
 }
 
 export default function PersonnelPage() {
@@ -173,9 +184,12 @@ export default function PersonnelPage() {
               <span style={labelStyle}>Type / Rôle</span>
               <select style={inputStyle} value={id_type_beneficiaire} onChange={(e) => setIdTypeBeneficiaire(e.target.value)}>
                 <option value="">-- Choisir un type --</option>
-                {typesBeneficiaire.map((t) => (
-                  <option key={t.id_type_beneficiaire} value={t.id_type_beneficiaire}>{getTypeLabel(t.nom)}</option>
-                ))}
+                {typesBeneficiaire.map((t) => {
+                  const tid = t.idTypeBeneficiaire ?? t.id_type_beneficiaire;
+                  return (
+                    <option key={tid} value={tid}>{getTypeLabel(t.nom)}</option>
+                  );
+                })}
               </select>
             </label>
             {formError && (
@@ -219,7 +233,7 @@ export default function PersonnelPage() {
             <tbody>
               {beneficiaires.map((b) => {
                 const bid = b.idBeneficiaire ?? b.id_beneficiaire;
-                const bRole = b.type_beneficiaire_display?.nom;
+                const bRole = getBenefRole(b);
                 return (
                   <tr key={bid} style={{ borderTop: `1px solid ${C.border}` }}>
                     <td style={tdStyle}>{b.nom}</td>

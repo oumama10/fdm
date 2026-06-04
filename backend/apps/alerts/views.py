@@ -116,9 +116,7 @@ class NotificationViewSet(viewsets.GenericViewSet, mixins.ListModelMixin):
         count = Notification.objects.filter(
             destinataire=request.user, lu=False
         ).count()
-        response = Response({"count": count}, status=status.HTTP_200_OK)
-        response["Cache-Control"] = "max-age=25, private"
-        return response
+        return Response({"count": count}, status=status.HTTP_200_OK)
 
     # ── lu (mark single as read) ──────────────────────────────────────────────
 

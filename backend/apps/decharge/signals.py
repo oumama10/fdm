@@ -42,5 +42,5 @@ def on_signature_valide(sender, instance, created, **kwargs):
             NotificationType.DECHARGE_SIGNEE,
             f"La décharge {decharge.numero_decharge} a été signée.",
             content_object=decharge,
-            lien=f"/gestionnaire/decharges/{decharge.pk}/",
+            lien=f"/chef/decharges/{decharge.pk}/",
         )

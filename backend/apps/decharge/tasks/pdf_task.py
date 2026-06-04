@@ -383,7 +383,7 @@ def generate_decharge_pdf(self, decharge_id: int) -> None:
                 NotificationType.DECHARGE_GENEREE,
                 f"La décharge {decharge.numero_decharge} est disponible.",
                 content_object=decharge,
-                lien=f"/gestionnaire/decharges/{decharge_id}/",
+                lien=f"/chef/decharges/{decharge_id}/",
             )
 
         logger.info(

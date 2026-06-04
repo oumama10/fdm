@@ -53,8 +53,7 @@ function getStepIndex(demande, decharge) {
     return 0;
   }
   const sig = _sig(decharge);
-  if (sig === 'valide') return 5;
-  if (sig === 'signe')  return 4;
+  if (sig === 'valide' || sig === 'signe') return 5;
   return 3;
 }
 
