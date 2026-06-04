@@ -40,7 +40,7 @@ class RetourMaterielViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == "create":
             return [(IsChefService | IsGestionnaireOrAdmin)()]
-        if self.action in ("partial_update", "destroy", "receptionner"):
+        if self.action in ("partial_update", "destroy", "receptionner", "decision"):
             return [IsGestionnaireOrAdmin()]
         return [(IsGestionnaireOrAdmin | IsChefService)()]
 
@@ -140,5 +140,113 @@ class RetourMaterielViewSet(viewsets.ModelViewSet):
 
         return Response(
             {"detail": "Retour réceptionné.", "nouvel_etat": nouvel_etat},
+            status=status.HTTP_200_OK,
+        )
+
+    # ── Decision endpoint ────────────────────────────────────────────────
+    _DECISION_MAP = {
+        # decision_key → (instance.etat, instance.statut, mouvement_type)
+        "repare":    ("bon_etat",     "en_stock",  "retour"),
+        "reaffecte": ("retourne",     "en_stock",  "retour"),
+        "debarras":  ("hors_service", "debarras",  "rebut"),
+    }
+
+    @action(detail=True, methods=["post"], url_path="decision")
+    def decision(self, request, pk=None):
+        """
+        Gestionnaire chooses one of: repare / reaffecte / debarras.
+        - repare / reaffecte → instance goes back to stock (en_stock)
+        - debarras            → instance classified as rebut (debarras)
+        Justification is mandatory for all decisions.
+        Auto-receptionne if still en_attente.
+        """
+        retour = self.get_object()
+
+        if retour.statut == "traite" or retour.decision:
+            return Response(
+                {"detail": "Une décision a déjà été prise pour ce retour."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if retour.statut not in ("en_attente", "receptionne"):
+            return Response(
+                {"detail": "Statut invalide pour cette action."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        decision_key = request.data.get("decision", "").strip()
+        justification = request.data.get("justification_decision", "").strip()
+
+        if decision_key not in self._DECISION_MAP:
+            return Response(
+                {"detail": f"Décision invalide: '{decision_key}'. Choix: repare, reaffecte, debarras."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not justification:
+            return Response(
+                {"detail": "La justification est obligatoire."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        nouvel_etat, nouveau_statut, mouvement_type = self._DECISION_MAP[decision_key]
+
+        # Auto-receptionner if still en_attente
+        if retour.statut == "en_attente":
+            retour.date_reception = now()
+
+        # Update instance
+        if retour.id_instance_ressource:
+            inst = retour.id_instance_ressource
+            InstanceRessource.objects.filter(pk=inst.pk).update(
+                etat=nouvel_etat,
+                statut=nouveau_statut,
+                id_service_actuel=None if nouveau_statut == "en_stock" else inst.id_service_actuel_id,
+            )
+
+            MouvementStock.objects.create(
+                type_mouvement=mouvement_type,
+                quantite=1,
+                observation=f"Décision retour #{retour.pk}: {decision_key} — {justification}",
+                id_ressource=retour.id_ressource,
+                id_instance_ressource=inst,
+                id_utilisateur=request.user,
+            )
+
+        # Update retour record
+        retour.decision = decision_key
+        retour.justification_decision = justification
+        retour.statut = "traite"
+        retour.id_traite_par = request.user
+        retour.save(update_fields=[
+            "decision", "justification_decision",
+            "statut", "date_reception", "id_traite_par_id",
+        ])
+
+        # Notify chef de service
+        try:
+            from apps.alerts.models import NotificationType
+            from apps.alerts.notification_service import create_notification
+
+            if retour.id_retourne_par:
+                labels = {"repare": "Réparé", "reaffecte": "Réaffecté", "debarras": "Débarras"}
+                designation = retour.id_ressource.designation if retour.id_ressource else "matériel"
+                create_notification(
+                    retour.id_retourne_par,
+                    NotificationType.RETOUR_TRAITE,
+                    f"Votre retour de '{designation}' a été traité — Décision: {labels.get(decision_key, decision_key)}.",
+                    content_object=retour,
+                    lien=f"/chef/retours/",
+                )
+        except Exception:
+            pass
+
+        return Response(
+            {
+                "detail": "Décision enregistrée.",
+                "decision": decision_key,
+                "nouvel_etat": nouvel_etat,
+                "nouveau_statut": nouveau_statut,
+            },
             status=status.HTTP_200_OK,
         )

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getRetours, updateDecision, receptionnerRetour } from '../../api/returns';
+import { getRetours, submitRetourDecision } from '../../api/returns';
 
 // ── Design tokens ──────────────────────────────────────────────────────────
 const T = {
@@ -60,7 +60,7 @@ function DecisionBadge({ value }) {
 export default function RetoursPage() {
   const queryClient = useQueryClient();
   const [motifFilter, setMotifFilter] = useState('tous');
-  const [decisionFilter, setDecisionFilter] = useState('en_attente');
+  const [decisionFilter, setDecisionFilter] = useState('tous');
   const [showFilters, setShowFilters] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
   const [justification, setJustification] = useState('');
@@ -72,7 +72,7 @@ export default function RetoursPage() {
   });
 
   const decisionMutation = useMutation({
-    mutationFn: ({ id, data }) => updateDecision(id, data),
+    mutationFn: ({ id, data }) => submitRetourDecision(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gestionnaire', 'retours'] });
       setConfirmState(null);
@@ -80,19 +80,6 @@ export default function RetoursPage() {
     },
   });
 
-  const receptionnerMutation = useMutation({
-    mutationFn: receptionnerRetour,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['gestionnaire', 'retours'] });
-    },
-  });
-
-  async function handleReceptionner(row) {
-    const id = row.idRetour ?? row.id_retour;
-    if (window.confirm("Confirmer la réception de ce matériel ?")) {
-      await receptionnerMutation.mutateAsync(id);
-    }
-  }
 
   // Helper: access camelCase or snake_case keys
   const _v = (row, camel, snake) => row[camel] ?? row[snake];
@@ -103,8 +90,7 @@ export default function RetoursPage() {
       const matchesMotif = motifFilter === 'tous' || (_v(row,'motifRetour','motif_retour')) === motifFilter;
       const matchesDecision =
         decisionFilter === 'tous' ||
-        (decisionFilter === 'en_attente' && row.statut === 'en_attente') ||
-        (decisionFilter === 'receptionne' && row.statut === 'receptionne' && !row.decision) ||
+        (decisionFilter === 'en_attente' && !row.decision) ||
         (decisionFilter === 'traite' && Boolean(row.decision));
       return matchesMotif && matchesDecision;
     });
@@ -183,8 +169,7 @@ export default function RetoursPage() {
                 <span style={{ fontSize: 11, fontWeight: 600, color: T.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Étape</span>
                 <select style={selectStyle} value={decisionFilter} onChange={(e) => setDecisionFilter(e.target.value)}>
                   <option value="tous">Tous</option>
-                  <option value="en_attente">En attente de réception</option>
-                  <option value="receptionne">Réceptionné (en attente de décision)</option>
+                  <option value="en_attente">En attente de décision</option>
                   <option value="traite">Traité</option>
                 </select>
               </div>
@@ -202,7 +187,7 @@ export default function RetoursPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr>
-                  {['Date', 'Ressource', 'N° inventaire', 'Motif', 'Décision', 'Retourné par', 'Actions'].map((h) => (
+                  {['Date', 'Ressource', 'N° inventaire', 'Motif', 'Décision', 'Justification', 'Retourné par', 'Actions'].map((h) => (
                     <th key={h} style={thStyle}>{h}</th>
                   ))}
                 </tr>
@@ -210,7 +195,7 @@ export default function RetoursPage() {
               <tbody>
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ padding: '16px 12px', color: T.textMuted, fontSize: 13 }}>
+                    <td colSpan={8} style={{ padding: '16px 12px', color: T.textMuted, fontSize: 13 }}>
                       Aucun retour.
                     </td>
                   </tr>
@@ -248,24 +233,19 @@ export default function RetoursPage() {
                           <span style={{ fontSize: 12, color: T.textMuted, fontStyle: 'italic' }}>En attente</span>
                         )}
                       </td>
+                      <td style={{ ...tdStyle, color: T.textMid, maxWidth: 200 }}>
+                        {(row.justificationDecision ?? row.justification_decision)
+                          ? <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', fontStyle: 'italic', fontSize: 12 }}>
+                              {row.justificationDecision ?? row.justification_decision}
+                            </span>
+                          : <span style={{ color: T.textMuted, fontSize: 12 }}>—</span>
+                        }
+                      </td>
                       <td style={{ ...tdStyle, color: T.textMid }}>
                         {retPar?.nomComplet ?? retPar?.nom_complet ?? '—'}
                       </td>
                       <td style={tdStyle}>
-                        {row.statut === 'en_attente' ? (
-                          <button
-                            onClick={() => handleReceptionner(row)}
-                            disabled={receptionnerMutation.isPending}
-                            style={{
-                              border: 'none', borderRadius: 6, padding: '5px 12px',
-                              background: T.lightBlue, color: '#fff', cursor: 'pointer',
-                              fontSize: 12, fontWeight: 600,
-                              opacity: receptionnerMutation.isPending ? 0.6 : 1,
-                            }}
-                          >
-                            {receptionnerMutation.isPending ? 'Réception…' : 'Réceptionner'}
-                          </button>
-                        ) : !row.decision ? (
+                        {!row.decision ? (
                           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                             {DECISION_ACTIONS.map((action) => (
                               <button
@@ -296,7 +276,7 @@ export default function RetoursPage() {
         <div style={overlayStyle}>
           <div style={modalStyle}>
             <h3 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, color: T.textDark }}>
-              Confirmer la décision
+              Confirmer la décision — {DECISION_ACTIONS.find(a => a.key === confirmState.decision)?.label || ''}
             </h3>
             <div style={{ height: 2, background: T.lightBlue, borderRadius: 2, margin: '0 -20px 16px' }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
