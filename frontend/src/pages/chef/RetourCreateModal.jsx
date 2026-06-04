@@ -89,7 +89,8 @@ export default function RetourCreateModal({ onClose, onCreated }) {
   });
 
   const pendingInstanceIds = useMemo(() => {
-    const rows = retoursQuery.data?.data?.results ?? retoursQuery.data?.data ?? [];
+    const data = retoursQuery.data?.data?.results ?? retoursQuery.data?.data;
+    const rows = Array.isArray(data) ? data : [];
     const ids = new Set();
     rows.forEach((r) => {
       if (r.statut === 'en_attente') {
@@ -101,7 +102,8 @@ export default function RetourCreateModal({ onClose, onCreated }) {
   }, [retoursQuery.data]);
 
   const instances = useMemo(() => {
-    const rows = instancesQuery.data?.data || [];
+    const data = instancesQuery.data?.data?.results ?? instancesQuery.data?.data;
+    const rows = Array.isArray(data) ? data : [];
     return rows.filter((inst) => {
       if (inst.statut !== 'en_service') return false;
       return !pendingInstanceIds.has(String(inst.id_instance ?? inst.idInstance ?? ''));

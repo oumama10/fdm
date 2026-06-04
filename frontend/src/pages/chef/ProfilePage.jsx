@@ -31,7 +31,6 @@ export default function ProfilePage() {
   const profile = profileQuery.data?.data;
 
   const [nomComplet, setNomComplet] = useState('');
-  const [titrePoste, setTitrePoste] = useState('');
   const [saved, setSaved] = useState(false);
 
   // ── Cascading hierarchy state ─────────────────────────────────────────
@@ -43,7 +42,6 @@ export default function ProfilePage() {
   useEffect(() => {
     if (profile) {
       setNomComplet(profile.nomComplet ?? profile.nom_complet ?? '');
-      setTitrePoste(profile.titrePoste ?? profile.titre_poste ?? '');
       // Pre-fill hierarchy from current service
       const svc = profile.service;
       if (svc) {
@@ -119,7 +117,6 @@ export default function ProfilePage() {
           ...user,
           nom_complet: updated.nomComplet ?? updated.nom_complet ?? user.nom_complet,
           nomComplet: updated.nomComplet ?? updated.nom_complet,
-          titre_poste: updated.titrePoste ?? updated.titre_poste ?? user.titre_poste,
           service: updated.service ?? user.service,
         });
       }
@@ -132,7 +129,6 @@ export default function ProfilePage() {
   function handleSave() {
     const payload = {
       nom_complet: nomComplet.trim(),
-      titre_poste: titrePoste.trim(),
     };
     if (selectedSvcId) {
       payload.id_service = Number(selectedSvcId);
@@ -189,14 +185,6 @@ export default function ProfilePage() {
               value={nomComplet}
               onChange={(e) => setNomComplet(e.target.value)}
               placeholder="Votre nom complet"
-            />
-          </FieldRow>
-          <FieldRow label="Titre / Poste">
-            <input
-              style={inputStyle}
-              value={titrePoste}
-              onChange={(e) => setTitrePoste(e.target.value)}
-              placeholder="Ex: Chef de service chirurgie"
             />
           </FieldRow>
         </div>

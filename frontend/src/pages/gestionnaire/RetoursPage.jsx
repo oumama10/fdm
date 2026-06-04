@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getRetours, updateDecision } from '../../api/returns';
+import { getRetours, updateDecision, receptionnerRetour } from '../../api/returns';
 
 // ── Design tokens ──────────────────────────────────────────────────────────
 const T = {
@@ -80,6 +80,20 @@ export default function RetoursPage() {
     },
   });
 
+  const receptionnerMutation = useMutation({
+    mutationFn: receptionnerRetour,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gestionnaire', 'retours'] });
+    },
+  });
+
+  async function handleReceptionner(row) {
+    const id = row.idRetour ?? row.id_retour;
+    if (window.confirm("Confirmer la réception de ce matériel ?")) {
+      await receptionnerMutation.mutateAsync(id);
+    }
+  }
+
   // Helper: access camelCase or snake_case keys
   const _v = (row, camel, snake) => row[camel] ?? row[snake];
 
@@ -89,7 +103,9 @@ export default function RetoursPage() {
       const matchesMotif = motifFilter === 'tous' || (_v(row,'motifRetour','motif_retour')) === motifFilter;
       const matchesDecision =
         decisionFilter === 'tous' ||
-        (decisionFilter === 'en_attente' ? !row.decision : Boolean(row.decision));
+        (decisionFilter === 'en_attente' && row.statut === 'en_attente') ||
+        (decisionFilter === 'receptionne' && row.statut === 'receptionne' && !row.decision) ||
+        (decisionFilter === 'traite' && Boolean(row.decision));
       return matchesMotif && matchesDecision;
     });
     return [...filtered].sort((a, b) => {
@@ -164,10 +180,11 @@ export default function RetoursPage() {
                 </select>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: T.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Décision</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: T.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Étape</span>
                 <select style={selectStyle} value={decisionFilter} onChange={(e) => setDecisionFilter(e.target.value)}>
                   <option value="tous">Tous</option>
-                  <option value="en_attente">En attente</option>
+                  <option value="en_attente">En attente de réception</option>
+                  <option value="receptionne">Réceptionné (en attente de décision)</option>
                   <option value="traite">Traité</option>
                 </select>
               </div>
@@ -217,16 +234,38 @@ export default function RetoursPage() {
                       </td>
                       <td style={tdStyle}><MotifBadge value={motif} /></td>
                       <td style={tdStyle}>
-                        {row.decision
-                          ? <DecisionBadge value={row.decision} />
-                          : <span style={{ fontSize: 12, color: T.textMuted, fontStyle: 'italic' }}>En attente</span>
-                        }
+                        {row.decision ? (
+                          <DecisionBadge value={row.decision} />
+                        ) : row.statut === 'receptionne' ? (
+                          <span style={{
+                            display: 'inline-flex', alignItems: 'center',
+                            padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600,
+                            background: '#e0f2fe', color: '#0369a1', border: '#bae6fd',
+                          }}>
+                            Réceptionné
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: 12, color: T.textMuted, fontStyle: 'italic' }}>En attente</span>
+                        )}
                       </td>
                       <td style={{ ...tdStyle, color: T.textMid }}>
                         {retPar?.nomComplet ?? retPar?.nom_complet ?? '—'}
                       </td>
                       <td style={tdStyle}>
-                        {!row.decision ? (
+                        {row.statut === 'en_attente' ? (
+                          <button
+                            onClick={() => handleReceptionner(row)}
+                            disabled={receptionnerMutation.isPending}
+                            style={{
+                              border: 'none', borderRadius: 6, padding: '5px 12px',
+                              background: T.lightBlue, color: '#fff', cursor: 'pointer',
+                              fontSize: 12, fontWeight: 600,
+                              opacity: receptionnerMutation.isPending ? 0.6 : 1,
+                            }}
+                          >
+                            {receptionnerMutation.isPending ? 'Réception…' : 'Réceptionner'}
+                          </button>
+                        ) : !row.decision ? (
                           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                             {DECISION_ACTIONS.map((action) => (
                               <button

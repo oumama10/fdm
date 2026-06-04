@@ -55,6 +55,8 @@ function Badge({ value, type }) {
 export default function DemandesPage() {
   const navigate = useNavigate();
   const [showModal, setShowModal] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [statut,   setStatut]   = useState('');
   const [urgence,  setUrgence]  = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -79,12 +81,21 @@ export default function DemandesPage() {
         const d = r.dateDemande ?? r.date_demande;
         return dateTo ? new Date(d) <= new Date(`${dateTo}T23:59:59`) : true;
       })
+      .filter((r) => {
+        if (!searchQuery) return true;
+        const q = searchQuery.toLowerCase();
+        const num = _rnum(r).toLowerCase();
+        const hasMatch = (r.lignes || []).some(
+          (l) => (l.designation ?? l.ressource?.designation ?? '').toLowerCase().includes(q)
+        );
+        return num.includes(q) || hasMatch;
+      })
       .sort((a, b) => {
         const da = a.dateDemande ?? a.date_demande ?? 0;
         const db = b.dateDemande ?? b.date_demande ?? 0;
         return new Date(db) - new Date(da);
       });
-  }, [demandesQuery.data?.data, statut, urgence, dateFrom, dateTo]);
+  }, [demandesQuery.data?.data, statut, urgence, dateFrom, dateTo, searchQuery]);
 
   const _rid   = (r) => r.idDemande     ?? r.id_demande;
   const _rdate = (r) => r.dateDemande   ?? r.date_demande;
@@ -100,13 +111,39 @@ export default function DemandesPage() {
     return `${delivered} / ${total} articles`;
   }
 
+  const IconFilter = () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}>
+      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+    </svg>
+  );
+
   return (
     <div style={{ display: 'grid', gap: 16, paddingBottom: 40 }}>
       {/* ── Action bar ── */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <button style={btnPrimary} onClick={() => setShowModal(true)}>
-          + Nouvelle demande
-        </button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 style={{ fontSize: 20, fontWeight: 700, color: T.textDark, margin: 0 }}>Demandes de matériel</h2>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            style={{
+              border: `1px solid ${T.border}`,
+              borderRadius: T.radiusSm,
+              padding: '8px 16px',
+              background: showFilters ? '#e2e8f0' : '#fff',
+              color: T.textDark,
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: 13,
+              display: 'inline-flex',
+              alignItems: 'center',
+            }}
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            <IconFilter /> {showFilters ? 'Masquer filtres' : 'Filtres'}
+          </button>
+          <button style={btnPrimary} onClick={() => setShowModal(true)}>
+            + Nouvelle demande
+          </button>
+        </div>
       </div>
 
       {/* ── Info banner ── */}
@@ -129,37 +166,55 @@ export default function DemandesPage() {
       <div style={tableShell}>
 
         {/* Toolbar / filters */}
-        <div style={toolbar}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
-            <select value={statut} onChange={(e) => setStatut(e.target.value)} style={selectStyle}>
-              <option value="">Tous statuts</option>
-              <option value="en_cours">En cours</option>
-              <option value="traite">Traité</option>
-              <option value="en_instance">En instance</option>
-              <option value="refuse">Refusé</option>
-            </select>
+        {showFilters && (
+          <div style={toolbar}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr 1fr 1fr 1fr', gap: 10 }}>
+              <input
+                type="text"
+                placeholder="Rechercher..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{
+                  border: `1px solid ${T.border}`,
+                  borderRadius: T.radiusSm,
+                  padding: '7px 10px',
+                  fontSize: 13,
+                  color: T.textDark,
+                  background: T.bgWhite,
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
+              />
+              <select value={statut} onChange={(e) => setStatut(e.target.value)} style={selectStyle}>
+                <option value="">Tous statuts</option>
+                <option value="en_cours">En cours</option>
+                <option value="traite">Traité</option>
+                <option value="en_instance">En instance</option>
+                <option value="refuse">Refusé</option>
+              </select>
 
-            <select value={urgence} onChange={(e) => setUrgence(e.target.value)} style={selectStyle}>
-              <option value="">Toutes urgences</option>
-              <option value="normal">Normal</option>
-              <option value="moyen">Moyen</option>
-              <option value="urgent">Urgent</option>
-            </select>
+              <select value={urgence} onChange={(e) => setUrgence(e.target.value)} style={selectStyle}>
+                <option value="">Toutes urgences</option>
+                <option value="normal">Normal</option>
+                <option value="moyen">Moyen</option>
+                <option value="urgent">Urgent</option>
+              </select>
 
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              style={selectStyle}
-            />
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              style={selectStyle}
-            />
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                style={selectStyle}
+              />
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                style={selectStyle}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Table */}
         {demandesQuery.isLoading ? (
