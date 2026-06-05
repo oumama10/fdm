@@ -6,7 +6,7 @@ from celery.exceptions import MaxRetriesExceededError
 from django.db import transaction
 
 from config.celery import app
-from apps.procurement.services.ai_extractor import AIExtractor
+from apps.procurement.services.extractor import Extractor
 
 logger = logging.getLogger(__name__)
 
@@ -78,13 +78,13 @@ def extract_excel_items(self, import_id: int, retry_enabled: bool = True) -> Non
                 raise ValueError("Excel extraction produced empty raw text")
 
             try:
-                items = AIExtractor.extract_from_text(raw_text)
+                items = Extractor.extract_from_text(raw_text)
             except Exception as exc:
                 logger.exception("Regex extraction failed")
                 raise RuntimeError("Extraction regex échouée") from exc
 
             logger.info("AI returned %s items", len(items))
-            metadata = AIExtractor.build_import_metadata(items)
+            metadata = Extractor.build_import_metadata(items)
             if not metadata.get("titre_fichier"):
                 metadata["titre_fichier"] = os.path.splitext(os.path.basename(file_path))[0][:255]
             for field_name, field_value in metadata.items():
@@ -111,7 +111,7 @@ def extract_excel_items(self, import_id: int, retry_enabled: bool = True) -> Non
                 if not designation:
                     continue
 
-                quantity = AIExtractor._coerce_int(item.get("quantite", item.get("quantity", 1)), default=1)
+                quantity = Extractor._coerce_int(item.get("quantite", item.get("quantity", 1)), default=1)
 
                 staging_items.append(
                     StagingItem(

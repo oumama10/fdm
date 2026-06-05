@@ -385,6 +385,7 @@ class DemandeViewSet(viewsets.ModelViewSet):
                         type_mouvement="sortie",
                         quantite=1,
                         id_ressource=dl.id_ressource,
+                        id_utilisateur=request.user,
                         content_type=ligne_ct,
                         object_id=dl.pk,
                     )

@@ -28,7 +28,7 @@ def extract_pdf_items(self, import_id: int, retry_enabled: bool = True) -> None:
     logger.info("[PDF TASK] START import_id=%s", import_id)
 
     from apps.procurement.models import ImportExcelBC, StagingItem
-    from apps.procurement.services.ai_extractor import AIExtractor
+    from apps.procurement.services.extractor import Extractor
 
     try:
         import_obj = ImportExcelBC.objects.get(pk=import_id)
@@ -46,9 +46,9 @@ def extract_pdf_items(self, import_id: int, retry_enabled: bool = True) -> None:
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"File not found: {file_path}")
 
-        result = AIExtractor.extract_from_pdf(file_path)
+        result = Extractor.extract_from_pdf(file_path)
         logger.info("[PDF TASK] source=%s lignes=%s", result.get("source"), len(result.get("lignes", [])))
-        metadata = AIExtractor.build_import_metadata(result)
+        metadata = Extractor.build_import_metadata(result)
         if not metadata.get("titre_fichier"):
             metadata["titre_fichier"] = os.path.splitext(os.path.basename(file_path))[0][:255]
 
@@ -81,7 +81,7 @@ def extract_pdf_items(self, import_id: int, retry_enabled: bool = True) -> None:
 
             # Defensive guard: keep subtotal/total rows out of staging even if a future
             # extraction path accidentally lets one through.
-            if AIExtractor._is_summary_row(
+            if Extractor._is_summary_row(
                 designation,
                 description,
                 str(ligne.get("prix_unitaire_ht") or ""),
