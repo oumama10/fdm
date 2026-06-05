@@ -8,7 +8,7 @@ MAX_RAW_TEXT_CHARS = 20_000
 MAX_QUANTITY = 1_000_000
 
 
-class AIExtractor:
+class Extractor:
     """Pure pdfplumber-based extraction — no LLM, deterministic regex parsing."""
 
     SUMMARY_LABEL_RE = re.compile(
@@ -16,7 +16,7 @@ class AIExtractor:
         re.IGNORECASE,
     )
     AMOUNT_ONLY_RE = re.compile(
-        r"^\s*(?:[-–]?)\s*\d{1,3}(?:[\s\u00a0]\d{3})*(?:[,.]\d{2})?\s*(?:mad|dh|dhs|tnd|eur|€)?\s*$",
+        r"^\s*(?:[-–]?)\s*\d{1,3}(?:[\s ]\d{3})*(?:[,.]\d{2})?\s*(?:mad|dh|dhs|tnd|eur|€)?\s*$",
         re.IGNORECASE,
     )
 
@@ -228,31 +228,31 @@ class AIExtractor:
                 re.MULTILINE,
             ),
         ]
-        
+
         for pattern in line_patterns:
             for m in pattern.finditer(raw_text):
                 raw_designation = re.sub(r"\s+", " ", m.group(2)).strip()
-                
+
                 # Skip if designation is just a quantity indicator like "1 (U)" or "- " or just whitespace
                 if re.match(r'^\s*(\d+\s*\(\s*\w+\s*\)|[-–]\s*)$', raw_designation):
                     continue
-                
+
                 # Skip if it's a number or empty
                 if not raw_designation or raw_designation.isdigit() or len(raw_designation) < 3:
                     continue
-                
+
                 designation, description = cls._split_designation_and_description(raw_designation)
-                
+
                 if not designation or len(designation) < 3:
                     continue
-                
+
                 # Clean the designation
                 designation = cls._clean_extracted_value(designation)
                 description = cls._clean_extracted_value(description) if description else ""
 
                 if cls._is_summary_row(designation, description, m.group(4), m.group(5), m.group(3), raw_text):
                     continue
-                
+
                 if designation and len(designation) >= 3:
                     lignes.append({
                         "designation": designation[:500],
@@ -262,7 +262,7 @@ class AIExtractor:
                         "prix_unitaire_ht": cls._coerce_decimal(m.group(4).replace(" ", "").replace(",", ".")),
                         "prix_total_ht": cls._coerce_decimal(m.group(5).replace(" ", "").replace(",", ".")),
                     })
-            
+
             if lignes:
                 break  # Use first pattern that yields results
 
@@ -293,7 +293,7 @@ class AIExtractor:
                             "prix_unitaire_ht": None,
                             "prix_total_ht": None,
                         })
-        
+
         # Final fallback: try to parse table-like blocks (header + rows)
         if not lignes:
             table_items = cls._extract_table_like_items(raw_text)
@@ -328,26 +328,26 @@ class AIExtractor:
         """Remove OCR artifacts and common prefixes from extracted values."""
         if not value:
             return None
-        
+
         # Remove "ou identité :" prefix (OCR/label artifact)
         value = re.sub(r'^(?:ou\s+)?(?:identité\s*[:.]?\s*)?', '', value, flags=re.IGNORECASE).strip()
-        
+
         # Remove "ou de livraison :" prefix
         value = re.sub(r'^(?:ou\s+)?(?:de\s+)?(?:livraison\s*[:.]?\s*)?', '', value, flags=re.IGNORECASE).strip()
-        
+
         # Remove "ou" prefix (generic artifact)
         value = re.sub(r'^ou\s+', '', value, flags=re.IGNORECASE).strip()
-        
+
         # Clean extra spaces and normalize
         value = re.sub(r'\s+', ' ', value).strip()
-        
+
         return value or None
 
     @classmethod
     def build_import_metadata(cls, result: dict) -> dict:
         """Build clean metadata without confidence scores or artifacts."""
         header = result.get("header") or {}
-        
+
         # Build metadata with cleaned values, exclude any confidence fields
         metadata = {
             "titre_fichier": cls._clean_extracted_value(header.get("titre_document") or result.get("titre_document")) or "",
@@ -358,14 +358,14 @@ class AIExtractor:
             "fournisseur_adresse": cls._clean_extracted_value(header.get("fournisseur_adresse") or result.get("fournisseur_adresse")) or "",
             "delai_execution": cls._clean_extracted_value(header.get("delai_execution") or result.get("delai_execution")) or "",
         }
-        
+
         # Ensure all values are strings and have max length
         for key in metadata:
             if metadata[key]:
                 metadata[key] = str(metadata[key])[:500]
             else:
                 metadata[key] = ""
-        
+
         return metadata
 
     @staticmethod

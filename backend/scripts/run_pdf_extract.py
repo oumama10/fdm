@@ -13,7 +13,7 @@ if not pdf_path.exists():
     print('File not found:', pdf_path)
     sys.exit(2)
 
-from apps.procurement.services.ai_extractor import AIExtractor
+from apps.procurement.services.extractor import Extractor
 
-res = AIExtractor.extract_from_pdf(str(pdf_path))
+res = Extractor.extract_from_pdf(str(pdf_path))
 print(json.dumps(res, ensure_ascii=False, indent=2))
