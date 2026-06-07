@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Pagination from '../../components/ui/Pagination';
 
 import {
   createService, deleteService, getServices, updateService,
@@ -148,6 +149,16 @@ export default function ServicesPage() {
   const etablissements = useMemo(() => etabQ.data?.data || [], [etabQ.data?.data]);
   const batiments = useMemo(() => batQ.data?.data || [], [batQ.data?.data]);
 
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [rows.length]);
+
+  const paginatedRows = useMemo(() => {
+    return rows.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [rows, currentPage]);
+
 
   const batMap = useMemo(() => { const m = {}; batiments.forEach((b) => { m[b.idBatiment ?? b.id_batiment] = b; }); return m; }, [batiments]);
   const etabMap = useMemo(() => { const m = {}; etablissements.forEach((e) => { m[e.idEtablissement ?? e.id_etablissement] = e; }); return m; }, [etablissements]);
@@ -213,7 +224,7 @@ export default function ServicesPage() {
             <tbody>
               {rows.length === 0 ? (
                 <tr><td colSpan={6} style={{ padding: 16, color: '#6b7280' }}>Aucun service.</td></tr>
-              ) : rows.map((svc) => {
+              ) : paginatedRows.map((svc) => {
                 const svcId = svc.idService ?? svc.id_service;
                 const batId = svc.idBatiment ?? svc.id_batiment;
                 return (
@@ -235,6 +246,12 @@ export default function ServicesPage() {
             </tbody>
           </table>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(rows.length / 10)}
+          totalItems={rows.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
 
       {error ? <div style={{ color: '#b91c1c', fontSize: 13 }}>{error}</div> : null}

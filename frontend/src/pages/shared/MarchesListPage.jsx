@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import Pagination from '../../components/ui/Pagination';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -126,6 +127,16 @@ export default function MarchesListPage({ fixedType = null }) {
     [marches]
   );
 
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterFournisseur, filterDateFrom, filterDateTo]);
+
+  const paginatedMarches = useMemo(() => {
+    return marchesWithExtractedInfo.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [marchesWithExtractedInfo, currentPage]);
+
   const fournisseurs = useMemo(() => {
     const map = new Map();
     (marchesQuery.data?.data || []).forEach((m) => {
@@ -234,7 +245,7 @@ export default function MarchesListPage({ fixedType = null }) {
                     </td>
                   </tr>
                 ) : (
-                  marchesWithExtractedInfo.map((m) => {
+                  paginatedMarches.map((m) => {
                     const isPending = m.statut === 'en_attente_livraison';
                     const isConfirming = confirmerMutation.isPending && confirmerMutation.variables === m.id_marche;
                     const remainingDays = getRemainingDays(m.date_livraison_prevue, m.date_reception, m.statut);
@@ -288,6 +299,12 @@ export default function MarchesListPage({ fixedType = null }) {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(marchesWithExtractedInfo.length / 10)}
+          totalItems={marchesWithExtractedInfo.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   );

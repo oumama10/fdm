@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import Pagination from '../../components/ui/Pagination';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
@@ -83,6 +84,16 @@ export default function DemandesListPage() {
       .filter((row) => (dateTo   ? new Date(_date(row)) <= new Date(`${dateTo}T23:59:59`) : true))
       .sort((a, b) => new Date(_date(b) || 0) - new Date(_date(a) || 0));
   }, [demandesQuery.data?.data, statut, urgence, service, dateFrom, dateTo]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statut, urgence, service, dateFrom, dateTo]);
+
+  const paginatedRows = useMemo(() => {
+    return rows.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [rows, currentPage]);
 
   const IconFilter = () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}>
@@ -182,7 +193,7 @@ export default function DemandesListPage() {
                     </td>
                   </tr>
                 ) : (
-                  rows.map((row) => (
+                  paginatedRows.map((row) => (
                     <tr
                       key={_id(row)}
                       style={{ borderTop: `1px solid ${T.border}`, cursor: 'pointer' }}
@@ -213,6 +224,12 @@ export default function DemandesListPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(rows.length / 10)}
+          totalItems={rows.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   );

@@ -7,6 +7,8 @@ import {
   Plus, Search, Trash2, X,
 } from 'lucide-react';
 
+import Pagination from '../../components/ui/Pagination';
+
 import {
   getTypeArticles,
   getCategories, createCategory, updateCategory, deleteCategory,
@@ -725,40 +727,12 @@ function ArticlesTab({ queryClient }) {
               </table>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 12 }}>
-              <div style={{ fontSize: 12, color: '#64748b' }}>
-                Affichage de {filtered.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1} à {Math.min(currentPage * PAGE_SIZE, filtered.length)} sur {filtered.length}
-              </div>
-              <div style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-                <button
-                  type="button"
-                  onClick={() => setPage((current) => Math.max(1, current - 1))}
-                  disabled={currentPage === 1}
-                  style={{
-                    ...TOOLBAR_BUTTON_STYLE,
-                    padding: '7px 10px',
-                    opacity: currentPage === 1 ? 0.45 : 1,
-                  }}
-                >
-                  Précédent
-                </button>
-                <div style={{ fontSize: 12, color: '#64748b' }}>
-                  Page {currentPage} / {totalPages}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                  disabled={currentPage === totalPages}
-                  style={{
-                    ...TOOLBAR_BUTTON_STYLE,
-                    padding: '7px 10px',
-                    opacity: currentPage === totalPages ? 0.45 : 1,
-                  }}
-                >
-                  Suivant
-                </button>
-              </div>
-            </div>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filtered.length}
+              onPageChange={setPage}
+            />
             </>
           )}
         </div>
@@ -2353,56 +2327,18 @@ function CategoriesTab({ queryClient }) {
                                   </tbody>
                                 </table>
 
-                                {/* Sub-Category Pagination Controls */}
-                                {category.subCategories.length > SUBCAT_PAGE_SIZE && (() => {
+                                {(() => {
                                   const subCatPage = getSubCatPage(category.id);
                                   const subCatTotalPages = Math.max(1, Math.ceil(category.subCategories.length / SUBCAT_PAGE_SIZE));
                                   const subCatCurrentPage = Math.min(subCatPage, subCatTotalPages);
                                   return (
-                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}>
-                                      <div style={{ fontSize: 12, color: '#64748b' }}>
-                                        Affichage de {(subCatCurrentPage - 1) * SUBCAT_PAGE_SIZE + 1} à {Math.min(subCatCurrentPage * SUBCAT_PAGE_SIZE, category.subCategories.length)} sur {category.subCategories.length}
-                                      </div>
-                                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                        <button
-                                          onClick={(event) => {
-                                            event.stopPropagation();
-                                            setSubCatPage(category.id, Math.max(1, subCatPage - 1));
-                                          }}
-                                          disabled={subCatCurrentPage === 1}
-                                          style={{
-                                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                                            padding: '6px 10px', borderRadius: 8,
-                                            border: '1px solid #dbe4ee', background: '#fff',
-                                            color: '#334155', fontSize: 12, fontWeight: 600,
-                                            cursor: subCatCurrentPage === 1 ? 'not-allowed' : 'pointer',
-                                            opacity: subCatCurrentPage === 1 ? 0.45 : 1,
-                                          }}
-                                        >
-                                          ←
-                                        </button>
-                                        <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600, minWidth: 50, textAlign: 'center' }}>
-                                          {subCatCurrentPage} / {subCatTotalPages}
-                                        </span>
-                                        <button
-                                          onClick={(event) => {
-                                            event.stopPropagation();
-                                            setSubCatPage(category.id, Math.min(subCatTotalPages, subCatPage + 1));
-                                          }}
-                                          disabled={subCatCurrentPage === subCatTotalPages}
-                                          style={{
-                                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                                            padding: '6px 10px', borderRadius: 8,
-                                            border: '1px solid #dbe4ee', background: '#fff',
-                                            color: '#334155', fontSize: 12, fontWeight: 600,
-                                            cursor: subCatCurrentPage === subCatTotalPages ? 'not-allowed' : 'pointer',
-                                            opacity: subCatCurrentPage === subCatTotalPages ? 0.45 : 1,
-                                          }}
-                                        >
-                                          →
-                                        </button>
-                                      </div>
-                                    </div>
+                                    <Pagination
+                                      currentPage={subCatCurrentPage}
+                                      totalPages={subCatTotalPages}
+                                      totalItems={category.subCategories.length}
+                                      itemsPerPage={SUBCAT_PAGE_SIZE}
+                                      onPageChange={(page) => setSubCatPage(category.id, page)}
+                                    />
                                   );
                                 })()}
                               </div>
@@ -2418,41 +2354,13 @@ function CategoriesTab({ queryClient }) {
           </table>
         </div>
 
-        {/* Pagination Controls */}
-        {filteredCategories.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 16, paddingTop: 12 }}>
-            <div style={{ fontSize: 13, color: '#64748b' }}>
-              Affichage de {(catCurrentPage - 1) * CAT_PAGE_SIZE + 1} à {Math.min(catCurrentPage * CAT_PAGE_SIZE, filteredCategories.length)} sur {filteredCategories.length}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button
-                onClick={() => setCatPage((current) => Math.max(1, current - 1))}
-                disabled={catCurrentPage === 1}
-                style={{
-                  ...TOOLBAR_BUTTON_STYLE,
-                  opacity: catCurrentPage === 1 ? 0.45 : 1,
-                  cursor: catCurrentPage === 1 ? 'not-allowed' : 'pointer',
-                }}
-              >
-                Précédent
-              </button>
-              <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600, minWidth: 60, textAlign: 'center' }}>
-                Page {catCurrentPage} / {catTotalPages}
-              </span>
-              <button
-                onClick={() => setCatPage((current) => Math.min(catTotalPages, current + 1))}
-                disabled={catCurrentPage === catTotalPages}
-                style={{
-                  ...TOOLBAR_BUTTON_STYLE,
-                  opacity: catCurrentPage === catTotalPages ? 0.45 : 1,
-                  cursor: catCurrentPage === catTotalPages ? 'not-allowed' : 'pointer',
-                }}
-              >
-                Suivant
-              </button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          currentPage={catCurrentPage}
+          totalPages={catTotalPages}
+          totalItems={filteredCategories.length}
+          itemsPerPage={CAT_PAGE_SIZE}
+          onPageChange={setCatPage}
+        />
       </div>
 
       {modal && (
@@ -2960,41 +2868,13 @@ function StructureTab({ queryClient }) {
         </table>
       </div>
 
-      {/* Pagination Controls for Buildings */}
-      {batiments.length > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 16, paddingTop: 12 }}>
-          <div style={{ fontSize: 13, color: '#64748b' }}>
-            Affichage de {(batCurrentPage - 1) * BAT_PAGE_SIZE + 1} à {Math.min(batCurrentPage * BAT_PAGE_SIZE, batiments.length)} sur {batiments.length}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button
-              onClick={() => setBatPage((current) => Math.max(1, current - 1))}
-              disabled={batCurrentPage === 1}
-              style={{
-                ...TOOLBAR_BUTTON_STYLE,
-                opacity: batCurrentPage === 1 ? 0.45 : 1,
-                cursor: batCurrentPage === 1 ? 'not-allowed' : 'pointer',
-              }}
-            >
-              Précédent
-            </button>
-            <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600, minWidth: 60, textAlign: 'center' }}>
-              Page {batCurrentPage} / {batTotalPages}
-            </span>
-            <button
-              onClick={() => setBatPage((current) => Math.min(batTotalPages, current + 1))}
-              disabled={batCurrentPage === batTotalPages}
-              style={{
-                ...TOOLBAR_BUTTON_STYLE,
-                opacity: batCurrentPage === batTotalPages ? 0.45 : 1,
-                cursor: batCurrentPage === batTotalPages ? 'not-allowed' : 'pointer',
-              }}
-            >
-              Suivant
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={batCurrentPage}
+        totalPages={batTotalPages}
+        totalItems={batiments.length}
+        itemsPerPage={BAT_PAGE_SIZE}
+        onPageChange={setBatPage}
+      />
 
       {/* ── Modal : Bâtiment ── */}
       {batModal && (
@@ -3406,43 +3286,12 @@ function SuiviAffectationTab({ queryClient }) {
         </table>
       </div>
 
-      {/* ── Pagination ── */}
-      {filtered.length > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 12 }}>
-          <div style={{ fontSize: 12, color: '#64748b' }}>
-            Affichage de {(currentPage - 1) * PAGE_SIZE + 1} à {Math.min(currentPage * PAGE_SIZE, filtered.length)} sur {filtered.length}
-          </div>
-          <div style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-            <button
-              type="button"
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              disabled={currentPage === 1}
-              style={{
-                ...TOOLBAR_BUTTON_STYLE,
-                padding: '7px 10px',
-                opacity: currentPage === 1 ? 0.45 : 1,
-              }}
-            >
-              Précédent
-            </button>
-            <div style={{ fontSize: 12, color: '#64748b' }}>
-              Page {currentPage} / {totalPages}
-            </div>
-            <button
-              type="button"
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-              disabled={currentPage === totalPages}
-              style={{
-                ...TOOLBAR_BUTTON_STYLE,
-                padding: '7px 10px',
-                opacity: currentPage === totalPages ? 0.45 : 1,
-              }}
-            >
-              Suivant
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={filtered.length}
+        onPageChange={setPage}
+      />
 
       {/* ── Modal : Affecter / Réaffecter ── */}
       {affectModal && (
@@ -3880,41 +3729,13 @@ function DebarrasTab({ queryClient }) {
           </table>
         </div>
 
-        {/* Pagination Controls for Archive */}
-        {archive.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 16, paddingTop: 12 }}>
-            <div style={{ fontSize: 13, color: '#64748b' }}>
-              Affichage de {(archiveCurrentPage - 1) * ARCHIVE_PAGE_SIZE + 1} à {Math.min(archiveCurrentPage * ARCHIVE_PAGE_SIZE, archive.length)} sur {archive.length}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button
-                onClick={() => setArchivePage((current) => Math.max(1, current - 1))}
-                disabled={archiveCurrentPage === 1}
-                style={{
-                  ...TOOLBAR_BUTTON_STYLE,
-                  opacity: archiveCurrentPage === 1 ? 0.45 : 1,
-                  cursor: archiveCurrentPage === 1 ? 'not-allowed' : 'pointer',
-                }}
-              >
-                Précédent
-              </button>
-              <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600, minWidth: 60, textAlign: 'center' }}>
-                Page {archiveCurrentPage} / {archiveTotalPages}
-              </span>
-              <button
-                onClick={() => setArchivePage((current) => Math.min(archiveTotalPages, current + 1))}
-                disabled={archiveCurrentPage === archiveTotalPages}
-                style={{
-                  ...TOOLBAR_BUTTON_STYLE,
-                  opacity: archiveCurrentPage === archiveTotalPages ? 0.45 : 1,
-                  cursor: archiveCurrentPage === archiveTotalPages ? 'not-allowed' : 'pointer',
-                }}
-              >
-                Suivant
-              </button>
-            </div>
-          </div>
-        )}
+        <Pagination
+          currentPage={archiveCurrentPage}
+          totalPages={archiveTotalPages}
+          totalItems={archive.length}
+          itemsPerPage={ARCHIVE_PAGE_SIZE}
+          onPageChange={setArchivePage}
+        />
       </div>
 
       {/* Modal */}

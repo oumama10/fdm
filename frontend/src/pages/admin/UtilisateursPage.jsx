@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Pagination from '../../components/ui/Pagination';
 
 import {
   createUtilisateur,
@@ -147,6 +148,16 @@ export default function UtilisateursPage() {
     [rawRows, roleById, serviceById]
   );
 
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterRole, filterService, filterActif]);
+
+  const paginatedRows = useMemo(() => {
+    return tableRows.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [tableRows, currentPage]);
+
   function openCreate() {
     setFormError('');
     setSelectedUser(null);
@@ -253,7 +264,7 @@ export default function UtilisateursPage() {
                   <td colSpan={6} style={{ padding: 16, color: '#6b7280' }}>Aucun utilisateur.</td>
                 </tr>
               ) : (
-                tableRows.map((user) => (
+                paginatedRows.map((user) => (
                   <tr key={user.id_utilisateur} style={{ borderTop: '1px solid #f3f4f6' }}>
                     <td style={tdStyle}>{user.nom_complet}</td>
                     <td style={tdStyle}>{user.email}</td>
@@ -278,6 +289,12 @@ export default function UtilisateursPage() {
             </tbody>
           </table>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(tableRows.length / 10)}
+          totalItems={tableRows.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
 
       {formError ? <div style={{ color: '#b91c1c', fontSize: 13 }}>{formError}</div> : null}

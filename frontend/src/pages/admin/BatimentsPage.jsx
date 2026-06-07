@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Pagination from '../../components/ui/Pagination';
 
 import {
   createBatiment,
@@ -107,6 +108,16 @@ export default function BatimentsPage() {
   const etablissements = useMemo(() => etabQ.data?.data || [], [etabQ.data?.data]);
   const batiments = useMemo(() => batQ.data?.data || [], [batQ.data?.data]);
 
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [batiments.length]);
+
+  const paginatedBatiments = useMemo(() => {
+    return batiments.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [batiments, currentPage]);
+
   const etabMap = useMemo(() => {
     const m = {};
     etablissements.forEach((e) => {
@@ -188,7 +199,7 @@ export default function BatimentsPage() {
                   <td colSpan={3} style={{ padding: 16, color: '#6b7280' }}>Aucun bâtiment.</td>
                 </tr>
               ) : (
-                batiments.map((b) => {
+                paginatedBatiments.map((b) => {
                   const batId = b.idBatiment ?? b.id_batiment;
                   return (
                     <tr key={batId} style={{ borderTop: '1px solid #f3f4f6' }}>
@@ -207,6 +218,12 @@ export default function BatimentsPage() {
             </tbody>
           </table>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(batiments.length / 10)}
+          totalItems={batiments.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
 
       {error ? <div style={{ color: '#b91c1c', fontSize: 13 }}>{error}</div> : null}
