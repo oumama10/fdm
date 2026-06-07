@@ -87,6 +87,7 @@ const PAGE_TITLES = {
   '/chef/retours': 'Retours',
   '/chef/personnel': 'Personnel',
   '/chef/profil': 'Profil',
+  '/chef/notifications': 'Notifications',
   '/admin/utilisateurs': 'Utilisateurs',
   '/admin/services': 'Services',
   '/admin/batiments': 'Bâtiments',

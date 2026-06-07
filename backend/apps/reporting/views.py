@@ -287,6 +287,8 @@ class DashboardView(APIView):
                 }
             )
 
+        top_5_consommables.sort(key=lambda x: (not x["alerte"], x["quantite_disponible"]))
+
         bien_inventaire_count = Ressource.objects.filter(
             id_type__nom_categorie="bien_inventaire",
             id_type__actif=True,

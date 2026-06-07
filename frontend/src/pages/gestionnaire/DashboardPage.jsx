@@ -249,7 +249,7 @@ export default function DashboardPage() {
       icon: AlertTriangle,
       iconBg: 'bg-red-50',
       iconColor: 'text-red-500',
-      link: '/gestionnaire/stock',
+      link: '/gestionnaire/stock?filter=alerte',
       accent: '#ef4444',
     },
     {

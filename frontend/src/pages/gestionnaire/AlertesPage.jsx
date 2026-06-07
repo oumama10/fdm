@@ -347,19 +347,23 @@ export default function AlertesPage() {
                     </td>
                   </tr>
                 ) : stockRows.map((row) => {
-                  const low = Number(row.quantite_disponible || 0) <= Number(row.seuil_alerte || 0);
+                  const low = Number(row.quantiteDisponible ?? row.quantite_disponible ?? 0) <= Number(row.seuilAlerte ?? row.seuil_alerte ?? 0);
+                  const designation = row.ressource?.designation ?? row.idRessource?.designation ?? row.id_ressource?.designation ?? '—';
+                  const categorie = row.ressource?.categorie?.nomCategorie ?? row.ressource?.categorie?.nom_categorie ?? row.idRessource?.categorie?.nomCategorie ?? row.id_ressource?.id_categorie?.nom_categorie ?? '—';
+                  const qte = row.quantiteDisponible ?? row.quantite_disponible ?? '—';
+                  const seuil = row.seuilAlerte ?? row.seuil_alerte ?? '—';
                   return (
-                    <tr key={row.id_stock} style={{ borderTop: `1px solid ${T.border}` }}>
+                    <tr key={row.idStock ?? row.id_stock} style={{ borderTop: `1px solid ${T.border}` }}>
                       <td style={{ ...tdStyle, fontWeight: 600, color: T.textDark }}>
-                        {row.id_ressource?.designation || '—'}
+                        {designation}
                       </td>
                       <td style={{ ...tdStyle, color: T.textMid }}>
-                        {row.id_ressource?.id_categorie?.nom_categorie || '—'}
+                        {categorie}
                       </td>
                       <td style={{ ...tdStyle, fontWeight: 600, color: low ? T.red : T.textDark }}>
-                        {row.quantite_disponible ?? '—'}
+                        {qte}
                       </td>
-                      <td style={{ ...tdStyle, color: T.textMid }}>{row.seuil_alerte ?? '—'}</td>
+                      <td style={{ ...tdStyle, color: T.textMid }}>{seuil}</td>
                       <td style={tdStyle}>
                         <span style={{
                           display: 'inline-flex', alignItems: 'center',

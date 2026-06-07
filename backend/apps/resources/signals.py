@@ -1,11 +1,12 @@
 from datetime import date
+from urllib.parse import quote
 
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 from apps.alerts.models import NotificationType
 from apps.alerts.notification_service import create_notification
-from apps.resources.models import Stock, InstanceRessource
+from apps.resources.models import Stock, InstanceRessource, Ressource
 from apps.users.models import Utilisateur
 
 
@@ -68,7 +69,7 @@ def _notify_gestionnaires_for_stock(stock_id: int) -> None:
                 f"en dessous du seuil d'alerte ({stock.seuil_alerte})."
             ),
             content_object=stock,
-            lien=f"/gestionnaire/stock/{stock.id_stock}/",
+            lien=f"/gestionnaire/stock?filter=alerte&search={quote(designation)}",
             window_minutes=1440,
         )
 
@@ -92,3 +93,16 @@ def on_stock_bas(sender, instance, **kwargs):
         actif=True,
     )
     _notify_gestionnaires_for_stock(instance.id_stock)
+
+
+@receiver(post_save, sender=Ressource)
+def ensure_stock_for_consommable(sender, instance, **kwargs):
+    if instance.is_consommable:
+        # Get or create stock, keeping seuil_alerte in sync
+        stock, created = Stock.objects.get_or_create(
+            id_ressource=instance,
+            defaults={"seuil_alerte": instance.seuil_alerte}
+        )
+        if not created and stock.seuil_alerte != instance.seuil_alerte:
+            stock.seuil_alerte = instance.seuil_alerte
+            stock.save(update_fields=["seuil_alerte"])

@@ -73,5 +73,5 @@ def delete_notifications_on_stock_delete(sender, instance, **kwargs):
     _delete_notifications(
         instance,
         notification_types=(NotificationType.ALERTE_STOCK,),
-        link_prefixes=("/gestionnaire/stock/",),
+        link_prefixes=("/gestionnaire/stock",),
     )

@@ -178,7 +178,7 @@ export default function NotificationBell() {
 
   function handleSeeAll() {
     const dest = userRole === 'chef_service'
-      ? '/chef/decharges'
+      ? '/chef/notifications'
       : userRole === 'service_financiere'
       ? '/financiere/marches'
       : '/gestionnaire/alertes';
