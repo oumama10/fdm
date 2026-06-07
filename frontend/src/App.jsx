@@ -244,6 +244,14 @@ export default function App() {
             }
           />
           <Route
+            path="/chef/notifications"
+            element={
+              <ProtectedRoute requiredRole="chef_service">
+                <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/chef/demandes"
             element={
               <ProtectedRoute requiredRole="chef_service">

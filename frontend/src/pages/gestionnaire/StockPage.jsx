@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, ChevronDown, Clock, Edit2, Eye, Filter, MoreVertical,
   Plus, Search, Trash2, X,
@@ -237,9 +238,9 @@ function getCategoryTypeId(category) {
   return (
     category?.id_type
     ?? category?.idType
-    ?? category?.type_article?.id_categorie
-    ?? category?.typeArticle?.id_categorie
-    ?? category?.typeArticle?.idCategorie
+    ?? category?.type_article?.id_type_article
+    ?? category?.typeArticle?.id_type_article
+    ?? category?.typeArticle?.idTypeArticle
     ?? null
   );
 }
@@ -304,7 +305,9 @@ function getInstanceDisplayId(instance) {
 }
 
 function ArticlesTab({ queryClient }) {
-  const [search,     setSearch]     = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [filterAlertes, setFilterAlertes] = useState(searchParams.get('filter') === 'alerte');
+  const [search,     setSearch]     = useState(searchParams.get('search') ?? '');
   const [modal,      setModal]      = useState(null);   // null | { mode:'add'|'edit', article? }
   const [instancesModalArticle, setInstancesModalArticle] = useState(null);
   const [form,       setForm]       = useState(EMPTY_FORM);
@@ -312,6 +315,26 @@ function ArticlesTab({ queryClient }) {
   const [deletingId, setDeletingId] = useState(null);
   const [page, setPage] = useState(1);
   const [hoveredRowId, setHoveredRowId] = useState(null);
+
+  useEffect(() => {
+    const isAlerte = searchParams.get('filter') === 'alerte';
+    setFilterAlertes(isAlerte);
+    const searchVal = searchParams.get('search');
+    if (searchVal !== null) {
+      setSearch(searchVal);
+    }
+  }, [searchParams]);
+
+  const handleFilterAlertesChange = (checked) => {
+    setFilterAlertes(checked);
+    const newParams = new URLSearchParams(searchParams);
+    if (checked) {
+      newParams.set('filter', 'alerte');
+    } else {
+      newParams.delete('filter');
+    }
+    setSearchParams(newParams);
+  };
 
   // ── Queries ────────────────────────────────────────────────────────────────
   const resQ = useQuery({
@@ -349,12 +372,28 @@ function ArticlesTab({ queryClient }) {
   const createM = useMutation({
     mutationFn: (d) => createRessource(d),
     onSuccess: () => { inv(); setModal(null); },
-    onError: (e) => setFormErr(e?.response?.data?.designation?.[0] ?? 'Erreur lors de la création.'),
+    onError: (e) => {
+      const errs = e?.response?.data;
+      if (errs) {
+        const msg = Object.entries(errs).map(([k, v]) => `${k}: ${v}`).join(' | ');
+        setFormErr(msg);
+      } else {
+        setFormErr('Erreur lors de la création.');
+      }
+    },
   });
   const updateM = useMutation({
     mutationFn: ({ id, d }) => updateRessource(id, d),
     onSuccess: () => { inv(); setModal(null); },
-    onError: (e) => setFormErr(e?.response?.data?.designation?.[0] ?? 'Erreur lors de la mise à jour.'),
+    onError: (e) => {
+      const errs = e?.response?.data;
+      if (errs) {
+        const msg = Object.entries(errs).map(([k, v]) => `${k}: ${v}`).join(' | ');
+        setFormErr(msg);
+      } else {
+        setFormErr('Erreur lors de la mise à jour.');
+      }
+    },
   });
   const deleteM = useMutation({
     mutationFn: (id) => deleteRessource(id),
@@ -405,15 +444,24 @@ function ArticlesTab({ queryClient }) {
     };
   }).sort((a, b) => a.id - b.id), [rawRes, stockById]);
 
+  const alertesCount = useMemo(
+    () => articles.filter((a) => a.estEnAlerte).length,
+    [articles]
+  );
+
   const filtered = useMemo(() => {
-    if (!search.trim()) return articles;
+    let res = articles;
+    if (filterAlertes) {
+      res = res.filter((a) => a.estEnAlerte);
+    }
+    if (!search.trim()) return res;
     const q = search.toLowerCase();
-    return articles.filter((a) =>
+    return res.filter((a) =>
       a.designation.toLowerCase().includes(q) ||
       a.marque.toLowerCase().includes(q) ||
       a.sousCategorie.toLowerCase().includes(q),
     );
-  }, [articles, search]);
+  }, [articles, search, filterAlertes]);
 
   const PAGE_SIZE = 12;
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -423,7 +471,7 @@ function ArticlesTab({ queryClient }) {
     [filtered, currentPage],
   );
 
-  useEffect(() => { setPage(1); }, [search]);
+  useEffect(() => { setPage(1); }, [search, filterAlertes]);
 
   // ── Form helpers ───────────────────────────────────────────────────────────
   const formCats = rawCats.filter(
@@ -465,11 +513,11 @@ function ArticlesTab({ queryClient }) {
       designation:       form.designation.trim(),
       marque:            form.marque.trim(),
       description:       form.description.trim(),
-      unite_mesure:      form.uniteMesure || 'unite',
-      id_type:           Number(form.idType),
-      id_categorie:      form.idCategorie ? Number(form.idCategorie) : null,
-      id_sous_categorie: form.idSousCategorie ? Number(form.idSousCategorie) : null,
-      seuil_alerte:      form.seuilAlerte !== '' ? Number(form.seuilAlerte) : null,
+      uniteMesure:       form.uniteMesure || 'unite',
+      idType:            Number(form.idType),
+      idCategorie:       form.idCategorie ? Number(form.idCategorie) : null,
+      idSousCategorie:   form.idSousCategorie ? Number(form.idSousCategorie) : null,
+      seuilAlerte:       form.seuilAlerte !== '' ? Number(form.seuilAlerte) : null,
     };
 
     if (modal.mode === 'add') {
@@ -512,6 +560,24 @@ function ArticlesTab({ queryClient }) {
           <div style={{ fontSize: 12, color: '#94a3b8', whiteSpace: 'nowrap' }}>
             {filtered.length} résultat(s)
           </div>
+          <label style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6,
+            fontSize: 13, color: filterAlertes ? '#dc2626' : '#374151',
+            cursor: 'pointer', userSelect: 'none',
+            border: `1px solid ${filterAlertes ? '#fca5a5' : '#e2e8f0'}`,
+            borderRadius: 10, padding: '8px 12px',
+            background: filterAlertes ? '#fee2e2' : '#fff',
+            fontWeight: 600, transition: 'all 0.15s ease-in-out',
+            marginLeft: 8,
+          }}>
+            <input
+              type="checkbox"
+              checked={filterAlertes}
+              onChange={(e) => handleFilterAlertesChange(e.target.checked)}
+              style={{ cursor: 'pointer', accentColor: '#dc2626' }}
+            />
+            <span>Stock bas uniquement ({alertesCount})</span>
+          </label>
           <button
             type="button"
             onClick={openAdd}
@@ -728,7 +794,7 @@ function ArticlesTab({ queryClient }) {
                 >
                   <option value="">— Sélectionner —</option>
                   {rawTypes.map((t, i) => (
-                    <option key={t.id_categorie ?? t.idCategorie ?? i} value={String(t.id_categorie ?? t.idCategorie)}>
+                    <option key={t.idTypeArticle ?? t.id_type_article ?? i} value={String(t.idTypeArticle ?? t.id_type_article)}>
                       {formatTypeDisplayName(t.nom_categorie ?? t.nomCategorie)}
                     </option>
                   ))}
@@ -1320,12 +1386,12 @@ function CategoriesTab({ queryClient }) {
   const createCatM = useMutation({
     mutationFn: (d) => createCategory(d),
     onSuccess: () => { inv(); closeModal(); },
-    onError: (error) => setModalError(error?.response?.data?.nom_categorie?.[0] ?? 'Impossible de créer la catégorie.'),
+    onError: (error) => setModalError(error?.response?.data?.nomCategorie?.[0] ?? error?.response?.data?.nom_categorie?.[0] ?? 'Impossible de créer la catégorie.'),
   });
   const updateCatM = useMutation({
     mutationFn: ({ id, d }) => updateCategory(id, d),
     onSuccess: () => { inv(); closeModal(); },
-    onError: (error) => setModalError(error?.response?.data?.nom_categorie?.[0] ?? 'Impossible de modifier la catégorie.'),
+    onError: (error) => setModalError(error?.response?.data?.nomCategorie?.[0] ?? error?.response?.data?.nom_categorie?.[0] ?? 'Impossible de modifier la catégorie.'),
   });
   const deleteCatM = useMutation({
     mutationFn: (id) => deleteCategory(id),
@@ -1334,12 +1400,12 @@ function CategoriesTab({ queryClient }) {
   const createSubM = useMutation({
     mutationFn: (d) => createSousCategory(d),
     onSuccess: () => { inv(); closeModal(); },
-    onError: (error) => setModalError(error?.response?.data?.nom_sous_categorie?.[0] ?? 'Impossible de créer la sous-catégorie.'),
+    onError: (error) => setModalError(error?.response?.data?.nomSousCategorie?.[0] ?? error?.response?.data?.nom_sous_categorie?.[0] ?? 'Impossible de créer la sous-catégorie.'),
   });
   const updateSubM = useMutation({
     mutationFn: ({ id, d }) => updateSousCategory(id, d),
     onSuccess: () => { inv(); closeModal(); },
-    onError: (error) => setModalError(error?.response?.data?.nom_sous_categorie?.[0] ?? 'Impossible de modifier la sous-catégorie.'),
+    onError: (error) => setModalError(error?.response?.data?.nomSousCategorie?.[0] ?? error?.response?.data?.nom_sous_categorie?.[0] ?? 'Impossible de modifier la sous-catégorie.'),
   });
   const deleteSubM = useMutation({
     mutationFn: (id) => deleteSousCategory(id),
@@ -1355,7 +1421,7 @@ function CategoriesTab({ queryClient }) {
   const typeOptions = useMemo(() => {
     const mapped = rawTypes
       .map((typeItem) => ({
-        value: String(typeItem.id_categorie ?? typeItem.idCategorie ?? ''),
+        value: String(typeItem.idTypeArticle ?? typeItem.id_type_article ?? ''),
         label: formatTypeDisplayName(typeItem.nom_categorie ?? typeItem.nomCategorie),
       }))
       .filter((option) => option.value);
@@ -1592,10 +1658,10 @@ function CategoriesTab({ queryClient }) {
       }
 
       const payload = {
-        nom_categorie: modal.draft.name.trim(),
+        nomCategorie: modal.draft.name.trim(),
         description: modal.draft.description.trim(),
         actif: Boolean(modal.draft.active),
-        id_type: Number(modal.draft.typeId),
+        idType: Number(modal.draft.typeId),
       };
 
       if (modal.mode === 'add') {
@@ -1616,9 +1682,9 @@ function CategoriesTab({ queryClient }) {
     }
 
     const payload = {
-      nom_sous_categorie: modal.draft.name.trim(),
+      nomSousCategorie: modal.draft.name.trim(),
       description: modal.draft.description.trim(),
-      id_categorie: Number(modal.draft.categoryId),
+      idCategorie: Number(modal.draft.categoryId),
     };
 
     if (modal.mode === 'add') {

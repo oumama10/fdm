@@ -6,6 +6,7 @@ import { fr } from 'date-fns/locale';
 import { CheckCircle2, AlertCircle, InfoIcon, XCircle } from 'lucide-react';
 import { getNotifications, markNotificationAsRead, markAllNotificationsAsRead } from '../../api/notifications';
 import PageBackButton from '../../components/ui/PageBackButton';
+import { useAuthStore } from '../../store/authStore';
 
 const levelColors = {
   info: { bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-900', icon: 'text-blue-500' },
@@ -43,18 +44,29 @@ function groupNotificationsByPeriod(notifications) {
   ].filter((group) => group.notifications.length > 0);
 }
 
-function NotificationItem({ notif, onMarkAsRead, navigate }) {
+function NotificationItem({ notif, onMarkAsRead, navigate, userRole }) {
   const colors = levelColors[notif.niveau] || levelColors.info;
   const icon = levelIcons[notif.niveau] || levelIcons.info;
-  const date = parseISO(notif.created_at);
+  const date = parseISO(notif.createdAt ?? notif.created_at ?? new Date().toISOString());
   const relativeTime = formatDistanceToNow(date, { locale: fr, addSuffix: true });
+
+  const resolveNotifLink = (lien) => {
+    if (!lien) return null;
+    if (userRole === 'chef_service') {
+      return lien
+        .replace(/^\/gestionnaire\/decharges\//, '/chef/decharges/')
+        .replace(/^\/gestionnaire\/demandes\//, '/chef/demandes/');
+    }
+    return lien;
+  };
 
   const handleClick = async () => {
     if (!notif.lu) {
       await onMarkAsRead(notif.idNotification ?? notif.id_notification);
     }
-    if (notif.lien) {
-      navigate(notif.lien);
+    const resolvedLink = resolveNotifLink(notif.lien);
+    if (resolvedLink) {
+      navigate(resolvedLink);
     }
   };
 
@@ -88,6 +100,8 @@ export default function NotificationsPage() {
   const [selectedFilter, setSelectedFilter] = useState('all'); // all, unread
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
+  const userRole = user?.id_role?.nom_role ?? user?.role ?? '';
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['notifications-list-page'],
@@ -195,6 +209,7 @@ export default function NotificationsPage() {
                       notif={notif}
                       onMarkAsRead={handleMarkAsRead}
                       navigate={navigate}
+                      userRole={userRole}
                     />
                   ))}
                 </div>

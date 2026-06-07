@@ -120,12 +120,14 @@ class RessourceSerializer(serializers.ModelSerializer):
 class StockSerializer(serializers.ModelSerializer):
     quantite_reelle = serializers.IntegerField(read_only=True)
     est_en_alerte = serializers.BooleanField(read_only=True)
+    ressource = RessourceSerializer(source="id_ressource", read_only=True)
 
     class Meta:
         model = Stock
         fields = [
             "id_stock",
             "id_ressource",
+            "ressource",
             "quantite_disponible",
             "quantite_reservee",
             "quantite_reelle",
