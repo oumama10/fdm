@@ -264,22 +264,26 @@ export default function MarcheManualCreatePage() {
             </div>
           )}
 
-          <Field label="Fournisseur">
-            <Input value={form.fournisseur_denomination} onChange={(e) => setField('fournisseur_denomination', e.target.value)} placeholder="Dénomination" />
-          </Field>
+          {!isDonation && (
+            <>
+              <Field label="Fournisseur">
+                <Input value={form.fournisseur_denomination} onChange={(e) => setField('fournisseur_denomination', e.target.value)} placeholder="Dénomination" />
+              </Field>
 
-          <div style={row2ColStyle}>
-            <Field label="Téléphone">
-              <Input value={form.fournisseur_telephone} onChange={(e) => setField('fournisseur_telephone', e.target.value)} placeholder="+213 …" />
-            </Field>
-            <Field label="Email">
-              <Input type="email" value={form.fournisseur_email} onChange={(e) => setField('fournisseur_email', e.target.value)} placeholder="nom@domaine.dz" />
-            </Field>
-          </div>
+              <div style={row2ColStyle}>
+                <Field label="Téléphone">
+                  <Input value={form.fournisseur_telephone} onChange={(e) => setField('fournisseur_telephone', e.target.value)} placeholder="+213 …" />
+                </Field>
+                <Field label="Email">
+                  <Input type="email" value={form.fournisseur_email} onChange={(e) => setField('fournisseur_email', e.target.value)} placeholder="nom@domaine.dz" />
+                </Field>
+              </div>
 
-          <Field label="Adresse">
-            <Textarea value={form.fournisseur_adresse} onChange={(e) => setField('fournisseur_adresse', e.target.value)} placeholder="Adresse complète…" />
-          </Field>
+              <Field label="Adresse">
+                <Textarea value={form.fournisseur_adresse} onChange={(e) => setField('fournisseur_adresse', e.target.value)} placeholder="Adresse complète…" />
+              </Field>
+            </>
+          )}
 
           <Field label="Délai de livraison (jours)" hint={form.type_acquisition === 'marche' ? 'Toujours 90 jours pour un marché' : undefined}>
             <Input
