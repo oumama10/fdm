@@ -283,9 +283,9 @@ class DechargeViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="regenerate_pdf")
     def regenerate_pdf(self, request, pk=None):
         decharge = self.get_object()
-        from apps.decharge.tasks import trigger_generate_decharge_pdf  # noqa: PLC0415
+        from apps.decharge.tasks import generate_decharge_pdf  # noqa: PLC0415
 
-        trigger_generate_decharge_pdf(decharge.pk)
+        generate_decharge_pdf.delay(decharge.pk)
         return Response(
             {"detail": "Régénération du PDF lancée."},
             status=status.HTTP_202_ACCEPTED,
@@ -369,25 +369,7 @@ class SignatureDechargeViewSet(viewsets.GenericViewSet):
             ]
         )
 
-        # Release the stock reservation: quantite_reservee was incremented at valider() time.
-        # Now that the items are physically delivered, we drop the reservation.
         # (quantite_disponible was already decremented at valider() — no change here.)
-        try:
-            from django.db.models import F as _F                   # noqa: PLC0415
-            from apps.resources.models import Stock as _Stock      # noqa: PLC0415
-            from .models import LigneDecharge as _LD               # noqa: PLC0415
-
-            lignes = _LD.objects.filter(
-                id_decharge=signature.id_decharge
-            ).select_related("id_ressource__id_type")
-
-            for ligne in lignes:
-                if ligne.type_ligne == "consommable" and ligne.quantite > 0:
-                    _Stock.objects.filter(id_ressource=ligne.id_ressource).update(
-                        quantite_reservee=_F("quantite_reservee") - ligne.quantite
-                    )
-        except Exception:
-            pass  # non-blocking — reservation cleanup is best-effort at sign time
 
         return Response(
             SignatureDechargeSerializer(signature).data,
