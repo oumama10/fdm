@@ -169,10 +169,11 @@ class DechargeCreateSerializer(serializers.ModelSerializer):
                 )
             )
         LigneDecharge.objects.bulk_create(lignes_bulk)
-        # Trigger the PDF generation task after the Decharge is persisted.
-        from apps.decharge.tasks import trigger_generate_decharge_pdf  # noqa: PLC0415
 
-        trigger_generate_decharge_pdf(decharge.pk)
+        # Trigger the PDF generation task after the Decharge is persisted.
+        from apps.decharge.tasks import generate_decharge_pdf  # noqa: PLC0415
+
+        generate_decharge_pdf.delay(decharge.pk)
         return decharge
 
 

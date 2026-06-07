@@ -75,14 +75,12 @@ def _trigger_extract(import_id: int) -> None:
                 args=[import_id],
                 queue="ocr",
                 ignore_result=True,
-                retry=False,
             )
         else:
             result = extract_excel_items.apply_async(
                 args=[import_id],
                 queue="ocr",
                 ignore_result=True,
-                retry=False,
             )
         logger.info("[IMPORT %s] Task queued: %s", import_id, result.id)
     except Exception as exc:

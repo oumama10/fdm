@@ -418,22 +418,3 @@ def generate_decharge_pdf(self, decharge_id: int) -> None:
                 ),
                 ref_obj=ref,
             )
-
-
-def trigger_generate_decharge_pdf(decharge_id: int) -> None:
-    """
-    Tries to trigger generate_decharge_pdf asynchronously via Celery (without retrying connection if broker is down).
-    If Celery fails or Redis is down, runs it in a background thread of the same process
-    using task.apply() to ensure it completes immediately without blocking the HTTP request thread.
-    """
-    try:
-        generate_decharge_pdf.apply_async(args=[decharge_id], retry=False)
-    except Exception:
-        import threading
-        def run_fallback():
-            try:
-                generate_decharge_pdf.apply(args=[decharge_id])
-            except Exception:
-                pass
-        threading.Thread(target=run_fallback).start()
-
