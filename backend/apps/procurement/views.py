@@ -75,12 +75,14 @@ def _trigger_extract(import_id: int) -> None:
                 args=[import_id],
                 queue="ocr",
                 ignore_result=True,
+                retry=False,
             )
         else:
             result = extract_excel_items.apply_async(
                 args=[import_id],
                 queue="ocr",
                 ignore_result=True,
+                retry=False,
             )
         logger.info("[IMPORT %s] Task queued: %s", import_id, result.id)
     except Exception as exc:
@@ -140,6 +142,20 @@ class MarcheBCViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(id_cree_par=self.request.user)
+
+    def perform_update(self, serializer):
+        instance = serializer.instance
+        incoming_statut = serializer.validated_data.get("statut")
+        if incoming_statut == "refuse" and instance.statut != "refuse":
+            serializer.save(
+                id_rejete_par=self.request.user,
+                date_rejet=timezone.localdate(),
+            )
+            import_obj = getattr(instance, "import_excel", None)
+            if import_obj:
+                ImportExcelBC.objects.filter(pk=import_obj.pk).update(statut_import="rejete")
+        else:
+            serializer.save()
 
     @action(detail=True, methods=["post"], url_path="confirmer-reception")
     def confirmer_reception(self, request, pk=None):

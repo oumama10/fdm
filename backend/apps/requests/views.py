@@ -398,8 +398,8 @@ class DemandeViewSet(viewsets.ModelViewSet):
 
         # PDF generation outside the transaction so the task sees committed data
         try:
-            from apps.decharge.tasks import generate_decharge_pdf  # noqa: PLC0415
-            generate_decharge_pdf.delay(decharge.pk)
+            from apps.decharge.tasks import trigger_generate_decharge_pdf  # noqa: PLC0415
+            trigger_generate_decharge_pdf(decharge.pk)
         except Exception:
             pass
 

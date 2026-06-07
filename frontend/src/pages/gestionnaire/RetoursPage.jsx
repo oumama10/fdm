@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 
 import { getRetours, submitRetourDecision } from '../../api/returns';
 
@@ -59,6 +60,8 @@ function DecisionBadge({ value }) {
 
 export default function RetoursPage() {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const highlightId = searchParams.get('id');
   const [motifFilter, setMotifFilter] = useState('tous');
   const [decisionFilter, setDecisionFilter] = useState('tous');
   const [showFilters, setShowFilters] = useState(false);
@@ -87,6 +90,8 @@ export default function RetoursPage() {
   const rows = useMemo(() => {
     const data = retoursQuery.data?.data?.results ?? retoursQuery.data?.data ?? [];
     const filtered = data.filter((row) => {
+      const id = String(row.idRetour ?? row.id_retour);
+      if (highlightId && id === String(highlightId)) return true;
       const matchesMotif = motifFilter === 'tous' || (_v(row,'motifRetour','motif_retour')) === motifFilter;
       const matchesDecision =
         decisionFilter === 'tous' ||
@@ -95,12 +100,18 @@ export default function RetoursPage() {
       return matchesMotif && matchesDecision;
     });
     return [...filtered].sort((a, b) => {
+      const aId = String(a.idRetour ?? a.id_retour);
+      const bId = String(b.idRetour ?? b.id_retour);
+      if (highlightId) {
+        if (aId === String(highlightId)) return -1;
+        if (bId === String(highlightId)) return 1;
+      }
       const aPending = !a.decision;
       const bPending = !b.decision;
       if (aPending !== bPending) return aPending ? -1 : 1;
       return new Date(_v(b,'dateRetour','date_retour') || 0) - new Date(_v(a,'dateRetour','date_retour') || 0);
     });
-  }, [retoursQuery.data, motifFilter, decisionFilter]);
+  }, [retoursQuery.data, motifFilter, decisionFilter, highlightId]);
 
   function openConfirm(row, decision) {
     setConfirmState({ id: row.idRetour ?? row.id_retour, decision });
@@ -206,8 +217,16 @@ export default function RetoursPage() {
                     const inst = row.instanceRessource ?? row.instance_ressource;
                     const numInv = inst?.numeroInventaire ?? inst?.numero_inventaire;
                     const retPar = row.retournePar ?? row.retourne_par;
+                    const isHighlighted = highlightId && String(row.idRetour ?? row.id_retour) === String(highlightId);
                     return (
-                    <tr key={row.idRetour ?? row.id_retour} style={{ borderTop: `1px solid ${T.border}` }}>
+                    <tr 
+                      key={row.idRetour ?? row.id_retour} 
+                      style={{ 
+                        borderTop: `1px solid ${T.border}`,
+                        background: isHighlighted ? '#fffbeb' : 'transparent', // Light amber highlight
+                        transition: 'background 0.5s ease',
+                      }}
+                    >
                       <td style={{ ...tdStyle, color: T.textMid }}>
                         {dateRetour ? new Date(dateRetour).toLocaleDateString('fr-FR') : '—'}
                       </td>

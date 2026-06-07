@@ -80,11 +80,15 @@ export default function NotificationBell() {
   const { user } = useAuthStore();
   const userRole = user?.id_role?.nom_role ?? user?.role ?? '';
 
-  // Remap backend links to the correct role-based frontend route.
-  // Needed because some older notifications were saved with /gestionnaire/ paths
-  // even when the recipient is a chef_service.
   function resolveNotifLink(lien) {
     if (!lien) return null;
+
+    // Map old returns links /gestionnaire/retours/{id}/ to query param /gestionnaire/retours?id={id}
+    const matchOldReturn = lien.match(/^\/gestionnaire\/retours\/(\d+)\/?$/);
+    if (matchOldReturn) {
+      return `/gestionnaire/retours?id=${matchOldReturn[1]}`;
+    }
+
     if (userRole === 'chef_service') {
       return lien
         .replace(/^\/gestionnaire\/decharges\//, '/chef/decharges/')

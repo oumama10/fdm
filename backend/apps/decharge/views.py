@@ -283,9 +283,9 @@ class DechargeViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="regenerate_pdf")
     def regenerate_pdf(self, request, pk=None):
         decharge = self.get_object()
-        from apps.decharge.tasks import generate_decharge_pdf  # noqa: PLC0415
+        from apps.decharge.tasks import trigger_generate_decharge_pdf  # noqa: PLC0415
 
-        generate_decharge_pdf.delay(decharge.pk)
+        trigger_generate_decharge_pdf(decharge.pk)
         return Response(
             {"detail": "Régénération du PDF lancée."},
             status=status.HTTP_202_ACCEPTED,
