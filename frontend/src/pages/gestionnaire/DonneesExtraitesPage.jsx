@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import Pagination from '../../components/ui/Pagination';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
@@ -37,6 +38,16 @@ export default function DonneesExtraitesPage() {
     return all.filter((r) => (r.statutImport ?? r.statut_import) === statusFilter);
   }, [importsQuery.data?.data, statusFilter]);
 
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statusFilter]);
+
+  const paginatedImports = useMemo(() => {
+    return imports.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [imports, currentPage]);
+
   return (
     <div style={{ display: 'grid', gap: 16, paddingBottom: 40 }}>
       {/* ── Filter toolbar ── */}
@@ -69,7 +80,7 @@ export default function DonneesExtraitesPage() {
                 <tr><td colSpan={8} style={{ padding: '16px 12px', color: T.textMuted }}>Chargement…</td></tr>
               ) : imports.length === 0 ? (
                 <tr><td colSpan={8} style={{ padding: '16px 12px', color: T.textMuted }}>Aucune donnée extraite.</td></tr>
-              ) : imports.map((row) => {
+              ) : paginatedImports.map((row) => {
                 const rowId = row.idImport ?? row.id_import;
                 const ref = row.referenceDocument ?? row.reference_document;
                 const titre = row.titreFichier ?? row.titre_fichier;
@@ -116,6 +127,12 @@ export default function DonneesExtraitesPage() {
             </tbody>
           </table>
         </div>
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(imports.length / 10)}
+          totalItems={imports.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   );

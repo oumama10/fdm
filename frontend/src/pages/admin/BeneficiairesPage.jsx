@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Users, Plus, Pencil, Trash2, Search } from 'lucide-react';
+import Pagination from '../../components/ui/Pagination';
 
 import {
   getEtablissements,
@@ -392,6 +393,16 @@ export default function BeneficiairesPage() {
     return filtered;
   }, [beneficiaires, svcMap, batMap, etMap, searchQuery, filterService]);
 
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterEtablissement, filterBatiment, filterService, searchQuery]);
+
+  const paginatedBeneficiaires = useMemo(() => {
+    return filteredBeneficiaires.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [filteredBeneficiaires, currentPage]);
+
 
 
   // Options for table filters
@@ -518,8 +529,8 @@ export default function BeneficiairesPage() {
                   </td>
                 </tr>
               ) : (
-                filteredBeneficiaires.map((item) => {
-
+                paginatedBeneficiaires.map((item) => {
+ 
                   const id = item.idBeneficiaire ?? item.id_beneficiaire;
                   const roleKey = item.typeBeneficiaireDisplay?.nom ?? item.type_beneficiaire_display?.nom;
                   const roleLabel = getTypeLabel(roleKey);
@@ -563,6 +574,12 @@ export default function BeneficiairesPage() {
             </tbody>
           </table>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(filteredBeneficiaires.length / 10)}
+          totalItems={filteredBeneficiaires.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
 
       {errorMsg ? <div style={{ color: '#b91c1c', fontSize: 13, fontWeight: 500 }}>{errorMsg}</div> : null}

@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Pagination from '../../components/ui/Pagination';
 import { AlertTriangle, Bell, CheckCheck, CheckCircle, Info, Package } from 'lucide-react';
 
 import { acquitterAlerte, getAlertes } from '../../api/alerts';
@@ -247,6 +248,25 @@ export default function AlertesPage() {
   const alertesRows = useMemo(() => alertesQuery.data?.data || [], [alertesQuery.data?.data]);
   const stockRows   = useMemo(() => stockQuery.data?.data || [], [stockQuery.data?.data]);
 
+  const [currentPageAlertes, setCurrentPageAlertes] = useState(1);
+  const [currentPageStock, setCurrentPageStock] = useState(1);
+
+  useEffect(() => {
+    setCurrentPageAlertes(1);
+  }, [alertesRows.length]);
+
+  useEffect(() => {
+    setCurrentPageStock(1);
+  }, [stockRows.length]);
+
+  const paginatedAlertes = useMemo(() => {
+    return alertesRows.slice((currentPageAlertes - 1) * 10, currentPageAlertes * 10);
+  }, [alertesRows, currentPageAlertes]);
+
+  const paginatedStock = useMemo(() => {
+    return stockRows.slice((currentPageStock - 1) * 10, currentPageStock * 10);
+  }, [stockRows, currentPageStock]);
+
   return (
     <div style={{ display: 'grid', gap: 16, paddingBottom: 40 }}>
 
@@ -277,7 +297,7 @@ export default function AlertesPage() {
                       Aucune alerte délai.
                     </td>
                   </tr>
-                ) : alertesRows.map((row) => {
+                ) : paginatedAlertes.map((row) => {
                   const jours = getDaysRemaining(row);
                   const rowBg = typeof jours === 'number' && jours <= 7 ? '#fff5f5'
                     : typeof jours === 'number' && jours <= 14 ? '#fffbeb' : '';
@@ -322,6 +342,12 @@ export default function AlertesPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={currentPageAlertes}
+          totalPages={Math.ceil(alertesRows.length / 10)}
+          totalItems={alertesRows.length}
+          onPageChange={setCurrentPageAlertes}
+        />
       </div>
 
       {/* ── Alertes stock bas ── */}
@@ -346,7 +372,7 @@ export default function AlertesPage() {
                       Aucun stock bas.
                     </td>
                   </tr>
-                ) : stockRows.map((row) => {
+                ) : paginatedStock.map((row) => {
                   const low = Number(row.quantiteDisponible ?? row.quantite_disponible ?? 0) <= Number(row.seuilAlerte ?? row.seuil_alerte ?? 0);
                   const designation = row.ressource?.designation ?? row.idRessource?.designation ?? row.id_ressource?.designation ?? '—';
                   const categorie = row.ressource?.categorie?.nomCategorie ?? row.ressource?.categorie?.nom_categorie ?? row.idRessource?.categorie?.nomCategorie ?? row.id_ressource?.id_categorie?.nom_categorie ?? '—';
@@ -382,6 +408,12 @@ export default function AlertesPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={currentPageStock}
+          totalPages={Math.ceil(stockRows.length / 10)}
+          totalItems={stockRows.length}
+          onPageChange={setCurrentPageStock}
+        />
       </div>
     </div>
   );

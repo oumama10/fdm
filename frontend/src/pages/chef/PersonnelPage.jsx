@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import Pagination from '../../components/ui/Pagination';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import { getBeneficiaires, createBeneficiaire, updateBeneficiaire, deleteBeneficiaire, getTypesBeneficiaire } from '../../api/users';
@@ -73,6 +74,16 @@ export default function PersonnelPage() {
       return nomMatch || roleMatch;
     });
   }, [beneficiaires, searchQuery]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
+
+  const paginatedBeneficiaires = useMemo(() => {
+    return filteredBeneficiaires.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [filteredBeneficiaires, currentPage]);
 
   const typesQuery = useQuery({
     queryKey: ['chef', 'types-beneficiaire'],
@@ -293,7 +304,7 @@ export default function PersonnelPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredBeneficiaires.map((b) => {
+              {paginatedBeneficiaires.map((b) => {
                 const bid = b.idBeneficiaire ?? b.id_beneficiaire;
                 const bRole = getBenefRole(b);
                 return (
@@ -328,6 +339,12 @@ export default function PersonnelPage() {
             </tbody>
           </table>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(filteredBeneficiaires.length / 10)}
+          totalItems={filteredBeneficiaires.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   );

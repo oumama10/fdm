@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import Pagination from '../../components/ui/Pagination';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
@@ -96,6 +97,16 @@ export default function DemandesPage() {
         return new Date(db) - new Date(da);
       });
   }, [demandesQuery.data?.data, statut, urgence, dateFrom, dateTo, searchQuery]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statut, urgence, dateFrom, dateTo, searchQuery]);
+
+  const paginatedRows = useMemo(() => {
+    return rows.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [rows, currentPage]);
 
   const _rid   = (r) => r.idDemande     ?? r.id_demande;
   const _rdate = (r) => r.dateDemande   ?? r.date_demande;
@@ -238,7 +249,7 @@ export default function DemandesPage() {
                       Aucune demande trouvée.
                     </td>
                   </tr>
-                ) : rows.map((row) => {
+                ) : paginatedRows.map((row) => {
                   const rid  = _rid(row);
                   const date = _rdate(row);
                   const num  = _rnum(row);
@@ -272,6 +283,12 @@ export default function DemandesPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(rows.length / 10)}
+          totalItems={rows.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
 
       {showModal ? (

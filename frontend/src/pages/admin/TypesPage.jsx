@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Pagination from '../../components/ui/Pagination';
 import { Plus, Pencil, Trash2, Search, Settings } from 'lucide-react';
 
 import {
@@ -153,6 +154,16 @@ export default function TypesPage() {
     return benefTypes.filter((item) => (item.nom || '').toLowerCase().includes(q));
   }, [benefTypes, searchQuery]);
 
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
+
+  const paginatedList = useMemo(() => {
+    return filteredList.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [filteredList, currentPage]);
+
   const isLoading = benefTypesQ.isLoading;
   const isSubmitting =
     createBenefTypeM.isPending ||
@@ -217,7 +228,7 @@ export default function TypesPage() {
                   </td>
                 </tr>
               ) : (
-                filteredList.map((item) => {
+                paginatedList.map((item) => {
                   const id = item.idTypeBeneficiaire ?? item.id_type_beneficiaire;
                   return (
                     <tr key={id} style={{ borderTop: '1px solid #f3f4f6' }}>
@@ -244,6 +255,12 @@ export default function TypesPage() {
             </tbody>
           </table>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(filteredList.length / 10)}
+          totalItems={filteredList.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
 
       {errorMsg ? <div style={{ color: '#b91c1c', fontSize: 13, fontWeight: 500 }}>{errorMsg}</div> : null}

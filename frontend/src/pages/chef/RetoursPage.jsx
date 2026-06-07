@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import Pagination from '../../components/ui/Pagination';
 import { useQuery } from '@tanstack/react-query';
 
 import { getRetours } from '../../api/returns';
@@ -114,6 +115,16 @@ export default function RetoursPage() {
       .sort((a, b) => new Date(_v(b,'dateRetour','date_retour') || 0) - new Date(_v(a,'dateRetour','date_retour') || 0));
   }, [retoursQuery.data, motifFilter, etatFilter, searchQuery]);
 
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [motifFilter, etatFilter, searchQuery]);
+
+  const paginatedRows = useMemo(() => {
+    return rows.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [rows, currentPage]);
+
   if (!serviceId) {
     return (
       <div style={card}>
@@ -224,7 +235,7 @@ export default function RetoursPage() {
                       Aucun retour trouvé.
                     </td>
                   </tr>
-                ) : rows.map((row) => {
+                ) : paginatedRows.map((row) => {
                   const dateRetour = _v(row,'dateRetour','date_retour');
                   const motif = _v(row,'motifRetour','motif_retour');
                   const inst = row.instanceRessource ?? row.instance_ressource;
@@ -268,6 +279,12 @@ export default function RetoursPage() {
             </table>
           </div>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(rows.length / 10)}
+          totalItems={rows.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
 
       {showCreateModal ? (

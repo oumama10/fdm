@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Tag, Plus, Pencil, Trash2, Search } from 'lucide-react';
+import Pagination from '../../components/ui/Pagination';
 
 import {
   getTypeArticles,
@@ -397,6 +398,25 @@ export default function CategoriesPage() {
     });
   }, [subcategories, categoriesMap, searchQuery]);
 
+  const [currentPageCategories, setCurrentPageCategories] = useState(1);
+  const [currentPageSubcategories, setCurrentPageSubcategories] = useState(1);
+
+  useEffect(() => {
+    setCurrentPageCategories(1);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    setCurrentPageSubcategories(1);
+  }, [searchQuery]);
+
+  const paginatedCategories = useMemo(() => {
+    return filteredCategories.slice((currentPageCategories - 1) * 10, currentPageCategories * 10);
+  }, [filteredCategories, currentPageCategories]);
+
+  const paginatedSubcategories = useMemo(() => {
+    return filteredSubcategories.slice((currentPageSubcategories - 1) * 10, currentPageSubcategories * 10);
+  }, [filteredSubcategories, currentPageSubcategories]);
+
   const isLoading = categoriesQ.isLoading || subcategoriesQ.isLoading || typesQ.isLoading;
 
   return (
@@ -466,117 +486,133 @@ export default function CategoriesPage() {
             </div>
           </div>
         ) : activeTab === 'categories' ? (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-            <thead>
-              <tr style={{ background: '#f9fafb', textAlign: 'left' }}>
-                <th style={thS}>Nom</th>
-                <th style={thS}>Type d'article</th>
-                <th style={thS}>Description</th>
-                <th style={thS}>Statut</th>
-                <th style={thS}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredCategories.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{ padding: 20, textAlign: 'center', color: '#6b7280' }}>
-                    Aucune catégorie trouvée.
-                  </td>
+          <>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <thead>
+                <tr style={{ background: '#f9fafb', textAlign: 'left' }}>
+                  <th style={thS}>Nom</th>
+                  <th style={thS}>Type d'article</th>
+                  <th style={thS}>Description</th>
+                  <th style={thS}>Statut</th>
+                  <th style={thS}>Actions</th>
                 </tr>
-              ) : (
-                filteredCategories.map((cat) => {
-                  const catId = cat.idCategorie ?? cat.id_categorie;
-                  const isConsommable = cat.typeArticle?.nomCategorie === 'consommable';
-                  
-                  return (
-                    <tr key={catId} style={{ borderTop: '1px solid #f3f4f6' }}>
-                      <td style={{ ...tdS, fontWeight: 500, color: '#111827' }}>
-                        {cat.nomCategorie ?? cat.nom_categorie}
-                      </td>
-                      <td style={tdS}>
-                        <span style={isConsommable ? badgeBlue : badgePurple}>
-                          {isConsommable ? 'Consommable' : 'Bien d\'inventaire'}
-                        </span>
-                      </td>
-                      <td style={{ ...tdS, color: '#4b5563', maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {cat.description || <span style={{ color: '#9ca3af', fontStyle: 'italic' }}>Aucune description</span>}
-                      </td>
-                      <td style={tdS}>
-                        <span style={cat.actif !== false ? badgeGreen : badgeRed}>
-                          {cat.actif !== false ? 'Actif' : 'Inactif'}
-                        </span>
-                      </td>
-                      <td style={tdS}>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button style={secBtn} title="Modifier" onClick={() => openCategoryModal(cat)}>
-                            <Pencil size={14} />
-                          </button>
-                          <button style={deleteBtnStyle} title="Supprimer" onClick={() => handleCategoryDelete(cat)}>
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-            <thead>
-              <tr style={{ background: '#f9fafb', textAlign: 'left' }}>
-                <th style={thS}>Nom de la sous-catégorie</th>
-                <th style={thS}>Catégorie Parente</th>
-                <th style={thS}>Type d'article</th>
-                <th style={thS}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredSubcategories.length === 0 ? (
-                <tr>
-                  <td colSpan={4} style={{ padding: 20, textAlign: 'center', color: '#6b7280' }}>
-                    Aucune sous-catégorie trouvée.
-                  </td>
-                </tr>
-              ) : (
-                filteredSubcategories.map((sub) => {
-                  const subId = sub.idSousCategorie ?? sub.id_sous_categorie;
-                  const parentCat = categoriesMap[sub.idCategorie ?? sub.id_categorie];
-                  const parentName = parentCat ? (parentCat.nomCategorie ?? parentCat.nom_categorie) : '—';
-                  const isConsommable = parentCat?.typeArticle?.nomCategorie === 'consommable';
-
-                  return (
-                    <tr key={subId} style={{ borderTop: '1px solid #f3f4f6' }}>
-                      <td style={{ ...tdS, fontWeight: 500, color: '#111827' }}>
-                        {sub.nomSousCategorie ?? sub.nom_sous_categorie}
-                      </td>
-                      <td style={tdS}>
-                        {parentName}
-                      </td>
-                      <td style={tdS}>
-                        {parentCat ? (
+              </thead>
+              <tbody>
+                {filteredCategories.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ padding: 20, textAlign: 'center', color: '#6b7280' }}>
+                      Aucune catégorie trouvée.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedCategories.map((cat) => {
+                    const catId = cat.idCategorie ?? cat.id_categorie;
+                    const isConsommable = cat.typeArticle?.nomCategorie === 'consommable';
+                    
+                    return (
+                      <tr key={catId} style={{ borderTop: '1px solid #f3f4f6' }}>
+                        <td style={{ ...tdS, fontWeight: 500, color: '#111827' }}>
+                          {cat.nomCategorie ?? cat.nom_categorie}
+                        </td>
+                        <td style={tdS}>
                           <span style={isConsommable ? badgeBlue : badgePurple}>
                             {isConsommable ? 'Consommable' : 'Bien d\'inventaire'}
                           </span>
-                        ) : '—'}
-                      </td>
-                      <td style={tdS}>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button style={secBtn} title="Modifier" onClick={() => openSubcategoryModal(sub)}>
-                            <Pencil size={14} />
-                          </button>
-                          <button style={deleteBtnStyle} title="Supprimer" onClick={() => handleSubcategoryDelete(sub)}>
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                        </td>
+                        <td style={{ ...tdS, color: '#4b5563', maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {cat.description || <span style={{ color: '#9ca3af', fontStyle: 'italic' }}>Aucune description</span>}
+                        </td>
+                        <td style={tdS}>
+                          <span style={cat.actif !== false ? badgeGreen : badgeRed}>
+                            {cat.actif !== false ? 'Actif' : 'Inactif'}
+                          </span>
+                        </td>
+                        <td style={tdS}>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button style={secBtn} title="Modifier" onClick={() => openCategoryModal(cat)}>
+                              <Pencil size={14} />
+                            </button>
+                            <button style={deleteBtnStyle} title="Supprimer" onClick={() => handleCategoryDelete(cat)}>
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+            <Pagination
+              currentPage={currentPageCategories}
+              totalPages={Math.ceil(filteredCategories.length / 10)}
+              totalItems={filteredCategories.length}
+              onPageChange={setCurrentPageCategories}
+            />
+          </>
+        ) : (
+          <>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <thead>
+                <tr style={{ background: '#f9fafb', textAlign: 'left' }}>
+                  <th style={thS}>Nom de la sous-catégorie</th>
+                  <th style={thS}>Catégorie Parente</th>
+                  <th style={thS}>Type d'article</th>
+                  <th style={thS}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredSubcategories.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ padding: 20, textAlign: 'center', color: '#6b7280' }}>
+                      Aucune sous-catégorie trouvée.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedSubcategories.map((sub) => {
+                    const subId = sub.idSousCategorie ?? sub.id_sous_categorie;
+                    const parentCat = categoriesMap[sub.idCategorie ?? sub.id_categorie];
+                    const parentName = parentCat ? (parentCat.nomCategorie ?? parentCat.nom_categorie) : '—';
+                    const isConsommable = parentCat?.typeArticle?.nomCategorie === 'consommable';
+
+                    return (
+                      <tr key={subId} style={{ borderTop: '1px solid #f3f4f6' }}>
+                        <td style={{ ...tdS, fontWeight: 500, color: '#111827' }}>
+                          {sub.nomSousCategorie ?? sub.nom_sous_categorie}
+                        </td>
+                        <td style={tdS}>
+                          {parentName}
+                        </td>
+                        <td style={tdS}>
+                          {parentCat ? (
+                            <span style={isConsommable ? badgeBlue : badgePurple}>
+                              {isConsommable ? 'Consommable' : 'Bien d\'inventaire'}
+                            </span>
+                          ) : '—'}
+                        </td>
+                        <td style={tdS}>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button style={secBtn} title="Modifier" onClick={() => openSubcategoryModal(sub)}>
+                              <Pencil size={14} />
+                            </button>
+                            <button style={deleteBtnStyle} title="Supprimer" onClick={() => handleSubcategoryDelete(sub)}>
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+            <Pagination
+              currentPage={currentPageSubcategories}
+              totalPages={Math.ceil(filteredSubcategories.length / 10)}
+              totalItems={filteredSubcategories.length}
+              onPageChange={setCurrentPageSubcategories}
+            />
+          </>
         )}
       </div>
 

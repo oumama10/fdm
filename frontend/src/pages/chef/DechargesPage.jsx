@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import Pagination from '../../components/ui/Pagination';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
@@ -90,6 +91,16 @@ export default function DechargesPage() {
       .sort((a, b) => new Date(_date(b) ?? 0) - new Date(_date(a) ?? 0));
   }, [dechargesQuery.data?.data, filterStatut, dateFrom, dateTo, searchQuery]);
 
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterStatut, dateFrom, dateTo, searchQuery]);
+
+  const paginatedRows = useMemo(() => {
+    return rows.slice((currentPage - 1) * 10, currentPage * 10);
+  }, [rows, currentPage]);
+
   const IconFilter = () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}>
       <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
@@ -157,9 +168,9 @@ export default function DechargesPage() {
             <tbody>
               {rows.length === 0 ? (
                 <tr key="empty">
-                  <td colSpan={5} style={{ padding: 16, color: T.textMuted }}>Aucune décharge.</td>
+                  <td colSpan={5} style={{ padding: 16, color: T.textMuted }}>Aucune decharge.</td>
                 </tr>
-              ) : rows.map((row) => {
+              ) : paginatedRows.map((row) => {
                 const did    = _id(row);
                 const statut = _statut(row);
 
@@ -201,6 +212,12 @@ export default function DechargesPage() {
             </tbody>
           </table>
         )}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(rows.length / 10)}
+          totalItems={rows.length}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   );
