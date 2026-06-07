@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Pencil } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 import {
   approveItem,
@@ -74,7 +75,14 @@ export default function StagingReviewPage() {
 
   const rejectMutation = useMutation({
     mutationFn: rejectItem,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['procurement', 'staging', import_id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['procurement', 'staging', import_id] });
+      toast.success('Article rejeté avec succès.');
+    },
+    onError: (error) => {
+      const msg = error?.response?.data?.detail ?? 'Erreur lors du rejet de l\'article.';
+      toast.error(msg);
+    },
   });
 
   const updateMutation = useMutation({
@@ -249,7 +257,14 @@ export default function StagingReviewPage() {
                         >
                           Approuver
                         </button>
-                        <button style={rejectButton} onClick={() => rejectMutation.mutate(item.id_staging)}>
+                        <button
+                          style={rejectButton}
+                          onClick={() => {
+                            if (window.confirm("Voulez-vous rejeter cet article ?")) {
+                              rejectMutation.mutate(item.id_staging);
+                            }
+                          }}
+                        >
                           Rejeter
                         </button>
                         <button style={secondaryButton} onClick={() => startEdit(item)}>

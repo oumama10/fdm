@@ -44,7 +44,12 @@ class _RessourceBriefSerializer(serializers.Serializer):
 
     def get_categorie(self, obj):
         sc = obj.id_sous_categorie
-        return sc.nom_sous_categorie if sc else None
+        if sc:
+            return sc.nom_sous_categorie
+        c = obj.id_categorie
+        if c:
+            return c.nom_categorie
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -263,6 +268,14 @@ class ImportExcelBCStatusSerializer(serializers.ModelSerializer):
 
 class StagingItemSerializer(serializers.ModelSerializer):
     needs_review = serializers.BooleanField(read_only=True)
+    categorie_suggeree = serializers.SerializerMethodField()
+
+    def get_categorie_suggeree(self, obj):
+        if obj.id_sous_categorie_suggeree:
+            return obj.id_sous_categorie_suggeree.id_categorie.nom_categorie
+        if obj.id_categorie_suggeree:
+            return obj.id_categorie_suggeree.nom_categorie
+        return None
 
     class Meta:
         model = StagingItem
@@ -280,9 +293,12 @@ class StagingItemSerializer(serializers.ModelSerializer):
             "prix_unitaire_ht",
             "prix_total_ht",
             "unite",
+            "seuil_alerte",
             "id_import",
             "id_type_suggeree",
             "id_sous_categorie_suggeree",
+            "id_categorie_suggeree",
+            "categorie_suggeree",
             "id_ressource_liee",
             "needs_review",
         ]
@@ -307,6 +323,12 @@ class StagingItemSerializer(serializers.ModelSerializer):
                         )
                     }
                 )
+        
+        seuil = attrs.get("seuil_alerte")
+        if seuil is not None and seuil < 0:
+            raise serializers.ValidationError(
+                {"seuil_alerte": "Le seuil d'alerte doit être un entier positif ou null."}
+            )
         return attrs
 
 

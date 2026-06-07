@@ -80,6 +80,25 @@ function receptionDate(etapes) {
   return e?.date_fin ?? e?.dateFin ?? null;
 }
 
+function getRemainingDays(dateLivraisonPrevue, dateReception = null, statut = '') {
+  if (statut === 'receptionne_et_stocke') return 'Livré';
+  if (statut === 'refuse') return 'Refusé';
+  if (!dateLivraisonPrevue) return '—';
+  
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const delivery = new Date(dateLivraisonPrevue);
+  delivery.setHours(0, 0, 0, 0);
+  
+  const diffTime = delivery.getTime() - today.getTime();
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  
+  if (diffDays < 0) {
+    return `Retard de ${Math.abs(diffDays)} jrs`;
+  }
+  return `Reste ${diffDays} jrs`;
+}
+
 function SmallBadge({ label, style }) {
   return (
     <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, borderRadius: 999, padding: '2px 9px', ...style }}>
@@ -125,8 +144,10 @@ export default function MarcheDetailPage() {
   const confirmerMutation = useMutation({
     mutationFn: () => confirmerReception(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['procurement', 'marche', id] });
-      queryClient.invalidateQueries({ queryKey: ['procurement', 'marches'] });
+      queryClient.invalidateQueries({ queryKey: ['procurement'] });
+      queryClient.invalidateQueries({ queryKey: ['resources'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['gestionnaire'] });
     },
   });
 
@@ -316,12 +337,19 @@ export default function MarcheDetailPage() {
                 if (importId && rawStaging.length > 0) {
                   const unclassified = rawStaging.filter((s) => {
                     const hasRessource = s.id_ressource_liee || s.idRessourceLiee;
-                    const hasType = s.type_detecte || s.typeDetecte;
-                    const hasSubCat = s.id_sous_categorie_suggeree || s.idSousCategorieSuggeree;
-                    return !hasRessource && (!hasType || !hasSubCat);
+                    if (hasRessource) return false;
+                    const type = s.type_detecte || s.typeDetecte;
+                    if (!type) return true;
+                    if (type === 'consommable') {
+                      const hasCat = s.id_categorie_suggeree || s.idCategorieSuggeree;
+                      return !hasCat;
+                    } else {
+                      const hasSubCat = s.id_sous_categorie_suggeree || s.idSousCategorieSuggeree;
+                      return !hasSubCat;
+                    }
                   });
                   if (unclassified.length > 0) {
-                    window.alert(`Impossible de confirmer. Veuillez d'abord classer (Type et Sous-catégorie) et "Enregistrer" les ${unclassified.length} article(s) non classé(s).`);
+                    window.alert(`Impossible de confirmer. Veuillez d'abord classer (Type et Catégorie / Sous-catégorie) et "Enregistrer" les ${unclassified.length} article(s) non classé(s).`);
                     return;
                   }
                 }
@@ -440,10 +468,10 @@ export default function MarcheDetailPage() {
             <FormRow label="Délai prévu">
               <input style={{ ...inputStyle, background: '#f8fafc', color: '#94a3b8' }} value={(marche.delaiReceptionJours ?? marche.delai_reception_jours) != null ? `${marche.delaiReceptionJours ?? marche.delai_reception_jours} jours` : '—'} disabled />
             </FormRow>
+            <FormRow label="Date d'attribution">
+              <input style={inputStyle} type="date" value={infosForm.date_attribution} onChange={e => setInfosForm(f => ({ ...f, date_attribution: e.target.value }))} />
+            </FormRow>
             {!isDonation && <>
-              <FormRow label="Date d'attribution">
-                <input style={inputStyle} type="date" value={infosForm.date_attribution} onChange={e => setInfosForm(f => ({ ...f, date_attribution: e.target.value }))} />
-              </FormRow>
               <FormRow label="Marque">
                 <input style={inputStyle} value={infosForm.marque} onChange={e => setInfosForm(f => ({ ...f, marque: e.target.value }))} />
               </FormRow>
@@ -500,9 +528,16 @@ export default function MarcheDetailPage() {
             <InfoRow label="Type" value={<SmallBadge label={TYPE_LABEL[typeAcq] || typeAcq} style={TYPE_STYLE[typeAcq] || {}} />} />
             <InfoRow label="Statut" value={<SmallBadge label={STATUT_LABEL[statut] || statut} style={STATUT_STYLE[statut] || {}} />} />
             <InfoRow label="Date de création" value={formatDate(marche.date_creation ?? marche.dateCreation)} />
-            <InfoRow label="Date de réception" value={formatDate(dateRec)} />
-            <InfoRow label="Délai prévu" value={(marche.delaiReceptionJours ?? marche.delai_reception_jours) != null ? `${marche.delaiReceptionJours ?? marche.delai_reception_jours} jours` : '—'} />
             <InfoRow label="Date d'attribution" value={formatDate(marche.date_attribution ?? marche.dateAttribution)} />
+            <InfoRow label="Délai prévu" value={(marche.delaiReceptionJours ?? marche.delai_reception_jours) != null ? `${marche.delaiReceptionJours ?? marche.delai_reception_jours} jours` : '—'} />
+            <InfoRow label="Délai restant" value={
+              <span style={{
+                fontWeight: 700,
+                color: getRemainingDays(marche.date_livraison_prevue ?? marche.dateLivraisonPrevue, dateRec, statut).startsWith('Retard') ? '#dc2626' : '#b45309'
+              }}>
+                {getRemainingDays(marche.date_livraison_prevue ?? marche.dateLivraisonPrevue, dateRec, statut)}
+              </span>
+            } />
             <InfoRow label="Marque" value={marche.marque || '—'} />
             <InfoRow label="Comité de conformité" value={marche.comite_conformite ?? marche.comiteConformite ?? '—'} />
             {statut === 'refuse' && marche.motif_rejet && (

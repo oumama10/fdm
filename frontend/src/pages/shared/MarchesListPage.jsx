@@ -29,6 +29,25 @@ function receptionDate(etapes) {
   return etape?.date_fin ?? etape?.dateFin ?? null;
 }
 
+function getRemainingDays(dateLivraisonPrevue, dateReception = null, statut = '') {
+  if (statut === 'receptionne_et_stocke') return 'Livré';
+  if (statut === 'refuse') return 'Refusé';
+  if (!dateLivraisonPrevue) return '—';
+  
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const delivery = new Date(dateLivraisonPrevue);
+  delivery.setHours(0, 0, 0, 0);
+  
+  const diffTime = delivery.getTime() - today.getTime();
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  
+  if (diffDays < 0) {
+    return `Retard de ${Math.abs(diffDays)} jrs`;
+  }
+  return `Reste ${diffDays} jrs`;
+}
+
 export default function MarchesListPage({ fixedType = null }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -51,10 +70,10 @@ export default function MarchesListPage({ fixedType = null }) {
   const confirmerMutation = useMutation({
     mutationFn: (marcheId) => confirmerReception(marcheId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['procurement', 'marches'] });
-      queryClient.invalidateQueries({ queryKey: ['resources', 'stocks'] });
-      queryClient.invalidateQueries({ queryKey: ['resources', 'instances'] });
-      queryClient.invalidateQueries({ queryKey: ['resources', 'stock-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['procurement'] });
+      queryClient.invalidateQueries({ queryKey: ['resources'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['gestionnaire'] });
     },
   });
 
@@ -78,6 +97,7 @@ export default function MarchesListPage({ fixedType = null }) {
       id_marche: m.id_marche ?? m.idMarche,
       type_acquisition: m.type_acquisition ?? m.typeAcquisition,
       id_fournisseur: m.id_fournisseur ?? m.idFournisseur,
+      date_attribution: m.date_attribution ?? m.dateAttribution,
       date_livraison_prevue: m.date_livraison_prevue ?? m.dateLivraisonPrevue,
       date_creation: m.date_creation ?? m.dateCreation,
       fournisseur: m.fournisseur ?? m.id_fournisseur ?? m.idFournisseur,
@@ -201,7 +221,7 @@ export default function MarchesListPage({ fixedType = null }) {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr>
-                  {['Titre', 'Type', 'Fournisseur', 'Statut', 'Date création', 'Date de réception', 'Action'].map((h) => (
+                  {['Titre', 'Type', 'Fournisseur', 'Statut', 'Date création', 'Date d\'attribution', 'Délai restant', 'Action'].map((h) => (
                     <th key={h} style={thStyle}>{h}</th>
                   ))}
                 </tr>
@@ -209,7 +229,7 @@ export default function MarchesListPage({ fixedType = null }) {
               <tbody>
                 {marchesWithExtractedInfo.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ padding: '16px 12px', color: T.textMuted, fontSize: 13 }}>
+                    <td colSpan={8} style={{ padding: '16px 12px', color: T.textMuted, fontSize: 13 }}>
                       Aucun marché trouvé.
                     </td>
                   </tr>
@@ -217,6 +237,8 @@ export default function MarchesListPage({ fixedType = null }) {
                   marchesWithExtractedInfo.map((m) => {
                     const isPending = m.statut === 'en_attente_livraison';
                     const isConfirming = confirmerMutation.isPending && confirmerMutation.variables === m.id_marche;
+                    const remainingDays = getRemainingDays(m.date_livraison_prevue, m.date_reception, m.statut);
+                    const isOverdue = remainingDays.startsWith('Retard');
                     return (
                       <tr
                         key={m.id_marche}
@@ -238,7 +260,14 @@ export default function MarchesListPage({ fixedType = null }) {
                           {m.date_creation ? new Date(m.date_creation).toLocaleDateString('fr-FR') : '—'}
                         </td>
                         <td style={{ ...tdStyle, color: T.textMid }}>
-                          {m.date_reception ? new Date(m.date_reception).toLocaleDateString('fr-FR') : '—'}
+                          {m.date_attribution ? new Date(m.date_attribution).toLocaleDateString('fr-FR') : '—'}
+                        </td>
+                        <td style={{
+                          ...tdStyle,
+                          fontWeight: 600,
+                          color: m.statut === 'en_attente_livraison' ? (isOverdue ? '#dc2626' : '#b45309') : T.textMuted,
+                        }}>
+                          {remainingDays}
                         </td>
                         <td style={tdStyle} onClick={(e) => e.stopPropagation()}>
                           {isPending && (

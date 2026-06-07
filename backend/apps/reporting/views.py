@@ -243,8 +243,13 @@ class DashboardView(APIView):
             quantite_disponible__lte=F("seuil_alerte"),
         ).count()
 
-        total_consommables = Stock.objects.aggregate(t=Sum("quantite_disponible"))["t"] or 0
-        total_biens = InstanceRessource.objects.filter(statut="en_stock").count()
+        total_consommables = Stock.objects.filter(
+            id_ressource__actif=True,
+        ).aggregate(t=Sum("quantite_disponible"))["t"] or 0
+        total_biens = InstanceRessource.objects.filter(
+            statut="en_stock",
+            id_ressource__actif=True,
+        ).count()
         total_articles = total_consommables + total_biens
 
         entrees_ce_mois = MouvementStock.objects.filter(
@@ -253,7 +258,7 @@ class DashboardView(APIView):
         sorties_ce_mois = MouvementStock.objects.filter(
             date_mouvement__gte=current_month, type_mouvement__in=["sortie", "rebut"]
         ).aggregate(t=Sum("quantite"))["t"] or 0
-        
+
         total_articles_last_month = total_articles - entrees_ce_mois + sorties_ce_mois
 
         demandes_en_cours = Demande.objects.filter(statut="en_cours").count()

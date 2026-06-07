@@ -184,6 +184,7 @@ export default function MarcheManualCreatePage() {
         numero_lot:           l.numero_lot || 1,
         type_produit:      l.type_produit      || undefined,
         n_inventaire:      l.n_inventaire      || undefined,
+        id_categorie:      l.id_categorie      || undefined,
         id_sous_categorie: l.id_sous_categorie || undefined,
         observation:          l.observation          || undefined,
       })),

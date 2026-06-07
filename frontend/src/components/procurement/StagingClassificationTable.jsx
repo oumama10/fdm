@@ -77,8 +77,8 @@ export default function StagingClassificationTable({ importId }) {
     const sc = scId ? allSousCategories.find(
       (s) => String(s.idSousCategorie ?? s.id_sous_categorie) === scId
     ) : null;
-    // Derive the Categorie ID from the SousCategorie's id_categorie FK
-    const catId = sc ? String(sc.idCategorie ?? sc.id_categorie ?? '') : '';
+    // Derive the Categorie ID from the SousCategorie's id_categorie FK, or fall back to the direct suggested category ID
+    const catId = sc ? String(sc.idCategorie ?? sc.id_categorie ?? '') : String(item.idCategorieSuggeree ?? item.id_categorie_suggeree ?? '');
     setEditingRowId(itemId);
     setRowDrafts((prev) => ({
       ...prev,
@@ -88,6 +88,7 @@ export default function StagingClassificationTable({ importId }) {
         type_detecte: item.typeDetecte ?? item.type_detecte ?? '',
         id_root_sous_categorie: catId,
         id_sous_categorie_suggeree: scId,
+        seuil_alerte: item.seuil_alerte ?? item.seuilAlerte ?? '',
       },
     }));
   }
@@ -104,6 +105,8 @@ export default function StagingClassificationTable({ importId }) {
           quantite: Number(d.quantite) || 1,
           type_detecte: d.type_detecte || '',
           id_sous_categorie_suggeree: d.id_sous_categorie_suggeree || null,
+          id_categorie_suggeree: d.id_root_sous_categorie || null,
+          seuil_alerte: d.seuil_alerte !== '' ? Number(d.seuil_alerte) : null,
         },
       },
       { onSuccess: () => setEditingRowId(null) },
@@ -125,10 +128,15 @@ export default function StagingClassificationTable({ importId }) {
     });
   }
 
-  // Display label: the parent Categorie name of the saved SousCategorie
+  // Display label: the parent Categorie name of the saved SousCategorie or the suggested category directly
   function getCategoryLabel(item) {
     const scId = String(item.idSousCategorieSuggeree ?? item.id_sous_categorie_suggeree ?? '');
-    if (!scId) return '—';
+    if (!scId) {
+      const catId = String(item.idCategorieSuggeree ?? item.id_categorie_suggeree ?? '');
+      if (!catId) return '—';
+      const cat = categories.find((c) => String(c.idCategorie ?? c.id_categorie) === catId);
+      return cat ? (cat.nomCategorie ?? cat.nom_categorie ?? '—') : '—';
+    }
     const sc = allSousCategories.find((s) => String(s.idSousCategorie ?? s.id_sous_categorie) === scId);
     if (!sc) return '—';
     const catId = String(sc.idCategorie ?? sc.id_categorie ?? '');
@@ -161,14 +169,15 @@ export default function StagingClassificationTable({ importId }) {
             <th style={{ ...thStyle, width: 130 }}>Type</th>
             <th style={{ ...thStyle, width: 160 }}>Catégorie</th>
             <th style={{ ...thStyle, width: 160 }}>Sous-catégorie</th>
+            <th style={{ ...thStyle, width: 80 }}>Seuil</th>
             <th style={{ ...thStyle, width: 140 }}>Action</th>
           </tr>
         </thead>
         <tbody>
           {stagingQuery.isLoading ? (
-            <tr><td colSpan={6} style={{ padding: '16px 12px', color: T.textMuted }}>Chargement des articles...</td></tr>
+            <tr><td colSpan={7} style={{ padding: '16px 12px', color: T.textMuted }}>Chargement des articles...</td></tr>
           ) : items.length === 0 ? (
-            <tr><td colSpan={6} style={{ padding: '16px 12px', color: T.textMuted }}>Aucun article extrait.</td></tr>
+            <tr><td colSpan={7} style={{ padding: '16px 12px', color: T.textMuted }}>Aucun article extrait.</td></tr>
           ) : items.map((item) => {
             const itemId = item.idStaging ?? item.id_staging;
             const isEditing = editingRowId === itemId;
@@ -236,6 +245,16 @@ export default function StagingClassificationTable({ importId }) {
                       })}
                     </select>
                   ) : getSousCategoryLabel(item)}
+                </td>
+                <td style={tdStyle}>
+                  {isEditing ? (
+                    <input
+                      style={{ ...inputStyle, width: 64 }}
+                      type="number" min={0}
+                      value={d.seuil_alerte}
+                      onChange={(e) => updateRowDraft(itemId, 'seuil_alerte', e.target.value)}
+                    />
+                  ) : (item.seuil_alerte ?? item.seuilAlerte ?? '—')}
                 </td>
                 <td style={tdStyle}>
                   {isEditing ? (

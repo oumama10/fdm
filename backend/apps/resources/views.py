@@ -82,6 +82,16 @@ class CategorieViewSet(viewsets.ModelViewSet):
             return [IsAuthenticated()]
         return [IsGestionnaireOrAdmin()]
 
+    def destroy(self, request, *args, **kwargs):
+        from django.db.models.deletion import ProtectedError
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "Impossible de supprimer cette catégorie car elle contient des articles déjà utilisés dans des transactions ou des stocks (marchés, bons de commande, dons, etc.)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
 
 # ---------------------------------------------------------------------------
 # SousCategorie
@@ -102,6 +112,16 @@ class SousCategorieViewSet(viewsets.ModelViewSet):
         if cat_id:
             qs = qs.filter(id_categorie_id=cat_id)
         return qs
+
+    def destroy(self, request, *args, **kwargs):
+        from django.db.models.deletion import ProtectedError
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "Impossible de supprimer cette sous-catégorie car elle contient des articles déjà utilisés dans des transactions ou des stocks (marchés, bons de commande, dons, etc.)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -184,6 +204,16 @@ class RessourceViewSet(viewsets.ModelViewSet):
                 stock.save(update_fields=["seuil_alerte"])
         return Response(RessourceSerializer(self.get_queryset().get(pk=ressource.pk)).data)
 
+    def destroy(self, request, *args, **kwargs):
+        from django.db.models.deletion import ProtectedError
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "Impossible de supprimer cet article car il est déjà utilisé dans des transactions ou des stocks (marchés, bons de commande, dons, etc.)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
 
 # ---------------------------------------------------------------------------
 # Stock  (read + update only — no create, no delete)
@@ -249,11 +279,18 @@ class InstanceRessourceViewSet(viewsets.ModelViewSet):
     serializer_class = InstanceRessourceSerializer
     pagination_class = StandardResultsSetPagination
 
+    def perform_create(self, serializer):
+        serializer.save(type_affectation="nouvelle_affectation")
+
     def perform_update(self, serializer):
         serializer.validated_data.pop("type_affectation", None)
         instance = serializer.instance
-        if not instance.type_affectation:
-            serializer.save(type_affectation="nouvelle_affectation")
+        new_statut = serializer.validated_data.get("statut", instance.statut)
+        if new_statut == "en_service":
+            if instance.type_affectation:
+                serializer.save(type_affectation="reaffectation")
+            else:
+                serializer.save(type_affectation="nouvelle_affectation")
         else:
             serializer.save()
 
@@ -261,6 +298,16 @@ class InstanceRessourceViewSet(viewsets.ModelViewSet):
         if self.action in ["list", "retrieve"]:
             return [IsAuthenticated()]
         return [IsGestionnaireOrAdmin()]
+
+    def destroy(self, request, *args, **kwargs):
+        from django.db.models.deletion import ProtectedError
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "Impossible de supprimer cet exemplaire car il est déjà utilisé dans d'autres opérations."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
     def get_queryset(self):
         user = self.request.user

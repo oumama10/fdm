@@ -104,7 +104,7 @@ export default function NotificationsPage() {
   const userRole = user?.id_role?.nom_role ?? user?.role ?? '';
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['notifications-list-page'],
+    queryKey: ['notifications', 'list-page'],
     queryFn: () => getNotifications(1, 100),
     select: (res) => res.data,
   });

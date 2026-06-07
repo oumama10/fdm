@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 
 import {
   bulkValidateStaging,
@@ -96,7 +97,14 @@ export default function DonneesExtraitesDetailPage() {
 
   const rejectOneMutation = useMutation({
     mutationFn: ({ id, data }) => rejectItem(id, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['procurement', 'staging', import_id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['procurement', 'staging', import_id] });
+      toast.success('Article rejeté avec succès.');
+    },
+    onError: (error) => {
+      const msg = error?.response?.data?.detail ?? 'Erreur lors du rejet de l\'article.';
+      toast.error(msg);
+    },
   });
 
   const bulkMutation = useMutation({
@@ -111,7 +119,12 @@ export default function DonneesExtraitesDetailPage() {
         queryClient.invalidateQueries({ queryKey: ['resources', 'ressources'] });
         queryClient.invalidateQueries({ queryKey: ['procurement', 'marches'] });
       }
+      toast.success(variables.statut === 'approuve' ? 'Données confirmées et intégrées au stock !' : 'Import rejeté avec succès.');
       navigate('/gestionnaire/donnees-extraites');
+    },
+    onError: (error) => {
+      const msg = error?.response?.data?.detail ?? 'Erreur lors de la validation.';
+      toast.error(msg);
     },
   });
 
@@ -153,8 +166,8 @@ export default function DonneesExtraitesDetailPage() {
     const sc = scId ? allSousCategories.find(
       (s) => String(s.idSousCategorie ?? s.id_sous_categorie) === scId
     ) : null;
-    // Derive the Categorie ID from the SousCategorie's id_categorie FK
-    const catId = sc ? String(sc.idCategorie ?? sc.id_categorie ?? '') : '';
+    // Derive the Categorie ID from the SousCategorie's id_categorie FK, or fall back to the direct suggested category ID
+    const catId = sc ? String(sc.idCategorie ?? sc.id_categorie ?? '') : String(item.idCategorieSuggeree ?? item.id_categorie_suggeree ?? '');
     setEditingRowId(itemId);
     setRowDrafts((prev) => ({
       ...prev,
@@ -164,6 +177,7 @@ export default function DonneesExtraitesDetailPage() {
         type_detecte: item.typeDetecte ?? item.type_detecte ?? '',
         id_root_sous_categorie: catId,
         id_sous_categorie_suggeree: scId,
+        seuil_alerte: item.seuil_alerte ?? item.seuilAlerte ?? '',
       },
     }));
   }
@@ -180,6 +194,8 @@ export default function DonneesExtraitesDetailPage() {
           quantite: Number(d.quantite) || 1,
           type_detecte: d.type_detecte || '',
           id_sous_categorie_suggeree: d.id_sous_categorie_suggeree || null,
+          id_categorie_suggeree: d.id_root_sous_categorie || null,
+          seuil_alerte: d.seuil_alerte !== '' ? Number(d.seuil_alerte) : null,
         },
       },
       { onSuccess: () => setEditingRowId(null) },
@@ -201,10 +217,15 @@ export default function DonneesExtraitesDetailPage() {
     });
   }
 
-  // Display label: the parent Categorie name of the saved SousCategorie
+  // Display label: the parent Categorie name of the saved SousCategorie or the suggested category directly
   function getCategoryLabel(item) {
     const scId = String(item.idSousCategorieSuggeree ?? item.id_sous_categorie_suggeree ?? '');
-    if (!scId) return '—';
+    if (!scId) {
+      const catId = String(item.idCategorieSuggeree ?? item.id_categorie_suggeree ?? '');
+      if (!catId) return '—';
+      const cat = categories.find((c) => String(c.idCategorie ?? c.id_categorie) === catId);
+      return cat ? (cat.nomCategorie ?? cat.nom_categorie ?? '—') : '—';
+    }
     const sc = allSousCategories.find((s) => String(s.idSousCategorie ?? s.id_sous_categorie) === scId);
     if (!sc) return '—';
     const catId = String(sc.idCategorie ?? sc.id_categorie ?? '');
@@ -333,15 +354,16 @@ export default function DonneesExtraitesDetailPage() {
                 <th style={{ ...thStyle, width: 130 }}>Type</th>
                 <th style={{ ...thStyle, width: 160 }}>Catégorie</th>
                 <th style={{ ...thStyle, width: 160 }}>Sous-catégorie</th>
+                <th style={{ ...thStyle, width: 80 }}>Seuil</th>
                 <th style={{ ...thStyle, width: 80 }}>Statut</th>
                 <th style={{ ...thStyle, width: 190 }}>Action</th>
               </tr>
             </thead>
             <tbody>
               {stagingQuery.isLoading ? (
-                <tr><td colSpan={7} style={{ padding: '16px 12px', color: T.textMuted }}>Chargement des articles...</td></tr>
+                <tr><td colSpan={8} style={{ padding: '16px 12px', color: T.textMuted }}>Chargement des articles...</td></tr>
               ) : items.length === 0 ? (
-                <tr><td colSpan={7} style={{ padding: '16px 12px', color: T.textMuted }}>Aucun article extrait.</td></tr>
+                <tr><td colSpan={8} style={{ padding: '16px 12px', color: T.textMuted }}>Aucun article extrait.</td></tr>
               ) : items.map((item) => {
                 const itemId = item.idStaging ?? item.id_staging;
                 const isEditing = editingRowId === itemId;
@@ -411,6 +433,16 @@ export default function DonneesExtraitesDetailPage() {
                       ) : getSousCategoryLabel(item)}
                     </td>
                     <td style={tdStyle}>
+                      {isEditing ? (
+                        <input
+                          style={{ ...inputStyle, width: 64 }}
+                          type="number" min={0}
+                          value={d.seuil_alerte}
+                          onChange={(e) => updateRowDraft(itemId, 'seuil_alerte', e.target.value)}
+                        />
+                      ) : (item.seuil_alerte ?? item.seuilAlerte ?? '—')}
+                    </td>
+                    <td style={tdStyle}>
                       <StatusBadge map={STAGING_ITEM_LABELS} value={item.statut} />
                     </td>
                     <td style={tdStyle}>
@@ -426,10 +458,14 @@ export default function DonneesExtraitesDetailPage() {
                           <button style={btnSecondary} onClick={() => startEdit(item)}>Modifier</button>
                           <button
                             style={btnDanger}
-                            onClick={() => rejectOneMutation.mutate({
-                              id: itemId,
-                              data: { motif_rejet: rejectReason, commentaire_rejet: rejectComment },
-                            })}
+                            onClick={() => {
+                              if (window.confirm("Voulez-vous rejeter cet article ?")) {
+                                rejectOneMutation.mutate({
+                                  id: itemId,
+                                  data: { motif_rejet: rejectReason, commentaire_rejet: rejectComment },
+                                });
+                              }
+                            }}
                           >
                             Rejeter
                           </button>
