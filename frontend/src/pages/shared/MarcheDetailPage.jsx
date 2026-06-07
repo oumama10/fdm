@@ -312,6 +312,42 @@ export default function MarcheDetailPage() {
         </div>
       </div>
 
+      {/* ── Banner for Rejection ── */}
+      {statut === 'refuse' && (
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 6,
+          background: '#fef2f2',
+          border: '1px solid #fee2e2',
+          borderRadius: 8,
+          padding: '12px 16px',
+          color: '#991b1b',
+          fontSize: 13,
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+            <span style={{ fontSize: 16 }}>🛑</span>
+            <span>Ce document a été refusé</span>
+          </div>
+          <div style={{ paddingLeft: 24 }}>
+            {(marche.motif_rejet ?? marche.motifRejet) ? (
+              <p style={{ margin: '0 0 6px 0', lineHeight: 1.4 }}>
+                <strong>Motif :</strong> {marche.motif_rejet ?? marche.motifRejet}
+              </p>
+            ) : (
+              <p style={{ margin: '0 0 6px 0', color: '#7f1d1d', fontStyle: 'italic' }}>Aucun motif de refus spécifié.</p>
+            )}
+            <span style={{ fontSize: 11, color: '#b91c1c' }}>
+              Refusé le {formatDate(marche.date_rejet ?? marche.dateRejet)}
+              {((marche.rejete_par ?? marche.rejetePar)?.nom_complet ?? (marche.rejete_par ?? marche.rejetePar)?.nomComplet) && 
+                ` par ${(marche.rejete_par ?? marche.rejetePar)?.nom_complet ?? (marche.rejete_par ?? marche.rejetePar)?.nomComplet}`
+              }
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* ── Action Bar (Validation) ── */}
       {statut === 'en_attente_livraison' && !isFinanciere && (
         <section style={{ ...sectionStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
@@ -540,11 +576,19 @@ export default function MarcheDetailPage() {
             } />
             <InfoRow label="Marque" value={marche.marque || '—'} />
             <InfoRow label="Comité de conformité" value={marche.comite_conformite ?? marche.comiteConformite ?? '—'} />
-            {statut === 'refuse' && marche.motif_rejet && (
-              <div style={{ display: 'flex', gap: 12, padding: '5px 0', borderBottom: '1px solid #f8fafc' }}>
-                <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 600, width: 175, flexShrink: 0 }}>Motif du refus</span>
-                <span style={{ fontSize: 13, color: '#991b1b' }}>{marche.motif_rejet}</span>
-              </div>
+            {statut === 'refuse' && (
+              <>
+                <InfoRow label="Date de refus" value={formatDate(marche.date_rejet ?? marche.dateRejet)} />
+                {((marche.rejete_par ?? marche.rejetePar)?.nom_complet ?? (marche.rejete_par ?? marche.rejetePar)?.nomComplet) && (
+                  <InfoRow label="Refusé par" value={(marche.rejete_par ?? marche.rejetePar)?.nom_complet ?? (marche.rejete_par ?? marche.rejetePar)?.nomComplet} />
+                )}
+                {(marche.motif_rejet ?? marche.motifRejet) && (
+                  <div style={{ display: 'flex', gap: 12, padding: '5px 0', borderBottom: '1px solid #f8fafc' }}>
+                    <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 600, width: 175, flexShrink: 0 }}>Motif du refus</span>
+                    <span style={{ fontSize: 13, color: '#991b1b', fontWeight: 500 }}>{marche.motif_rejet ?? marche.motifRejet}</span>
+                  </div>
+                )}
+              </>
             )}
             {!isDonation && (fournisseur || importExcel) && (() => {
               const nom = importExcel?.fournisseur_denomination || importExcel?.fournisseurDenomination

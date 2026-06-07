@@ -90,7 +90,7 @@ class RetourMaterielViewSet(viewsets.ModelViewSet):
                     NotificationType.RETOUR_ENREGISTRE,
                     f"{nom} a enregistré un retour de '{designation}'.",
                     content_object=retour,
-                    lien=f"/gestionnaire/retours/{retour.pk}/",
+                    lien=f"/gestionnaire/retours/?id={retour.pk}",
                 )
         except Exception:
             pass

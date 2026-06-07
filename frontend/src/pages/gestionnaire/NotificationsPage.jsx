@@ -52,6 +52,13 @@ function NotificationItem({ notif, onMarkAsRead, navigate, userRole }) {
 
   const resolveNotifLink = (lien) => {
     if (!lien) return null;
+
+    // Map old returns links /gestionnaire/retours/{id}/ to query param /gestionnaire/retours?id={id}
+    const matchOldReturn = lien.match(/^\/gestionnaire\/retours\/(\d+)\/?$/);
+    if (matchOldReturn) {
+      return `/gestionnaire/retours?id=${matchOldReturn[1]}`;
+    }
+
     if (userRole === 'chef_service') {
       return lien
         .replace(/^\/gestionnaire\/decharges\//, '/chef/decharges/')
