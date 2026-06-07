@@ -80,6 +80,7 @@ class RessourceSerializer(serializers.ModelSerializer):
     is_bien_inventaire = serializers.BooleanField(read_only=True)
     instances_en_stock = serializers.IntegerField(read_only=True)
     est_en_alerte = serializers.SerializerMethodField()
+    initial_quantite = serializers.IntegerField(required=False, write_only=True, default=0, min_value=0)
 
     def get_est_en_alerte(self, obj):
         return obj.est_en_alerte
@@ -103,7 +104,61 @@ class RessourceSerializer(serializers.ModelSerializer):
             "sous_categorie",
             "is_consommable",
             "is_bien_inventaire",
+            "initial_quantite",
         ]
+
+    def create(self, validated_data):
+        initial_quantite = validated_data.pop("initial_quantite", 0)
+        instance = super().create(validated_data)
+
+        if initial_quantite > 0:
+            from apps.resources.models import Stock, InstanceRessource, MouvementStock
+            from datetime import date
+            
+            if instance.is_consommable:
+                stock, _ = Stock.objects.get_or_create(
+                    id_ressource=instance,
+                    defaults={"seuil_alerte": instance.seuil_alerte}
+                )
+                stock.quantite_disponible = initial_quantite
+                stock.save(update_fields=["quantite_disponible"])
+                
+                MouvementStock.objects.create(
+                    type_mouvement="entree",
+                    quantite=initial_quantite,
+                    id_ressource=instance,
+                    observation="Stock initial lors de la création de l'article."
+                )
+            else:
+                current_year = date.today().year
+                yyyy = str(current_year)
+                base_count = InstanceRessource.objects.filter(
+                    numero_inventaire__startswith=f'INV-{yyyy}-'
+                ).count()
+                
+                new_instances = []
+                for i in range(initial_quantite):
+                    seq = str(base_count + i + 1).zfill(4)
+                    new_instances.append(
+                        InstanceRessource(
+                            id_ressource=instance,
+                            numero_inventaire=f'INV-{yyyy}-{seq}',
+                            statut="en_stock",
+                            etat="neuf",
+                            date_acquisition=date.today(),
+                            observation="Stock initial lors de la création de l'article."
+                        )
+                    )
+                if new_instances:
+                    InstanceRessource.objects.bulk_create(new_instances)
+                
+                MouvementStock.objects.create(
+                    type_mouvement="entree",
+                    quantite=initial_quantite,
+                    id_ressource=instance,
+                    observation="Stock initial lors de la création de l'article."
+                )
+        return instance
 
     def update(self, instance, validated_data):
         instance = super().update(instance, validated_data)
@@ -245,6 +300,34 @@ class InstanceRessourceSerializer(serializers.ModelSerializer):
                 return import_excel.reference_document
             return marche.reference
         return None
+
+    def create(self, validated_data):
+        """Auto-generate numero_inventaire if not provided"""
+        from datetime import date
+        
+        # Auto-generate numero_inventaire if empty
+        if not validated_data.get('numero_inventaire'):
+            current_year = date.today().year
+            yyyy = str(current_year)
+            
+            # Get the highest existing number for this year
+            max_num = 0
+            existing = InstanceRessource.objects.filter(
+                numero_inventaire__startswith=f'INV-{yyyy}-'
+            ).order_by('-numero_inventaire')
+            
+            if existing.exists():
+                last = existing.first().numero_inventaire
+                try:
+                    max_num = int(last.split('-')[-1])
+                except (ValueError, IndexError):
+                    pass
+            
+            seq = str(max_num + 1).zfill(4)
+            validated_data['numero_inventaire'] = f'INV-{yyyy}-{seq}'
+        
+        instance = super().create(validated_data)
+        return instance
 
 
 class MouvementStockSerializer(serializers.ModelSerializer):

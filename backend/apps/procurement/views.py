@@ -167,7 +167,7 @@ class MarcheBCViewSet(viewsets.ModelViewSet):
         import_obj = getattr(marche, "import_excel", None)
         if import_obj:
             items = StagingItem.objects.filter(id_import=import_obj).select_related(
-                "id_ressource_liee", "id_type_suggeree", "id_sous_categorie_suggeree"
+                "id_ressource_liee", "id_type_suggeree", "id_sous_categorie_suggeree", "id_categorie_suggeree"
             )
             
             unclassified = []
@@ -689,19 +689,19 @@ class ManualImportView(APIView):
             if type_detecte not in ("consommable", "bien_inventaire"):
                 type_detecte = ""
 
-            # DB Categorie ID derived from type (Consommable / Bien Inventaire)
-            categorie_id = cat_id_by_type.get(type_detecte)
+            # DB TypeArticle ID derived from type (Consommable / Bien Inventaire)
+            type_article_id = cat_id_by_type.get(type_detecte)
 
-            # Sous-catégorie: prefer child (id_sous_categorie), fall back to top-level (id_categorie_metier)
+            # Suggested category and subcategory
             try:
                 sous_categorie_id = int(ligne.get("id_sous_categorie") or 0) or None
             except (TypeError, ValueError):
                 sous_categorie_id = None
-            if not sous_categorie_id:
-                try:
-                    sous_categorie_id = int(ligne.get("id_categorie_metier") or 0) or None
-                except (TypeError, ValueError):
-                    sous_categorie_id = None
+
+            try:
+                categorie_suggeree_id = int(ligne.get("id_categorie") or ligne.get("id_categorie_metier") or 0) or None
+            except (TypeError, ValueError):
+                categorie_suggeree_id = None
 
             staging_items.append(
                 StagingItem(
@@ -714,8 +714,9 @@ class ManualImportView(APIView):
                     prix_unitaire_ht=_to_decimal(ligne.get("prix_unitaire_ht")),
                     prix_total_ht=_to_decimal(ligne.get("prix_total_ht")),
                     type_detecte=type_detecte,
-                    id_type_suggeree_id=categorie_id,
+                    id_type_suggeree_id=type_article_id,
                     id_sous_categorie_suggeree_id=sous_categorie_id,
+                    id_categorie_suggeree_id=categorie_suggeree_id,
                     statut="en_attente",
                 )
             )
@@ -731,7 +732,7 @@ class ManualImportView(APIView):
             from .signals import _find_or_create_ressource, _integrate_item_into_stock, _sync_marche_reference  # noqa: PLC0415
 
             for item in StagingItem.objects.filter(id_import=import_obj).select_related(
-                "id_ressource_liee", "id_type_suggeree", "id_sous_categorie_suggeree"
+                "id_ressource_liee", "id_type_suggeree", "id_sous_categorie_suggeree", "id_categorie_suggeree"
             ):
                 ressource = _find_or_create_ressource(item)
                 if ressource:
@@ -775,6 +776,7 @@ _MODIFIE_TRACKED = (
     "type_detecte",
     "id_type_suggeree_id",
     "id_sous_categorie_suggeree_id",
+    "id_categorie_suggeree_id",
     "quantite",
     "prix_unitaire_ht",
 )
@@ -802,6 +804,8 @@ class StagingItemViewSet(_NoCreateViewSet):
         qs = StagingItem.objects.select_related(
             "id_import",
             "id_type_suggeree",
+            "id_sous_categorie_suggeree",
+            "id_categorie_suggeree",
             "id_ressource_liee",
         ).all()
         if id_import := self.request.query_params.get("id_import"):

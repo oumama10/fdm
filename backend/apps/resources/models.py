@@ -108,6 +108,11 @@ class Ressource(SoftDeleteModel):
     def __str__(self):
         return self.designation
 
+    def save(self, *args, **kwargs):
+        if self.id_sous_categorie and not self.id_categorie:
+            self.id_categorie = self.id_sous_categorie.id_categorie
+        super().save(*args, **kwargs)
+
     @property
     def is_consommable(self):
         return bool(self.id_type and self.id_type.nom_categorie == "consommable")

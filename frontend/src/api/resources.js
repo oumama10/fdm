@@ -21,6 +21,7 @@ export const getStockAlertes = () => apiClient.get('/resources/stock/', { params
 export const getStockSummary = () => apiClient.get('/resources/stock/summary/');
 export const getInstances = (params = {}) => apiClient.get('/resources/instances/', { params });
 export const getInstance = (instanceId) => apiClient.get(`/resources/instances/${instanceId}/`);
+export const createInstance = (data) => apiClient.post('/resources/instances/', data);
 export const updateInstance = (instanceId, data) => apiClient.patch(`/resources/instances/${instanceId}/`, data);
 export const deleteInstance = (instanceId) => apiClient.delete(`/resources/instances/${instanceId}/`);
 export const getMouvements = (params = {}) => apiClient.get('/resources/mouvements/', { params });

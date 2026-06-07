@@ -84,7 +84,7 @@ export default function NotificationPanel() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['notifications-list'],
+    queryKey: ['notifications', 'list'],
     queryFn: () => getNotifications(1, 100),
     select: (res) => res.data,
   });

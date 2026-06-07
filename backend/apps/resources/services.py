@@ -34,13 +34,12 @@ def decrement_stock(ressource_id, quantite, utilisateur, source_object):
         raise ValueError("quantite must be a positive integer")
 
     with transaction.atomic():
-        updated_rows = Stock.objects.filter(
-            id_ressource_id=ressource_id,
-            quantite_disponible__gte=quantite,
-        ).update(quantite_disponible=F("quantite_disponible") - quantite)
-
-        if updated_rows == 0:
+        stock = Stock.objects.select_for_update().filter(id_ressource_id=ressource_id).first()
+        if not stock or stock.quantite_disponible < quantite:
             raise StockInsuffisantError("Stock insuffisant pour effectuer cette sortie.")
+
+        stock.quantite_disponible = stock.quantite_disponible - quantite
+        stock.save()
 
         _create_stock_mouvement(
             direction="-",
@@ -57,10 +56,12 @@ def increment_stock(ressource_id, quantite, utilisateur, source_object):
         raise ValueError("quantite must be a positive integer")
 
     with transaction.atomic():
-        stock, _ = Stock.objects.get_or_create(id_ressource_id=ressource_id)
-        Stock.objects.filter(pk=stock.pk).update(
-            quantite_disponible=F("quantite_disponible") + quantite,
-        )
+        stock, created = Stock.objects.get_or_create(id_ressource_id=ressource_id)
+        if not created:
+            stock = Stock.objects.select_for_update().get(pk=stock.pk)
+        
+        stock.quantite_disponible = stock.quantite_disponible + quantite
+        stock.save()
 
         _create_stock_mouvement(
             direction="+",

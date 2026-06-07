@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import {
   AlertTriangle, ChevronDown, Clock, Edit2, Eye, Filter, MoreVertical,
   Plus, Search, Trash2, X,
@@ -11,7 +12,7 @@ import {
   getCategories, createCategory, updateCategory, deleteCategory,
   getSousCategories, createSousCategory, updateSousCategory, deleteSousCategory,
   getRessources, createRessource, updateRessource, deleteRessource,
-  getStock, getInstances, updateInstance, deleteInstance, getMouvements,
+  getStock, getInstances, createInstance, updateInstance, deleteInstance, getMouvements,
   setRessourceSeuil,
 } from '../../api/resources';
 import {
@@ -109,6 +110,7 @@ const EMPTY_FORM = {
   idCategorie: '',
   idSousCategorie: '',
   seuilAlerte: '',
+  initialQuantite: '0',
 };
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -397,7 +399,16 @@ function ArticlesTab({ queryClient }) {
   });
   const deleteM = useMutation({
     mutationFn: (id) => deleteRessource(id),
-    onSuccess: () => { inv(); setDeletingId(null); },
+    onSuccess: () => {
+      inv();
+      setDeletingId(null);
+      toast.success('Article supprimé avec succès.');
+    },
+    onError: (error) => {
+      const msg = error?.response?.data?.detail ?? 'Erreur lors de la suppression de l\'article.';
+      toast.error(msg);
+      setDeletingId(null);
+    },
   });
 
   // ── Derived data ───────────────────────────────────────────────────────────
@@ -432,17 +443,17 @@ function ArticlesTab({ queryClient }) {
       description:    r.description ?? '',
       uniteMesure:    r.uniteMesure ?? r.unite_mesure ?? 'unite',
       type:           isC ? 'consommable' : 'bien_inventaire',
-      categorie:      getCatNom(r.categorie ?? r.idCategorie ?? {}),
+      categorie:      getCatNom(r.categorie || rawCats.find(c => getCatId(c) === (r.idCategorie || r.id_categorie || sub?.idCategorie || sub?.id_categorie)) || {}),
       sousCategorie:  sub ? (sub.nomSousCategorie ?? sub.nom_sous_categorie ?? '') : '—',
       quantite,
       seuilAlerte,
       estEnAlerte:    seuilAlerte != null && quantite <= seuilAlerte,
       stockId:        stock ? getStockId(stock) : null,
       _idType:          r.idType ?? r.id_type ?? '',
-      _idCategorie:     r.idCategorie ?? r.id_categorie ?? '',
+      _idCategorie:     r.idCategorie || r.id_categorie || sub?.idCategorie || sub?.id_categorie || '',
       _idSousCategorie: r.idSousCategorie ?? r.id_sous_categorie ?? '',
     };
-  }).sort((a, b) => a.id - b.id), [rawRes, stockById]);
+  }).sort((a, b) => a.id - b.id), [rawRes, stockById, rawCats]);
 
   const alertesCount = useMemo(
     () => articles.filter((a) => a.estEnAlerte).length,
@@ -463,7 +474,7 @@ function ArticlesTab({ queryClient }) {
     );
   }, [articles, search, filterAlertes]);
 
-  const PAGE_SIZE = 12;
+  const PAGE_SIZE = 10;
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const paginated = useMemo(
@@ -500,6 +511,7 @@ function ArticlesTab({ queryClient }) {
       idCategorie:      String(a._idCategorie ?? ''),
       idSousCategorie:  a._idSousCategorie ? String(a._idSousCategorie) : '',
       seuilAlerte:      a.seuilAlerte ?? '',
+      initialQuantite:  '0',
     });
     setModal({ mode: 'edit', article: a });
   };
@@ -518,6 +530,7 @@ function ArticlesTab({ queryClient }) {
       idCategorie:       form.idCategorie ? Number(form.idCategorie) : null,
       idSousCategorie:   form.idSousCategorie ? Number(form.idSousCategorie) : null,
       seuilAlerte:       form.seuilAlerte !== '' ? Number(form.seuilAlerte) : null,
+      initialQuantite:   form.initialQuantite !== '' ? Number(form.initialQuantite) : 0,
     };
 
     if (modal.mode === 'add') {
@@ -900,6 +913,21 @@ function ArticlesTab({ queryClient }) {
                 </label>
               </div>
 
+              {/* Quantité initiale (Add mode only) */}
+              {modal.mode === 'add' && (
+                <label style={labelStyle}>
+                  Quantité initiale
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.initialQuantite}
+                    onChange={(e) => setField('initialQuantite', e.target.value)}
+                    style={inputStyle}
+                    placeholder="Optionnel (défaut: 0)"
+                  />
+                </label>
+              )}
+
               {/* Error */}
               {formErr && (
                 <p style={{ margin: 0, fontSize: 12, color: '#dc2626' }}>{formErr}</p>
@@ -951,6 +979,12 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
   const [editingId, setEditingId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [deletingInstanceId, setDeletingInstanceId] = useState(null);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [createFormData, setCreateFormData] = useState({
+    date_acquisition: new Date().toISOString().split('T')[0],
+    valeur_acquisition: '',
+    observation: '',
+  });
 
   const instancesQuery = useQuery({
     queryKey: ['resources', 'instances', article.id],
@@ -1006,6 +1040,31 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
       queryClient.invalidateQueries({ queryKey: ['resources', 'instances'] });
       queryClient.invalidateQueries({ queryKey: ['resources', 'ressources'] });
       setDeletingInstanceId(null);
+      toast.success('Exemplaire supprimé avec succès.');
+    },
+    onError: (error) => {
+      const msg = error?.response?.data?.detail ?? 'Erreur lors de la suppression de l\'exemplaire.';
+      toast.error(msg);
+      setDeletingInstanceId(null);
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data) => createInstance(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['resources', 'instances'] });
+      queryClient.invalidateQueries({ queryKey: ['resources', 'ressources'] });
+      setShowCreateForm(false);
+      setCreateFormData({
+        date_acquisition: new Date().toISOString().split('T')[0],
+        valeur_acquisition: '',
+        observation: '',
+      });
+      toast.success('Exemplaire créé avec succès.');
+    },
+    onError: (error) => {
+      const msg = error?.response?.data?.detail ?? 'Erreur lors de la création de l\'exemplaire.';
+      toast.error(msg);
     },
   });
 
@@ -1098,10 +1157,145 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
               {instances.length} instance(s) chargée(s)
             </div>
           </div>
-          <button type="button" onClick={onClose} style={{ ...iconBtn, width: 34, height: 34, borderRadius: 12, border: '1px solid #e2e8f0', background: '#f8fafc' }}>
-            <X size={16} color="#475569" />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button 
+              type="button"
+              onClick={() => setShowCreateForm(!showCreateForm)}
+              style={{ 
+                ...PRIMARY_TOOLBAR_BUTTON_STYLE,
+                fontSize: 12,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Plus size={16} />
+              Ajouter une instance
+            </button>
+            <button type="button" onClick={onClose} style={{ ...iconBtn, width: 34, height: 34, borderRadius: 12, border: '1px solid #e2e8f0', background: '#f8fafc' }}>
+              <X size={16} color="#475569" />
+            </button>
+          </div>
         </div>
+
+        {showCreateForm && (
+          <div style={{
+            marginBottom: 16,
+            padding: 16,
+            border: '2px solid #0C447C',
+            borderRadius: 12,
+            background: '#f0f6ff',
+          }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#0C447C', marginBottom: 12 }}>
+              Créer une nouvelle instance
+            </div>
+            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6 }}>
+                  N° d'inventaire (Auto-généré)
+                </div>
+                <div style={{
+                  padding: '8px 10px',
+                  background: '#fff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 7,
+                  fontSize: 12,
+                  color: '#0C447C',
+                  fontWeight: 700,
+                }}>
+                  Auto-généré
+                </div>
+              </div>
+              <div>
+                <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, display: 'block' }}>
+                  Date d'acquisition (optionnelle)
+                </label>
+                <input
+                  type="date"
+                  value={createFormData.date_acquisition}
+                  onChange={(e) => setCreateFormData(prev => ({ ...prev, date_acquisition: e.target.value }))}
+                  style={inputStyle}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, display: 'block' }}>
+                  Valeur d'acquisition (optionnelle)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="0,00"
+                  value={createFormData.valeur_acquisition}
+                  onChange={(e) => setCreateFormData(prev => ({ ...prev, valeur_acquisition: e.target.value }))}
+                  style={inputStyle}
+                />
+              </div>
+            </div>
+            <div style={{ marginTop: 12 }}>
+              <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, display: 'block' }}>
+                Observation (optionnelle)
+              </label>
+              <textarea
+                value={createFormData.observation}
+                onChange={(e) => setCreateFormData(prev => ({ ...prev, observation: e.target.value }))}
+                placeholder="Ajouter une observation..."
+                style={{ ...inputStyle, minHeight: 80, resize: 'vertical' }}
+              />
+            </div>
+            <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={() => setShowCreateForm(false)}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 10,
+                  border: '1px solid #dbe4ee',
+                  background: '#fff',
+                  color: '#334155',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = {
+                    id_ressource: article.id ?? article.idRessource,
+                    statut: 'en_stock',
+                    etat: 'neuf',
+                  };
+                  if (createFormData.date_acquisition) {
+                    payload.date_acquisition = createFormData.date_acquisition;
+                  }
+                  if (createFormData.valeur_acquisition) {
+                    payload.valeur_acquisition = parseFloat(createFormData.valeur_acquisition);
+                  }
+                  if (createFormData.observation) {
+                    payload.observation = createFormData.observation;
+                  }
+                  createMutation.mutate(payload);
+                }}
+                disabled={createMutation.isPending}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 10,
+                  border: 'none',
+                  background: '#0C447C',
+                  color: '#fff',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  opacity: createMutation.isPending ? 0.7 : 1,
+                }}
+              >
+                {createMutation.isPending ? 'Création...' : 'Créer'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {instancesQuery.isLoading ? (
           <p style={{ color: '#94a3b8', fontSize: 13 }}>Chargement…</p>
@@ -1348,6 +1542,8 @@ function CategoriesTab({ queryClient }) {
   const [modalError, setModalError] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [showFilter, setShowFilter] = useState(false);
+  const [catPage, setCatPage] = useState(1);
+  const [subCatPages, setSubCatPages] = useState({});
 
   const catsQ = useQuery({
     queryKey: ['resources', 'categories'],
@@ -1395,7 +1591,14 @@ function CategoriesTab({ queryClient }) {
   });
   const deleteCatM = useMutation({
     mutationFn: (id) => deleteCategory(id),
-    onSuccess: inv,
+    onSuccess: () => {
+      inv();
+      toast.success('Catégorie supprimée avec succès.');
+    },
+    onError: (error) => {
+      const msg = error?.response?.data?.detail ?? 'Erreur lors de la suppression de la catégorie.';
+      toast.error(msg);
+    },
   });
   const createSubM = useMutation({
     mutationFn: (d) => createSousCategory(d),
@@ -1409,7 +1612,14 @@ function CategoriesTab({ queryClient }) {
   });
   const deleteSubM = useMutation({
     mutationFn: (id) => deleteSousCategory(id),
-    onSuccess: inv,
+    onSuccess: () => {
+      inv();
+      toast.success('Sous-catégorie supprimée avec succès.');
+    },
+    onError: (error) => {
+      const msg = error?.response?.data?.detail ?? 'Erreur lors de la suppression de la sous-catégorie.';
+      toast.error(msg);
+    },
   });
 
   const rawCats = catsQ.data?.data?.results ?? catsQ.data?.data ?? [];
@@ -1588,6 +1798,32 @@ function CategoriesTab({ queryClient }) {
 
   const defaultTypeId = typeOptions[0]?.value ?? '';
   const isSaving = createCatM.isPending || updateCatM.isPending || createSubM.isPending || updateSubM.isPending;
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setCatPage(1);
+  }, [search, typeFilter]);
+
+  // Pagination constants
+  const CAT_PAGE_SIZE = 10;
+  const SUBCAT_PAGE_SIZE = 10;
+
+  // Paginate categories
+  const catTotalPages = Math.max(1, Math.ceil(filteredCategories.length / CAT_PAGE_SIZE));
+  const catCurrentPage = Math.min(catPage, catTotalPages);
+  const paginatedCategories = useMemo(
+    () => filteredCategories.slice((catCurrentPage - 1) * CAT_PAGE_SIZE, catCurrentPage * CAT_PAGE_SIZE),
+    [filteredCategories, catCurrentPage],
+  );
+
+  // Helper function to manage sub-category pagination per category
+  const getSubCatPage = (categoryId) => subCatPages[String(categoryId)] ?? 1;
+  const setSubCatPage = (categoryId, page) => {
+    setSubCatPages((prev) => ({
+      ...prev,
+      [String(categoryId)]: page,
+    }));
+  };
 
   function closeModal() {
     setModal(null);
@@ -1828,7 +2064,7 @@ function CategoriesTab({ queryClient }) {
                   </td>
                 </tr>
               ) : (
-                filteredCategories.map((category) => {
+                paginatedCategories.map((category) => {
                   const isExpanded = expanded.has(category.id);
                   const isMenuOpen = openMenuId === category.id;
 
@@ -2022,8 +2258,15 @@ function CategoriesTab({ queryClient }) {
                                           Aucune sous-catégorie rattachée.
                                         </td>
                                       </tr>
-                                    ) : (
-                                      category.subCategories.map((subCategory) => (
+                                    ) : (() => {
+                                      const subCatPage = getSubCatPage(category.id);
+                                      const subCatTotalPages = Math.max(1, Math.ceil(category.subCategories.length / SUBCAT_PAGE_SIZE));
+                                      const subCatCurrentPage = Math.min(subCatPage, subCatTotalPages);
+                                      const paginatedSubCats = category.subCategories.slice(
+                                        (subCatCurrentPage - 1) * SUBCAT_PAGE_SIZE,
+                                        subCatCurrentPage * SUBCAT_PAGE_SIZE,
+                                      );
+                                      return paginatedSubCats.map((subCategory) => (
                                         <tr key={subCategory.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                                           <td style={{ padding: '12px', verticalAlign: 'top' }}>
                                             <div style={{ fontWeight: 700, color: '#0f172a' }}>{subCategory.label}</div>
@@ -2105,10 +2348,63 @@ function CategoriesTab({ queryClient }) {
                                             </div>
                                           </td>
                                         </tr>
-                                      ))
-                                    )}
+                                      ));
+                                    })()}
                                   </tbody>
                                 </table>
+
+                                {/* Sub-Category Pagination Controls */}
+                                {category.subCategories.length > SUBCAT_PAGE_SIZE && (() => {
+                                  const subCatPage = getSubCatPage(category.id);
+                                  const subCatTotalPages = Math.max(1, Math.ceil(category.subCategories.length / SUBCAT_PAGE_SIZE));
+                                  const subCatCurrentPage = Math.min(subCatPage, subCatTotalPages);
+                                  return (
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}>
+                                      <div style={{ fontSize: 12, color: '#64748b' }}>
+                                        Affichage de {(subCatCurrentPage - 1) * SUBCAT_PAGE_SIZE + 1} à {Math.min(subCatCurrentPage * SUBCAT_PAGE_SIZE, category.subCategories.length)} sur {category.subCategories.length}
+                                      </div>
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        <button
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            setSubCatPage(category.id, Math.max(1, subCatPage - 1));
+                                          }}
+                                          disabled={subCatCurrentPage === 1}
+                                          style={{
+                                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                            padding: '6px 10px', borderRadius: 8,
+                                            border: '1px solid #dbe4ee', background: '#fff',
+                                            color: '#334155', fontSize: 12, fontWeight: 600,
+                                            cursor: subCatCurrentPage === 1 ? 'not-allowed' : 'pointer',
+                                            opacity: subCatCurrentPage === 1 ? 0.45 : 1,
+                                          }}
+                                        >
+                                          ←
+                                        </button>
+                                        <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600, minWidth: 50, textAlign: 'center' }}>
+                                          {subCatCurrentPage} / {subCatTotalPages}
+                                        </span>
+                                        <button
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            setSubCatPage(category.id, Math.min(subCatTotalPages, subCatPage + 1));
+                                          }}
+                                          disabled={subCatCurrentPage === subCatTotalPages}
+                                          style={{
+                                            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                            padding: '6px 10px', borderRadius: 8,
+                                            border: '1px solid #dbe4ee', background: '#fff',
+                                            color: '#334155', fontSize: 12, fontWeight: 600,
+                                            cursor: subCatCurrentPage === subCatTotalPages ? 'not-allowed' : 'pointer',
+                                            opacity: subCatCurrentPage === subCatTotalPages ? 0.45 : 1,
+                                          }}
+                                        >
+                                          →
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })()}
                               </div>
                             </div>
                           </td>
@@ -2121,6 +2417,42 @@ function CategoriesTab({ queryClient }) {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Controls */}
+        {filteredCategories.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 16, paddingTop: 12 }}>
+            <div style={{ fontSize: 13, color: '#64748b' }}>
+              Affichage de {(catCurrentPage - 1) * CAT_PAGE_SIZE + 1} à {Math.min(catCurrentPage * CAT_PAGE_SIZE, filteredCategories.length)} sur {filteredCategories.length}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button
+                onClick={() => setCatPage((current) => Math.max(1, current - 1))}
+                disabled={catCurrentPage === 1}
+                style={{
+                  ...TOOLBAR_BUTTON_STYLE,
+                  opacity: catCurrentPage === 1 ? 0.45 : 1,
+                  cursor: catCurrentPage === 1 ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Précédent
+              </button>
+              <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600, minWidth: 60, textAlign: 'center' }}>
+                Page {catCurrentPage} / {catTotalPages}
+              </span>
+              <button
+                onClick={() => setCatPage((current) => Math.min(catTotalPages, current + 1))}
+                disabled={catCurrentPage === catTotalPages}
+                style={{
+                  ...TOOLBAR_BUTTON_STYLE,
+                  opacity: catCurrentPage === catTotalPages ? 0.45 : 1,
+                  cursor: catCurrentPage === catTotalPages ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Suivant
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {modal && (
@@ -2344,10 +2676,20 @@ function StructureTab({ queryClient }) {
 
   // ── Accordion state (one row open at a time) ──────────────────────────────
   const [expandedBatId, setExpandedBatId] = useState(null);
+  const [batPage, setBatPage] = useState(1);
 
   function toggleExpand(batId) {
     setExpandedBatId((curr) => (curr != null && String(curr) === String(batId) ? null : batId));
   }
+
+  // Pagination for buildings
+  const BAT_PAGE_SIZE = 10;
+  const batTotalPages = Math.max(1, Math.ceil(batiments.length / BAT_PAGE_SIZE));
+  const batCurrentPage = Math.min(batPage, batTotalPages);
+  const paginatedBatiments = useMemo(
+    () => batiments.slice((batCurrentPage - 1) * BAT_PAGE_SIZE, batCurrentPage * BAT_PAGE_SIZE),
+    [batiments, batCurrentPage],
+  );
 
   const expandedServices = useMemo(
     () => expandedBatId == null
@@ -2392,6 +2734,12 @@ function StructureTab({ queryClient }) {
       queryClient.invalidateQueries({ queryKey: ['users', 'batiments'] });
       setBatDel(null);
       setExpandedBatId((curr) => (curr != null && String(curr) === String(deletedId) ? null : curr));
+      toast.success('Bâtiment supprimé avec succès.');
+    },
+    onError: (error) => {
+      const msg = error?.response?.data?.detail ?? 'Erreur lors de la suppression du bâtiment.';
+      toast.error(msg);
+      setBatDel(null);
     },
   });
 
@@ -2407,7 +2755,16 @@ function StructureTab({ queryClient }) {
   });
   const deleteSvcM = useMutation({
     mutationFn: deleteService,
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['users', 'services'] }); setSvcDel(null); },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users', 'services'] });
+      setSvcDel(null);
+      toast.success('Service supprimé avec succès.');
+    },
+    onError: (error) => {
+      const msg = error?.response?.data?.detail ?? 'Erreur lors de la suppression du service.';
+      toast.error(msg);
+      setSvcDel(null);
+    },
   });
 
   // ── Submit helpers ────────────────────────────────────────────────────────
@@ -2498,7 +2855,7 @@ function StructureTab({ queryClient }) {
               <tr><td colSpan={5} style={{ padding: 24, textAlign: 'center', color: '#94a3b8' }}>Chargement…</td></tr>
             ) : batiments.length === 0 ? (
               <tr><td colSpan={5} style={{ padding: 24, textAlign: 'center', color: '#94a3b8' }}>Aucun bâtiment.</td></tr>
-            ) : batiments.map((bat) => {
+            ) : paginatedBatiments.map((bat) => {
               const batId = bat.idBatiment ?? bat.id_batiment;
               const etabNom = etabById[String(bat.idEtablissement ?? bat.id_etablissement ?? '')] ?? '—';
               const isExpanded = expandedBatId != null && String(expandedBatId) === String(batId);
@@ -2602,6 +2959,42 @@ function StructureTab({ queryClient }) {
           </tbody>
         </table>
       </div>
+
+      {/* Pagination Controls for Buildings */}
+      {batiments.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 16, paddingTop: 12 }}>
+          <div style={{ fontSize: 13, color: '#64748b' }}>
+            Affichage de {(batCurrentPage - 1) * BAT_PAGE_SIZE + 1} à {Math.min(batCurrentPage * BAT_PAGE_SIZE, batiments.length)} sur {batiments.length}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button
+              onClick={() => setBatPage((current) => Math.max(1, current - 1))}
+              disabled={batCurrentPage === 1}
+              style={{
+                ...TOOLBAR_BUTTON_STYLE,
+                opacity: batCurrentPage === 1 ? 0.45 : 1,
+                cursor: batCurrentPage === 1 ? 'not-allowed' : 'pointer',
+              }}
+            >
+              Précédent
+            </button>
+            <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600, minWidth: 60, textAlign: 'center' }}>
+              Page {batCurrentPage} / {batTotalPages}
+            </span>
+            <button
+              onClick={() => setBatPage((current) => Math.min(batTotalPages, current + 1))}
+              disabled={batCurrentPage === batTotalPages}
+              style={{
+                ...TOOLBAR_BUTTON_STYLE,
+                opacity: batCurrentPage === batTotalPages ? 0.45 : 1,
+                cursor: batCurrentPage === batTotalPages ? 'not-allowed' : 'pointer',
+              }}
+            >
+              Suivant
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Modal : Bâtiment ── */}
       {batModal && (
@@ -2717,7 +3110,7 @@ function SuiviAffectationTab({ queryClient }) {
   const [newPickedId,  setNewPickedId]  = useState('');
   const [histModal,    setHistModal]    = useState(null);
   const [affectForm,   setAffectForm]   = useState({
-    statut: 'en_service', idServiceActuel: '', idLieuAffectation: '', idDestinataire: '',
+    statut: 'en_service', idServiceActuel: '', idLieuAffectation: '', idDestinataire: '', idBatiment: '',
     etat: 'bon_etat', observation: '',
     dateDerniereAffectation: new Date().toISOString().split('T')[0],
   });
@@ -2728,6 +3121,7 @@ function SuiviAffectationTab({ queryClient }) {
   const svcsQ  = useQuery({ queryKey: ['users', 'services'],       queryFn: () => getServices(),      staleTime: 60_000 });
   const etabsQ = useQuery({ queryKey: ['users', 'etablissements'], queryFn: getEtablissements,        staleTime: 300_000 });
   const bensQ  = useQuery({ queryKey: ['users', 'beneficiaires'],  queryFn: () => getBeneficiaires(), staleTime: 300_000 });
+  const batsQ  = useQuery({ queryKey: ['users', 'batiments'],      queryFn: () => getBatiments(),     staleTime: 60_000 });
 
   const histInstanceId = histModal != null ? (histModal.idInstance ?? histModal.id_instance) : null;
   const histQ = useQuery({
@@ -2742,6 +3136,7 @@ function SuiviAffectationTab({ queryClient }) {
   const services      = svcsQ.data?.data?.results  ?? svcsQ.data?.data  ?? [];
   const etabs         = etabsQ.data?.data?.results ?? etabsQ.data?.data ?? [];
   const beneficiaires = bensQ.data?.data?.results  ?? bensQ.data?.data  ?? [];
+  const batiments     = batsQ.data?.data?.results  ?? batsQ.data?.data  ?? [];
   const mouvements    = histQ.data?.data?.results  ?? histQ.data?.data  ?? [];
 
   const instances = useMemo(
@@ -2764,7 +3159,7 @@ function SuiviAffectationTab({ queryClient }) {
     return list;
   }, [instances, search]);
 
-  const PAGE_SIZE   = 15;
+  const PAGE_SIZE   = 10;
   const totalPages  = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const paginated   = useMemo(
@@ -2779,10 +3174,22 @@ function SuiviAffectationTab({ queryClient }) {
     if (!newPickedId) return;
     const inst = instances.find((i) => String(i.idInstance ?? i.id_instance) === newPickedId);
     if (!inst) return;
+    const svcObj = inst.serviceActuel ?? inst.service_actuel ?? {};
+    let batId = svcObj.idBatiment ?? svcObj.id_batiment ?? '';
+    if (!batId) {
+      const svcId = inst.idServiceActuel ?? inst.id_service_actuel;
+      if (svcId) {
+        const foundSvc = services.find((s) => String(s.idService ?? s.id_service) === String(svcId));
+        if (foundSvc) {
+          batId = foundSvc.idBatiment ?? foundSvc.id_batiment ?? '';
+        }
+      }
+    }
     setAffectForm({
       statut:                  inst.statut ?? 'en_service',
       idServiceActuel:         String(inst.idServiceActuel   ?? inst.id_service_actuel   ?? ''),
       idLieuAffectation:       String(inst.idLieuAffectation ?? inst.id_lieu_affectation ?? ''),
+      idBatiment:              String(batId),
       idDestinataire:          String(inst.idDestinataire    ?? inst.id_destinataire     ?? ''),
       etat:                    inst.etat ?? 'bon_etat',
       observation:             inst.observation ?? '',
@@ -2802,12 +3209,54 @@ function SuiviAffectationTab({ queryClient }) {
   });
 
   // ── Helpers ───────────────────────────────────────────────────────────────
+  const handleEtabChange = (e) => {
+    const newVal = e.target.value;
+    setAffectForm((f) => ({
+      ...f,
+      idLieuAffectation: newVal,
+      idBatiment: '',
+      idServiceActuel: '',
+      idDestinataire: '',
+    }));
+  };
+
+  const handleBatChange = (e) => {
+    const newVal = e.target.value;
+    setAffectForm((f) => ({
+      ...f,
+      idBatiment: newVal,
+      idServiceActuel: '',
+      idDestinataire: '',
+    }));
+  };
+
+  const handleSvcChange = (e) => {
+    const newVal = e.target.value;
+    setAffectForm((f) => ({
+      ...f,
+      idServiceActuel: newVal,
+      idDestinataire: '',
+    }));
+  };
+
   function openAffect(instance) {
     const currentStatut = instance.statut ?? 'en_service';
+    const svcObj = instance.serviceActuel ?? instance.service_actuel ?? {};
+    let batId = svcObj.idBatiment ?? svcObj.id_batiment ?? '';
+    if (!batId) {
+      const svcId = instance.idServiceActuel ?? instance.id_service_actuel;
+      if (svcId) {
+        const foundSvc = services.find((s) => String(s.idService ?? s.id_service) === String(svcId));
+        if (foundSvc) {
+          batId = foundSvc.idBatiment ?? foundSvc.id_batiment ?? '';
+        }
+      }
+    }
     setAffectForm({
       statut:                  ['en_stock', 'en_service', 'en_maintenance'].includes(currentStatut) ? currentStatut : 'en_service',
       idServiceActuel:         String(instance.idServiceActuel   ?? instance.id_service_actuel   ?? ''),
       idLieuAffectation:       String(instance.idLieuAffectation ?? instance.id_lieu_affectation ?? ''),
+      idBatiment:              String(batId),
       idDestinataire:          String(instance.idDestinataire    ?? instance.id_destinataire     ?? ''),
       etat:                    instance.etat ?? 'bon_etat',
       observation:             instance.observation ?? '',
@@ -2958,11 +3407,40 @@ function SuiviAffectationTab({ queryClient }) {
       </div>
 
       {/* ── Pagination ── */}
-      {totalPages > 1 && (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
-          <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1} style={{ ...TOOLBAR_BUTTON_STYLE, padding: '6px 14px' }}>←</button>
-          <span style={{ fontSize: 13, color: '#64748b' }}>{currentPage} / {totalPages}</span>
-          <button type="button" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} style={{ ...TOOLBAR_BUTTON_STYLE, padding: '6px 14px' }}>→</button>
+      {filtered.length > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 12 }}>
+          <div style={{ fontSize: 12, color: '#64748b' }}>
+            Affichage de {(currentPage - 1) * PAGE_SIZE + 1} à {Math.min(currentPage * PAGE_SIZE, filtered.length)} sur {filtered.length}
+          </div>
+          <div style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              disabled={currentPage === 1}
+              style={{
+                ...TOOLBAR_BUTTON_STYLE,
+                padding: '7px 10px',
+                opacity: currentPage === 1 ? 0.45 : 1,
+              }}
+            >
+              Précédent
+            </button>
+            <div style={{ fontSize: 12, color: '#64748b' }}>
+              Page {currentPage} / {totalPages}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+              disabled={currentPage === totalPages}
+              style={{
+                ...TOOLBAR_BUTTON_STYLE,
+                padding: '7px 10px',
+                opacity: currentPage === totalPages ? 0.45 : 1,
+              }}
+            >
+              Suivant
+            </button>
+          </div>
         </div>
       )}
 
@@ -2989,19 +3467,9 @@ function SuiviAffectationTab({ queryClient }) {
                 </select>
               </label>
               <label style={labelStyle}>
-                Service
-                <select value={affectForm.idServiceActuel} onChange={(e) => setAffectForm((f) => ({ ...f, idServiceActuel: e.target.value }))} style={inputStyle}>
-                  <option value="">— Aucun —</option>
-                  {services.map((svc) => {
-                    const id = svc.idService ?? svc.id_service;
-                    return <option key={id} value={id}>{svc.nomService ?? svc.nom_service}</option>;
-                  })}
-                </select>
-              </label>
-              <label style={labelStyle}>
                 Établissement
-                <select value={affectForm.idLieuAffectation} onChange={(e) => setAffectForm((f) => ({ ...f, idLieuAffectation: e.target.value }))} style={inputStyle}>
-                  <option value="">— Aucun —</option>
+                <select value={affectForm.idLieuAffectation} onChange={handleEtabChange} style={inputStyle}>
+                  <option value="">— Sélectionner —</option>
                   {etabs.map((et) => {
                     const id = et.idEtablissement ?? et.id_etablissement;
                     return <option key={id} value={id}>{et.nom}</option>;
@@ -3009,21 +3477,60 @@ function SuiviAffectationTab({ queryClient }) {
                 </select>
               </label>
               <label style={labelStyle}>
-                Destinataire (optionnel)
-                <select value={affectForm.idDestinataire} onChange={(e) => setAffectForm((f) => ({ ...f, idDestinataire: e.target.value }))} style={inputStyle}>
-                  <option value="">— Aucun —</option>
-                  {beneficiaires.map((b) => {
-                    const id = b.idBeneficiaire ?? b.id_beneficiaire;
-                    return <option key={id} value={id}>{b.nom}</option>;
-                  })}
+                Bâtiment
+                <select 
+                  value={affectForm.idBatiment} 
+                  onChange={handleBatChange} 
+                  style={inputStyle}
+                  disabled={!affectForm.idLieuAffectation}
+                >
+                  <option value="">— Sélectionner —</option>
+                  {batiments
+                    .filter((b) => String(b.idEtablissement ?? b.id_etablissement) === String(affectForm.idLieuAffectation))
+                    .map((b) => {
+                      const id = b.idBatiment ?? b.id_batiment;
+                      return <option key={id} value={id}>{b.nom}</option>;
+                    })
+                  }
                 </select>
               </label>
               <label style={labelStyle}>
-                État
-                <select value={affectForm.etat} onChange={(e) => setAffectForm((f) => ({ ...f, etat: e.target.value }))} style={inputStyle}>
-                  {ETAT_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                Service
+                <select 
+                  value={affectForm.idServiceActuel} 
+                  onChange={handleSvcChange} 
+                  style={inputStyle}
+                  disabled={!affectForm.idBatiment}
+                >
+                  <option value="">— Sélectionner —</option>
+                  {services
+                    .filter((s) => String(s.idBatiment ?? s.id_batiment) === String(affectForm.idBatiment))
+                    .map((svc) => {
+                      const id = svc.idService ?? svc.id_service;
+                      return <option key={id} value={id}>{svc.nomService ?? svc.nom_service}</option>;
+                    })
+                  }
                 </select>
               </label>
+              <label style={labelStyle}>
+                Destinataire (optionnel)
+                <select 
+                  value={affectForm.idDestinataire} 
+                  onChange={(e) => setAffectForm((f) => ({ ...f, idDestinataire: e.target.value }))} 
+                  style={inputStyle}
+                  disabled={!affectForm.idServiceActuel}
+                >
+                  <option value="">— Aucun —</option>
+                  {beneficiaires
+                    .filter((b) => String(b.idService ?? b.id_service) === String(affectForm.idServiceActuel))
+                    .map((b) => {
+                      const id = b.idBeneficiaire ?? b.id_beneficiaire;
+                      return <option key={id} value={id}>{b.nom}</option>;
+                    })
+                  }
+                </select>
+              </label>
+
               <label style={labelStyle}>
                 Observation
                 <textarea value={affectForm.observation} onChange={(e) => setAffectForm((f) => ({ ...f, observation: e.target.value }))} style={{ ...inputStyle, minHeight: 72, resize: 'vertical' }} placeholder="Notes complémentaires…" />
@@ -3078,19 +3585,9 @@ function SuiviAffectationTab({ queryClient }) {
                 </select>
               </label>
               <label style={labelStyle}>
-                Service
-                <select value={affectForm.idServiceActuel} onChange={(e) => setAffectForm((f) => ({ ...f, idServiceActuel: e.target.value }))} style={inputStyle}>
-                  <option value="">— Aucun —</option>
-                  {services.map((svc) => {
-                    const id = svc.idService ?? svc.id_service;
-                    return <option key={id} value={id}>{svc.nomService ?? svc.nom_service}</option>;
-                  })}
-                </select>
-              </label>
-              <label style={labelStyle}>
                 Établissement
-                <select value={affectForm.idLieuAffectation} onChange={(e) => setAffectForm((f) => ({ ...f, idLieuAffectation: e.target.value }))} style={inputStyle}>
-                  <option value="">— Aucun —</option>
+                <select value={affectForm.idLieuAffectation} onChange={handleEtabChange} style={inputStyle}>
+                  <option value="">— Sélectionner —</option>
                   {etabs.map((et) => {
                     const id = et.idEtablissement ?? et.id_etablissement;
                     return <option key={id} value={id}>{et.nom}</option>;
@@ -3098,21 +3595,60 @@ function SuiviAffectationTab({ queryClient }) {
                 </select>
               </label>
               <label style={labelStyle}>
-                Destinataire (optionnel)
-                <select value={affectForm.idDestinataire} onChange={(e) => setAffectForm((f) => ({ ...f, idDestinataire: e.target.value }))} style={inputStyle}>
-                  <option value="">— Aucun —</option>
-                  {beneficiaires.map((b) => {
-                    const id = b.idBeneficiaire ?? b.id_beneficiaire;
-                    return <option key={id} value={id}>{b.nom}</option>;
-                  })}
+                Bâtiment
+                <select 
+                  value={affectForm.idBatiment} 
+                  onChange={handleBatChange} 
+                  style={inputStyle}
+                  disabled={!affectForm.idLieuAffectation}
+                >
+                  <option value="">— Sélectionner —</option>
+                  {batiments
+                    .filter((b) => String(b.idEtablissement ?? b.id_etablissement) === String(affectForm.idLieuAffectation))
+                    .map((b) => {
+                      const id = b.idBatiment ?? b.id_batiment;
+                      return <option key={id} value={id}>{b.nom}</option>;
+                    })
+                  }
                 </select>
               </label>
               <label style={labelStyle}>
-                État
-                <select value={affectForm.etat} onChange={(e) => setAffectForm((f) => ({ ...f, etat: e.target.value }))} style={inputStyle}>
-                  {ETAT_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                Service
+                <select 
+                  value={affectForm.idServiceActuel} 
+                  onChange={handleSvcChange} 
+                  style={inputStyle}
+                  disabled={!affectForm.idBatiment}
+                >
+                  <option value="">— Sélectionner —</option>
+                  {services
+                    .filter((s) => String(s.idBatiment ?? s.id_batiment) === String(affectForm.idBatiment))
+                    .map((svc) => {
+                      const id = svc.idService ?? svc.id_service;
+                      return <option key={id} value={id}>{svc.nomService ?? svc.nom_service}</option>;
+                    })
+                  }
                 </select>
               </label>
+              <label style={labelStyle}>
+                Destinataire (optionnel)
+                <select 
+                  value={affectForm.idDestinataire} 
+                  onChange={(e) => setAffectForm((f) => ({ ...f, idDestinataire: e.target.value }))} 
+                  style={inputStyle}
+                  disabled={!affectForm.idServiceActuel}
+                >
+                  <option value="">— Aucun —</option>
+                  {beneficiaires
+                    .filter((b) => String(b.idService ?? b.id_service) === String(affectForm.idServiceActuel))
+                    .map((b) => {
+                      const id = b.idBeneficiaire ?? b.id_beneficiaire;
+                      return <option key={id} value={id}>{b.nom}</option>;
+                    })
+                  }
+                </select>
+              </label>
+
               <label style={labelStyle}>
                 Observation
                 <textarea value={affectForm.observation} onChange={(e) => setAffectForm((f) => ({ ...f, observation: e.target.value }))} style={{ ...inputStyle, minHeight: 72, resize: 'vertical' }} placeholder="Notes complémentaires…" />
@@ -3200,6 +3736,7 @@ function DebarrasTab({ queryClient }) {
   const [form,           setForm]           = useState({ idInstance: '', idRessource: '', motif: 'panne', justification: '' });
   const [formErr,        setFormErr]        = useState('');
   const [instanceSearch, setInstanceSearch] = useState('');
+  const [archivePage,    setArchivePage]    = useState(1);
 
   const allInstQ = useQuery({ queryKey: ['resources', 'instances', 'all'], queryFn: () => getInstances({ page_size: 1000 }), staleTime: 30_000 });
   const rebutsQ  = useQuery({ queryKey: ['returns', 'retours'],            queryFn: () => getRetours({ page_size: 1000 }),   staleTime: 30_000 });
@@ -3269,6 +3806,15 @@ function DebarrasTab({ queryClient }) {
     debarrasM.mutate({ idInstance: form.idInstance, idRessource: form.idRessource, motif: form.motif, justification: form.justification });
   }
 
+  // Pagination for archive
+  const ARCHIVE_PAGE_SIZE = 10;
+  const archiveTotalPages = Math.max(1, Math.ceil(archive.length / ARCHIVE_PAGE_SIZE));
+  const archiveCurrentPage = Math.min(archivePage, archiveTotalPages);
+  const paginatedArchive = useMemo(
+    () => archive.slice((archiveCurrentPage - 1) * ARCHIVE_PAGE_SIZE, archiveCurrentPage * ARCHIVE_PAGE_SIZE),
+    [archive, archiveCurrentPage],
+  );
+
   const overlay    = { position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(4px)', display: 'grid', placeItems: 'center', padding: 16 };
   const panel      = { width: 'min(540px, 96vw)', background: '#fff', borderRadius: 16, border: '1px solid #e2e8f0', boxShadow: '0 24px 64px rgba(15,23,42,0.20)', padding: 24, maxHeight: '90vh', overflowY: 'auto' };
   const mHead      = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 };
@@ -3310,7 +3856,7 @@ function DebarrasTab({ queryClient }) {
                 <tr><td colSpan={5} style={{ padding: 32, textAlign: 'center', color: '#94a3b8' }}>Chargement…</td></tr>
               ) : archive.length === 0 ? (
                 <tr><td colSpan={5} style={{ padding: 32, textAlign: 'center', color: '#94a3b8' }}>Aucun article débarrassé pour l'instant.</td></tr>
-              ) : archive.map((retour) => {
+              ) : paginatedArchive.map((retour) => {
                 const retourId  = retour.idRetour    ?? retour.id_retour;
                 const inst      = retour.instanceRessource ?? retour.instance_ressource ?? {};
                 const res       = retour.ressource   ?? {};
@@ -3333,6 +3879,42 @@ function DebarrasTab({ queryClient }) {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Controls for Archive */}
+        {archive.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginTop: 16, paddingTop: 12 }}>
+            <div style={{ fontSize: 13, color: '#64748b' }}>
+              Affichage de {(archiveCurrentPage - 1) * ARCHIVE_PAGE_SIZE + 1} à {Math.min(archiveCurrentPage * ARCHIVE_PAGE_SIZE, archive.length)} sur {archive.length}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <button
+                onClick={() => setArchivePage((current) => Math.max(1, current - 1))}
+                disabled={archiveCurrentPage === 1}
+                style={{
+                  ...TOOLBAR_BUTTON_STYLE,
+                  opacity: archiveCurrentPage === 1 ? 0.45 : 1,
+                  cursor: archiveCurrentPage === 1 ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Précédent
+              </button>
+              <span style={{ fontSize: 13, color: '#64748b', fontWeight: 600, minWidth: 60, textAlign: 'center' }}>
+                Page {archiveCurrentPage} / {archiveTotalPages}
+              </span>
+              <button
+                onClick={() => setArchivePage((current) => Math.min(archiveTotalPages, current + 1))}
+                disabled={archiveCurrentPage === archiveTotalPages}
+                style={{
+                  ...TOOLBAR_BUTTON_STYLE,
+                  opacity: archiveCurrentPage === archiveTotalPages ? 0.45 : 1,
+                  cursor: archiveCurrentPage === archiveTotalPages ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Suivant
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Modal */}

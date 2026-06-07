@@ -45,11 +45,22 @@ def _find_or_create_ressource(instance):
             if not type_article:
                 type_article = TypeArticle.objects.filter(nom_categorie=type_detecte).first()
             if type_article:
+                if type_detecte == "consommable" and not instance.id_categorie_suggeree:
+                    return None
+                if type_detecte == "bien_inventaire" and not instance.id_sous_categorie_suggeree:
+                    return None
+
+                categorie = instance.id_categorie_suggeree
+                if not categorie and instance.id_sous_categorie_suggeree:
+                    categorie = instance.id_sous_categorie_suggeree.id_categorie
+
                 ressource = Ressource.objects.create(
                     designation=nom,
                     id_type=type_article,
                     id_sous_categorie=instance.id_sous_categorie_suggeree,
+                    id_categorie=categorie,
                     unite_mesure=normalize_unite_mesure(instance.unite),
+                    seuil_alerte=instance.seuil_alerte,
                 )
                 StagingItem.objects.filter(pk=instance.pk).update(id_ressource_liee=ressource)
 
@@ -60,9 +71,13 @@ def _integrate_item_into_stock(staging_item, ressource, marche):
     """Create/update LotArticle and Stock/InstanceRessource for one staging item."""
     from django.contrib.contenttypes.models import ContentType
 
-    from apps.resources.models import InstanceRessource, MouvementStock
+    from apps.resources.models import InstanceRessource, MouvementStock, Stock
     from apps.resources.services import increment_stock
     from apps.resources.signals import _notify_gestionnaires_for_stock
+
+    if ressource and staging_item.seuil_alerte is not None:
+        ressource.seuil_alerte = staging_item.seuil_alerte
+        ressource.save(update_fields=["seuil_alerte"])
 
     lot, created = LotArticle.objects.get_or_create(
         id_marche=marche,
@@ -88,8 +103,9 @@ def _integrate_item_into_stock(staging_item, ressource, marche):
             utilisateur=None,
             source_object=staging_item,
         )
-        stock = ressource.stock
-        _notify_gestionnaires_for_stock(stock.pk)
+        stock = Stock.objects.filter(id_ressource=ressource).first()
+        if stock:
+            _notify_gestionnaires_for_stock(stock.pk)
     else:
         from datetime import date as _date  # noqa: PLC0415
 

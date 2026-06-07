@@ -164,6 +164,30 @@ export default function App() {
             }
           />
           <Route
+            path="/gestionnaire/donnees-extraites"
+            element={
+              <ProtectedRoute requiredRole="gestionnaire_magasin">
+                <DonneesExtraitesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/gestionnaire/donnees-extraites/:import_id"
+            element={
+              <ProtectedRoute requiredRole="gestionnaire_magasin">
+                <DonneesExtraitesDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/gestionnaire/donnees-extraites/:import_id/"
+            element={
+              <ProtectedRoute requiredRole="gestionnaire_magasin">
+                <DonneesExtraitesDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/gestionnaire/demandes"
             element={
               <ProtectedRoute requiredRole="gestionnaire_magasin">

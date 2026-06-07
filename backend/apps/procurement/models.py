@@ -295,6 +295,7 @@ class StagingItem(models.Model):
         blank=True,
     )
     unite = models.CharField(max_length=20, blank=True, default="U")
+    seuil_alerte = models.IntegerField(null=True, blank=True, default=None)
     id_import = models.ForeignKey(
         ImportExcelBC,
         on_delete=models.CASCADE,
@@ -308,6 +309,13 @@ class StagingItem(models.Model):
     )
     id_sous_categorie_suggeree = models.ForeignKey(
         "resources.SousCategorie",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="staging_items",
+    )
+    id_categorie_suggeree = models.ForeignKey(
+        "resources.Categorie",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
