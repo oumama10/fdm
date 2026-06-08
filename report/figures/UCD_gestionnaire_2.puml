@@ -1,0 +1,68 @@
+@startuml UCD_gestionnaire_2
+title FMPDF — Gestionnaire Magasin : Cas d'Utilisation (Partie 2 : Suivi · IA)
+
+skinparam usecase {
+  BackgroundColor #F0F9FF
+  BorderColor     #2563EB
+  ArrowColor      #1E40AF
+}
+skinparam actor {
+  BackgroundColor #EFF6FF
+  BorderColor     #2563EB
+}
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam ranksep 45
+skinparam nodesep 28
+skinparam padding 7
+skinparam defaultFontSize 9
+left to right direction
+
+actor "Gestionnaire\nMagasin" as GM
+
+rectangle "Suivi — Stock, Retours & Structure" #FFFBEB {
+  usecase "Consulter stocks consommables"          as UC_S1
+  usecase "Définir seuil d'alerte stock"           as UC_S2
+  usecase "Consulter inventaire biens"             as UC_S3
+  usecase "Consulter mouvements de stock"          as UC_S4
+  usecase "Consulter résumé du stock"              as UC_S5
+  usecase "Gérer catégories / sous-catégories"     as UC_S6
+  usecase "Gérer ressources"                       as UC_S7
+  usecase "Consulter retours"                      as UC_R2
+  usecase "Réceptionner un retour"                 as UC_R3
+  usecase "Appliquer décision de retour"           as UC_R4
+  usecase "Gérer services"                         as UC_A2
+  usecase "Gérer bâtiments / établissements"       as UC_A5
+}
+
+rectangle "Assistant IA (POC)" #F0FFF4 {
+  usecase "Interroger les données en langage naturel" as UC_AI1
+  usecase "Consulter stock via chat"                  as UC_AI2
+  usecase "Consulter décharges en attente via chat"   as UC_AI3
+  usecase "Consulter demandes en cours via chat"      as UC_AI4
+}
+
+note bottom of UC_AI1
+  Fonctionnalité en cours d'implémentation
+  (Sprint 6 — Ollama + Mistral 7B)
+end note
+
+' Associations
+GM --> UC_S1
+GM --> UC_S2
+GM --> UC_S3
+GM --> UC_S4
+GM --> UC_S5
+GM --> UC_S6
+GM --> UC_S7
+GM --> UC_R2
+GM --> UC_R3
+GM --> UC_R4
+GM --> UC_A2
+GM --> UC_A5
+GM --> UC_AI1
+GM --> UC_AI2
+GM --> UC_AI3
+GM --> UC_AI4
+
+@enduml

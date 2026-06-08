@@ -39,7 +39,7 @@ Reporting                        & Manual cross-referencing, days of work  & Ins
 
 The platform covers the full resource lifecycle:
 \begin{itemize}
-  \item \textbf{30 database models} across 7 applications
+  \item \textbf{32 database models} across 8 applications
   \item \textbf{4 actor roles} with independently scoped permission sets
   \item \textbf{6 Celery task types} across 3 named queues
   \item \textbf{4 operational phases}: Entr\'{e}es, Sorties, Suivis, Statistiques
@@ -54,26 +54,26 @@ The platform covers the full resource lifecycle:
 
 \subsection{KPI Dashboard}
 
-The gestionnaire dashboard (\texttt{/gestionnaire/dashboard}) aggregates real-time operational
+The gestionnaire dashboard (\textit{/gestionnaire/dashboard}) aggregates real-time operational
 metrics from the reporting endpoints:
 
 \begin{itemize}
-  \item Total pending demands (\texttt{statut=en\_cours})
-  \item Stock alert count (resources where \texttt{quantite\_disponible <= seuil\_alerte})
-  \item D\'{e}charges awaiting signature (\texttt{statut=en\_attente\_signature})
+  \item Total pending demands (\textit{statut=en\_cours})
+  \item Stock alert count (resources where \textit{quantite\_disponible <= seuil\_alerte})
+  \item D\'{e}charges awaiting signature (\textit{statut=en\_attente\_signature})
   \item Recent stock movements (last 7 days, by type)
   \item Procurement deadline alerts by severity level (info / warning / critique)
 \end{itemize}
 
 \subsection{Consumption Analysis}
 
-The \texttt{ReportingPage} provides four analytical views rendered with \textbf{Recharts}:
+The \textit{ReportingPage} provides four analytical views rendered with \textbf{Recharts}:
 
 \begin{description}
   \item[\textbf{Stock snapshot}] Point-in-time quantities per resource, filterable by type and
     category, with color-coded alert threshold indicators.
-  \item[\textbf{Periodic stock evolution}] Line chart of \texttt{quantite\_disponible} over a
-    configurable date range, built from \texttt{MouvementStock} aggregations.
+  \item[\textbf{Periodic stock evolution}] Line chart of \textit{quantite\_disponible} over a
+    configurable date range, built from \textit{MouvementStock} aggregations.
   \item[\textbf{Procurement bilan}] Bar chart of received quantities by supplier and procurement
     type over a selected year.
   \item[\textbf{Purchase statistics}] Breakdown of procurement value and volume by article type,
@@ -134,9 +134,15 @@ requirements.
 
 \subsection{Docker Service}
 
-A new \texttt{ollama} service is added to \texttt{docker-compose.yml}:
+\begin{warningbox}[Implementation Status]
+The Ollama Docker service and the AI chat assistant are currently in development and will be
+integrated in the final phase of Sprint~6. The architecture and code presented in this section
+constitute the technical specification for the planned implementation.
+\end{warningbox}
 
-\begin{lstlisting}[language=docker, caption={Ollama Docker service configuration}]
+The \textit{ollama} service will be added to \textit{docker-compose.yml} as part of the AI assistant implementation:
+
+\begin{lstlisting}[language=docker, caption={Ollama Docker service configuration (planned)}]
   ollama:
     image: ollama/ollama
     volumes:
@@ -146,21 +152,21 @@ A new \texttt{ollama} service is added to \texttt{docker-compose.yml}:
     restart: unless-stopped
 \end{lstlisting}
 
-The Mistral 7B model is pulled on first startup:
+The Mistral 7B model will be pulled on first startup:
 \begin{lstlisting}[language=bash, caption={Pull Mistral 7B into the Ollama container}]
 docker exec -it ollama ollama pull mistral
 \end{lstlisting}
 
 \subsection{Django Implementation}
 
-A new \texttt{chat} Django application provides the API endpoint:
+A new \textit{chat} Django application provides the API endpoint:
 
 \begin{lstlisting}[language=Python, caption={Intent parser --- maps natural language to ORM queries}]
 # chat/services.py
 
 INTENT_PATTERNS = [
     (r'stock\s+(?:de\s+)?(.+)',        'stock_query'),
-    (r'décharges?\s+en\s+attente', 'pending_decharges'),
+    (r'decharges?\s+en\s+attente', 'pending_decharges'),
     (r'mouvements?\s+(?:de\s+)?(.+)',  'movement_history'),
     (r'demandes?\s+en\s+cours',        'pending_demands'),
 ]
@@ -276,7 +282,7 @@ class ChatQueryView(APIView):
 \textbf{Constraint} & \textbf{How it is met} \\
 \midrule
 Local inference only      & Ollama runs Mistral 7B entirely on the institution's server; no data leaves the internal Docker network \\
-Read-only data access     & The \texttt{execute\_intent()} function only calls \texttt{.filter()}, \texttt{.select\_related()}, and \texttt{.count()} --- never \texttt{.create()}, \texttt{.update()}, or \texttt{.delete()} \\
+Read-only data access     & The \textit{execute\_intent()} function only calls \textit{.filter()}, \textit{.select\_related()}, and \textit{.count()} --- never \textit{.create()}, \textit{.update()}, or \textit{.delete()} \\
 Context injection (not RAG) & Structured ORM query results are formatted as JSON and injected into the Mistral prompt; no vector database required for v1 \\
 Scoped to warehouse data  & The system prompt explicitly instructs Mistral to answer only from the provided data and refuse off-topic queries \\
 \bottomrule
@@ -293,13 +299,13 @@ Scoped to warehouse data  & The system prompt explicitly instructs Mistral to an
   fonttitle=\small
 ]
   \textbf{User:} Quel est le stock de papier A4 ?\\[4pt]
-  \textit{Intent detected: \texttt{stock\_query}, entity: ``papier a4''}\\[2pt]
+  \textit{Intent detected: \textit{stock\_query}, entity: ``papier a4''}\\[2pt]
   \textbf{Assistant:} Le stock actuel de Papier A4 (Ramette 500 feuilles) est de
   \textbf{143 unit\'{e}s disponibles}, dont 20 r\'{e}serv\'{e}es pour des demandes en cours.
   Le seuil d'alerte est fix\'{e} \`{a} 50 unit\'{e}s --- le stock est \textbf{suffisant}.\\[8pt]
 
   \textbf{User:} Quelles d\'{e}charges sont en attente de signature ?\\[4pt]
-  \textit{Intent detected: \texttt{pending\_decharges}}\\[2pt]
+  \textit{Intent detected: \textit{pending\_decharges}}\\[2pt]
   \textbf{Assistant:} Il y a actuellement \textbf{3 d\'{e}charges} en attente de signature :\\
   \quad $\bullet$ DCH-2026-0041 --- Service de Cardiologie (g\'{e}n\'{e}r\'{e}e le 28/05/2026)\\
   \quad $\bullet$ DCH-2026-0042 --- Laboratoire d'Anatomie (g\'{e}n\'{e}r\'{e}e le 29/05/2026)\\
@@ -317,22 +323,22 @@ Scoped to warehouse data  & The system prompt explicitly instructs Mistral to an
 \subsection{Scalability}
 
 \begin{itemize}
-  \item \textbf{Horizontal scaling}: The three Celery queues (\texttt{ocr}, \texttt{pdf},
-    \texttt{alerts}) can be scaled independently by adding worker container replicas in the
-    \texttt{docker-compose.yml}.
+  \item \textbf{Horizontal scaling}: The three Celery queues (\textit{ocr}, \textit{pdf},
+    \textit{alerts}) can be scaled independently by adding worker container replicas in the
+    \textit{docker-compose.yml}.
   \item \textbf{Query scalability}: Composite indexes on the seven highest-traffic query paths
     ensure sub-500\,ms list endpoint responses for datasets up to 10,000 rows.
   \item \textbf{Storage scalability}: Named Docker volumes decouple storage from compute.
-    Migrating to a managed PostgreSQL service (e.g., RDS, Azure Database) requires only a
+    Migrating to a managed PostgreSQL service (for example, RDS, Azure Database) requires only a
     connection string change.
 \end{itemize}
 
 \subsection{Maintainability}
 
 \begin{itemize}
-  \item \textbf{Consistent conventions}: The \texttt{id\_\{model\_name\}} primary key naming
-    convention and abstract base models (\texttt{TimestampedModel}, \texttt{SoftDeleteModel})
-    enforce uniformity across all 30 models.
+  \item \textbf{Consistent conventions}: The \textit{id\_\{model\_name\}} primary key naming
+    convention and abstract base models (\textit{TimestampedModel}, \textit{SoftDeleteModel})
+    enforce uniformity across all 32 models.
   \item \textbf{Signal-based state transitions}: Business logic that transitions model state
     lives in Django signals or model methods, not in views, making it testable in isolation.
   \item \textbf{Soft delete}: Deleting a catalog entry does not break historical references
@@ -343,10 +349,10 @@ Scoped to warehouse data  & The system prompt explicitly instructs Mistral to an
 
 \begin{itemize}
   \item \textbf{Transactional safety}: Sequential numbering, stock reservation, and
-    commit-phase operations all use \texttt{transaction.atomic()} with
-    \texttt{select\_for\_update()} where needed.
+    commit-phase operations all use \textit{transaction.atomic()} with
+    \textit{select\_for\_update()} where needed.
   \item \textbf{Database constraints}: Critical business rules are enforced at both the
-    application layer (\texttt{clean()}) and the database layer (\texttt{CheckConstraint}).
+    application layer (\textit{clean()}) and the database layer (\textit{CheckConstraint}).
   \item \textbf{Retry strategy}: Celery tasks retry up to 3 times on transient failures.
 \end{itemize}
 
@@ -356,7 +362,7 @@ Scoped to warehouse data  & The system prompt explicitly instructs Mistral to an
 % ─────────────────────────────────────────────────────────────
 
 \begin{description}
-  \item[\textbf{Extraction precision}] The rule-based \texttt{AIExtractor} (regex parser) is
+  \item[\textbf{Extraction precision}] The rule-based \textit{Extractor} (regex parser) is
     effective for well-structured digital procurement documents but fails on scanned PDFs,
     non-standard table layouts, and Arabic-language documents. A human correction step is
     always required.
@@ -389,8 +395,8 @@ future development phases, ordered by technical maturity and implementation comp
 \subsection{Near-term Extensions (6--12 months)}
 
 \begin{description}
-  \item[\textbf{NLP-based extraction}] Replace the regex \texttt{AIExtractor} with an
-    NLP entity extraction model (e.g., spaCy with a custom training set, or a fine-tuned
+  \item[\textbf{NLP-based extraction}] Replace the regex \textit{Extractor} with an
+    NLP entity extraction model (for example, spaCy with a custom training set, or a fine-tuned
     multilingual BERT model) to improve extraction accuracy on non-standard documents and
     Arabic-language procurement files.
 
@@ -399,7 +405,7 @@ future development phases, ordered by technical maturity and implementation comp
     RAG pipeline over historical documents (procurement archives, d\'{e}charge PDFs).
 
   \item[\textbf{Predictive stock forecasting}] Implement a time-series model (Prophet or
-    ARIMA) trained on \texttt{MouvementStock} history~\cite{kleppmann2017designing} to predict
+    ARIMA) trained on \textit{MouvementStock} history~\cite{kleppmann2017designing} to predict
     stock depletion dates and trigger proactive replenishment alerts.
 \end{description}
 
@@ -415,7 +421,7 @@ future development phases, ordered by technical maturity and implementation comp
 
   \item[\textbf{Kafka event streaming}] Replace the synchronous Django signal bus with
     Apache Kafka for event streaming, enabling real-time analytics, event replay, and
-    multi-system integration (e.g., SAP, financial ERP systems).
+    multi-system integration (for example, SAP, financial ERP systems).
 \end{description}
 
 \subsection{Long-term Vision}
@@ -448,15 +454,15 @@ system and their implementation status:
 \textbf{DE Concept} & \textbf{Status} & \textbf{Implementation} \\
 \midrule
 ETL pipeline                  & \checkmark          & 6-step import pipeline \\
-Staging area                  & \checkmark          & \texttt{StagingItem} quarantine table \\
+Staging area                  & \checkmark          & \textit{StagingItem} quarantine table \\
 Data validation layer         & \checkmark          & Human-in-the-loop + DB constraints \\
 Async distributed processing  & \checkmark          & Celery / Redis / 3 queues \\
-Event logging                 & \checkmark          & \texttt{MouvementStock} ledger \\
+Event logging                 & \checkmark          & \textit{MouvementStock} ledger \\
 Immutable ledger              & \checkmark          & Append-only movement records \\
 Workflow orchestration        & \checkmark          & django-celery-beat periodic tasks \\
 Data normalization            & \checkmark          & Unit normalization, designation cleaning \\
-Transaction management        & \checkmark          & \texttt{transaction.atomic()} + \texttt{select\_for\_update} \\
-Auditability                  & \checkmark          & \texttt{JournalAudit} append-only trail \\
+Transaction management        & \checkmark          & \textit{transaction.atomic()} + \textit{select\_for\_update} \\
+Auditability                  & \checkmark          & \textit{JournalAudit} append-only trail \\
 Queue-based processing        & \checkmark          & Named queues: ocr / pdf / alerts \\
 Operational analytics         & \checkmark          & Dashboard, KPI endpoints, Recharts \\
 Semantic query layer (AI)     & \checkmark\ (POC)   & Ollama + Mistral 7B + intent parser \\

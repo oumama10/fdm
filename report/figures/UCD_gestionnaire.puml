@@ -1,0 +1,152 @@
+' Generated from UCD_FMPDF.puml
+' Actor: Gestionnaire Magasin
+' For FMPDF PFE Report — Chapter 2
+
+@startuml UCD_Gestionnaire
+title FMPDF — Gestionnaire Magasin : Cas d'Utilisation
+
+skinparam usecase {
+  BackgroundColor #F0F9FF
+  BorderColor     #2563EB
+  ArrowColor      #1E40AF
+}
+skinparam actor {
+  BackgroundColor #EFF6FF
+  BorderColor     #2563EB
+}
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam ranksep 35
+skinparam nodesep 20
+skinparam padding 5
+skinparam defaultFontSize 8
+left to right direction
+
+actor "Gestionnaire\nMagasin" as GM
+
+rectangle "Entrées — Acquisition" #FEF9FF {
+  usecase "Créer marché / BC / Don manuellement"             as UC_M1
+  usecase "Importer PDF / Excel (OCR)"                        as UC_M2
+  usecase "Classifier un article staging (Modifier/Classer)" as UC_M3
+  usecase "Confirmer réception marché"                        as UC_M7
+  usecase "Consulter marchés / BC / Dons"                     as UC_M8
+  usecase "Consulter détail d'un marché"                      as UC_M9
+  usecase "Consulter lots d'articles livrés"                  as UC_M10
+  usecase "Consulter étapes d'un marché"                      as UC_M11
+  usecase "Refuser un marché"                                 as UC_M12
+  usecase "Avancer une étape de marché"                       as UC_M13
+}
+
+rectangle "Sorties — Demandes & Décharges" #F0FFF4 {
+  usecase "Valider / traiter une demande"       as UC_D3
+  usecase "Refuser une demande"                 as UC_D4
+  usecase "Générer une décharge"                as UC_D5
+  usecase "Télécharger PDF décharge"            as UC_D6
+  usecase "Consulter types de décharges"        as UC_D7
+  usecase "Marquer décharge signée (confirmer)" as UC_D11
+  usecase "Consulter détail signature"          as UC_D12
+  usecase "Régénérer PDF décharge"              as UC_D13
+  usecase "Mettre demande en instance"          as UC_D14
+}
+
+rectangle "Suivi — Stock & Retours" #FFFBEB {
+  usecase "Consulter stocks consommables"      as UC_S1
+  usecase "Définir seuil d'alerte stock"       as UC_S2
+  usecase "Consulter inventaire biens"         as UC_S3
+  usecase "Consulter mouvements de stock"      as UC_S4
+  usecase "Consulter résumé du stock"          as UC_S5
+  usecase "Gérer catégories / sous-catégories" as UC_S6
+  usecase "Gérer ressources"                   as UC_S7
+  usecase "Consulter retours"                  as UC_R2
+  usecase "Réceptionner un retour"             as UC_R3
+  usecase "Appliquer décision de retour"       as UC_R4
+}
+
+rectangle "Gestion de la Structure" #FFF1F2 {
+  usecase "Gérer services"                   as UC_A2
+  usecase "Gérer bâtiments / établissements" as UC_A5
+}
+
+rectangle "Statistiques & Reporting" #F0F9FF {
+  usecase "Tableau de bord global"                 as UC_REP1
+  usecase "Rapport stock instantané"               as UC_REP2
+  usecase "Rapport stock périodique"               as UC_REP3
+  usecase "Bilan annuel des achats"                as UC_REP4
+  usecase "Statistiques des achats"                as UC_REP5
+  usecase "Résumé synthétique (dashboard-summary)" as UC_REP6
+}
+
+rectangle "Notifications & Alertes" #F8FAFC {
+  usecase "Consulter notifications"       as UC_N1
+  usecase "Nombre de non-lues"            as UC_N2
+  usecase "Marquer lue / tout lire"       as UC_N3
+  usecase "Consulter alertes délai marché" as UC_N4
+  usecase "Acquitter une alerte délai"    as UC_N5
+}
+
+rectangle "Assistant IA (POC)" #F0FFF4 {
+  usecase "Interroger les données en langage naturel" as UC_AI1
+  usecase "Consulter stock via chat"                  as UC_AI2
+  usecase "Consulter décharges en attente via chat"   as UC_AI3
+  usecase "Consulter demandes en cours via chat"      as UC_AI4
+}
+
+note bottom of UC_AI1
+  Fonctionnalité en cours d'implémentation
+  (Sprint 6 — Ollama + Mistral 7B)
+end note
+
+' ── Associations ──────────────────────────────────────
+GM --> UC_M1
+GM --> UC_M2
+GM --> UC_M3
+GM --> UC_M7
+GM --> UC_M8
+GM --> UC_M9
+GM --> UC_M10
+GM --> UC_M11
+GM --> UC_M12
+GM --> UC_M13
+GM --> UC_D3
+GM --> UC_D4
+GM --> UC_D5
+GM --> UC_D6
+GM --> UC_D7
+GM --> UC_D11
+GM --> UC_D12
+GM --> UC_D13
+GM --> UC_D14
+GM --> UC_S1
+GM --> UC_S2
+GM --> UC_S3
+GM --> UC_S4
+GM --> UC_S5
+GM --> UC_S6
+GM --> UC_S7
+GM --> UC_A2
+GM --> UC_A5
+GM --> UC_R2
+GM --> UC_R3
+GM --> UC_R4
+GM --> UC_REP1
+GM --> UC_REP2
+GM --> UC_REP3
+GM --> UC_REP4
+GM --> UC_REP5
+GM --> UC_REP6
+GM --> UC_N1
+GM --> UC_N2
+GM --> UC_N3
+GM --> UC_N4
+GM --> UC_N5
+GM --> UC_AI1
+GM --> UC_AI2
+GM --> UC_AI3
+GM --> UC_AI4
+
+' ── Include / Extend ──────────────────────────────────
+UC_M3 ..> UC_M7 : <<étend>>
+UC_D3 ..> UC_D5 : <<inclut>>
+UC_D5 ..> UC_D6 : <<inclut>>
+
+@enduml

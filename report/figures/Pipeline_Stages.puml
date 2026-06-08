@@ -1,0 +1,62 @@
+@startuml Pipeline_Stages
+title FMPDF — Import Pipeline : Stages sequentielles
+
+skinparam activity {
+  BackgroundColor #F0F9FF
+  BorderColor #2563EB
+  ArrowColor #1E40AF
+  FontSize 10
+}
+skinparam activityDiamond {
+  BackgroundColor #FEF9FF
+  BorderColor #2563EB
+}
+skinparam swimlane {
+  BorderColor #2563EB
+  TitleFontSize 11
+}
+skinparam ranksep 25
+skinparam nodesep 18
+
+|Service Financiere|
+start
+:Upload PDF or Excel file;
+:POST /api/procurement/import/\n**ImportExcelBC** created\nstatut_import = en_attente;
+
+|Celery / OCR Queue|
+:Extract raw text\n**pdfplumber** (PDF) - **openpyxl** (Excel);
+:Parse article lines\n**Extractor** -- regex, no AI;
+:Create **StagingItem** per extracted row\nstatut = en_attente;
+
+|Service Financiere|
+:Review extracted header\n(title, reference, supplier);
+:Send to Gestionnaire\nstatut_import -> en_revision;
+
+|Gestionnaire|
+:Receive IMPORT_STAGING notification;
+:Open MarcheDetailPage;
+note right
+  Alternative path:
+  Gestionnaire may reject the
+  entire marche at this point.
+  POST .../marches/{id}/refuser/
+  MarcheBC statut -> refuse
+  No items committed to catalog.
+end note
+:Edit general information\n(reference, fournisseur, observations);
+:Classify articles\n(type, categorie, ressource linked)\nstatut -> modifie;
+:Confirm Reception\nPOST .../marches/{id}/confirmer-reception/;
+
+|Database (PostgreSQL)|
+:Find or create **Ressource**;
+:Update **Stock** / create **InstanceRessource**;
+:Create **LotArticle**;
+:Create **MouvementStock** (type = entree);
+:ImportExcelBC statut_import -> valide;
+:MarcheBC statut -> receptionne_et_stocke;
+
+|Audit Log|
+:Write **JournalAudit** record\n(daemon thread -- non-blocking);
+stop
+
+@enduml

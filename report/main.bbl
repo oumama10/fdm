@@ -19,7 +19,7 @@
 
 \refsection{0}
   \datalist[entry]{none/global//global/global/global}
-    \entry{hochreiter1997scrum}{book}{}{}
+    \entry{schwaber2020scrum}{book}{}{}
       \name{author}{2}{}{%
         {{hash=ee6f08fcba839e09471a0bc69152b6a5}{%
            family={Schwaber},
@@ -47,106 +47,13 @@
       \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
-      \field{title}{The Scrum Guide: The Definitive Guide to Scrum}
+      \field{title}{The Scrum Guide: The Definitive Guide to Scrum: The Rules of the Game}
       \field{year}{2020}
       \verb{urlraw}
       \verb https://scrumguides.org/
       \endverb
       \verb{url}
       \verb https://scrumguides.org/
-      \endverb
-    \endentry
-    \entry{docker2024}{online}{}{}
-      \name{author}{1}{}{%
-        {{hash=4bd3b392874c74fba4ed57a24eae0ac1}{%
-           family={{Docker Inc.}},
-           familyi={D\bibinitperiod}}}%
-      }
-      \strng{namehash}{4bd3b392874c74fba4ed57a24eae0ac1}
-      \strng{fullhash}{4bd3b392874c74fba4ed57a24eae0ac1}
-      \strng{fullhashraw}{4bd3b392874c74fba4ed57a24eae0ac1}
-      \strng{bibnamehash}{4bd3b392874c74fba4ed57a24eae0ac1}
-      \strng{authorbibnamehash}{4bd3b392874c74fba4ed57a24eae0ac1}
-      \strng{authornamehash}{4bd3b392874c74fba4ed57a24eae0ac1}
-      \strng{authorfullhash}{4bd3b392874c74fba4ed57a24eae0ac1}
-      \strng{authorfullhashraw}{4bd3b392874c74fba4ed57a24eae0ac1}
-      \field{sortinit}{2}
-      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
-      \field{labelnamesource}{author}
-      \field{labeltitlesource}{title}
-      \field{title}{Docker Documentation}
-      \field{urlday}{1}
-      \field{urlmonth}{5}
-      \field{urlyear}{2026}
-      \field{year}{2024}
-      \field{urldateera}{ce}
-      \verb{urlraw}
-      \verb https://docs.docker.com/
-      \endverb
-      \verb{url}
-      \verb https://docs.docker.com/
-      \endverb
-    \endentry
-    \entry{drfdocs2024}{online}{}{}
-      \name{author}{1}{}{%
-        {{hash=e70200697136727810847e18b40c5a1d}{%
-           family={{Encode OSS Ltd.}},
-           familyi={E\bibinitperiod}}}%
-      }
-      \strng{namehash}{e70200697136727810847e18b40c5a1d}
-      \strng{fullhash}{e70200697136727810847e18b40c5a1d}
-      \strng{fullhashraw}{e70200697136727810847e18b40c5a1d}
-      \strng{bibnamehash}{e70200697136727810847e18b40c5a1d}
-      \strng{authorbibnamehash}{e70200697136727810847e18b40c5a1d}
-      \strng{authornamehash}{e70200697136727810847e18b40c5a1d}
-      \strng{authorfullhash}{e70200697136727810847e18b40c5a1d}
-      \strng{authorfullhashraw}{e70200697136727810847e18b40c5a1d}
-      \field{sortinit}{3}
-      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
-      \field{labelnamesource}{author}
-      \field{labeltitlesource}{title}
-      \field{title}{Django REST Framework Documentation}
-      \field{urlday}{1}
-      \field{urlmonth}{5}
-      \field{urlyear}{2026}
-      \field{year}{2024}
-      \field{urldateera}{ce}
-      \verb{urlraw}
-      \verb https://www.django-rest-framework.org/
-      \endverb
-      \verb{url}
-      \verb https://www.django-rest-framework.org/
-      \endverb
-    \endentry
-    \entry{react2024}{online}{}{}
-      \name{author}{1}{}{%
-        {{hash=6c56f762d9ebe73063cd2d157e97351f}{%
-           family={{Meta Open Source}},
-           familyi={M\bibinitperiod}}}%
-      }
-      \strng{namehash}{6c56f762d9ebe73063cd2d157e97351f}
-      \strng{fullhash}{6c56f762d9ebe73063cd2d157e97351f}
-      \strng{fullhashraw}{6c56f762d9ebe73063cd2d157e97351f}
-      \strng{bibnamehash}{6c56f762d9ebe73063cd2d157e97351f}
-      \strng{authorbibnamehash}{6c56f762d9ebe73063cd2d157e97351f}
-      \strng{authornamehash}{6c56f762d9ebe73063cd2d157e97351f}
-      \strng{authorfullhash}{6c56f762d9ebe73063cd2d157e97351f}
-      \strng{authorfullhashraw}{6c56f762d9ebe73063cd2d157e97351f}
-      \field{sortinit}{4}
-      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
-      \field{labelnamesource}{author}
-      \field{labeltitlesource}{title}
-      \field{title}{React Documentation}
-      \field{urlday}{1}
-      \field{urlmonth}{5}
-      \field{urlyear}{2026}
-      \field{year}{2024}
-      \field{urldateera}{ce}
-      \verb{urlraw}
-      \verb https://react.dev/
-      \endverb
-      \verb{url}
-      \verb https://react.dev/
       \endverb
     \endentry
     \entry{pdfplumber2024}{online}{}{}
@@ -165,8 +72,8 @@
       \strng{authornamehash}{9d32062ff8ef075418b4494724fb4cf1}
       \strng{authorfullhash}{9d32062ff8ef075418b4494724fb4cf1}
       \strng{authorfullhashraw}{9d32062ff8ef075418b4494724fb4cf1}
-      \field{sortinit}{5}
-      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{title}{pdfplumber: Plumb a {PDF} for detailed information about each text character, rectangle, and line}
@@ -196,8 +103,8 @@
       \strng{authornamehash}{f831bff1f5132f6edd2ec0e00e5b9af9}
       \strng{authorfullhash}{f831bff1f5132f6edd2ec0e00e5b9af9}
       \strng{authorfullhashraw}{f831bff1f5132f6edd2ec0e00e5b9af9}
-      \field{sortinit}{6}
-      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{title}{Django Documentation, Version 5.x}
@@ -232,8 +139,8 @@
       \strng{authornamehash}{312ac886938a9b2be4f8eb607567fe4c}
       \strng{authorfullhash}{312ac886938a9b2be4f8eb607567fe4c}
       \strng{authorfullhashraw}{312ac886938a9b2be4f8eb607567fe4c}
-      \field{sortinit}{7}
-      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{isbn}{978-0321127426}
@@ -259,13 +166,75 @@
       \strng{authornamehash}{34b8d5b1d29d175527a6642f3ec8a76d}
       \strng{authorfullhash}{34b8d5b1d29d175527a6642f3ec8a76d}
       \strng{authorfullhashraw}{34b8d5b1d29d175527a6642f3ec8a76d}
-      \field{sortinit}{8}
-      \field{sortinithash}{a231b008ebf0ecbe0b4d96dcc159445f}
+      \field{sortinit}{5}
+      \field{sortinithash}{20e9b4b0b173788c5dace24730f47d8c}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{isbn}{978-1449373320}
       \field{title}{Designing Data-Intensive Applications}
       \field{year}{2017}
+    \endentry
+    \entry{docker2024}{online}{}{}
+      \name{author}{1}{}{%
+        {{hash=4bd3b392874c74fba4ed57a24eae0ac1}{%
+           family={{Docker Inc.}},
+           familyi={D\bibinitperiod}}}%
+      }
+      \strng{namehash}{4bd3b392874c74fba4ed57a24eae0ac1}
+      \strng{fullhash}{4bd3b392874c74fba4ed57a24eae0ac1}
+      \strng{fullhashraw}{4bd3b392874c74fba4ed57a24eae0ac1}
+      \strng{bibnamehash}{4bd3b392874c74fba4ed57a24eae0ac1}
+      \strng{authorbibnamehash}{4bd3b392874c74fba4ed57a24eae0ac1}
+      \strng{authornamehash}{4bd3b392874c74fba4ed57a24eae0ac1}
+      \strng{authorfullhash}{4bd3b392874c74fba4ed57a24eae0ac1}
+      \strng{authorfullhashraw}{4bd3b392874c74fba4ed57a24eae0ac1}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Docker Documentation}
+      \field{urlday}{1}
+      \field{urlmonth}{5}
+      \field{urlyear}{2026}
+      \field{year}{2024}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://docs.docker.com/
+      \endverb
+      \verb{url}
+      \verb https://docs.docker.com/
+      \endverb
+    \endentry
+    \entry{drfdocs2024}{online}{}{}
+      \name{author}{1}{}{%
+        {{hash=e70200697136727810847e18b40c5a1d}{%
+           family={{Encode OSS Ltd.}},
+           familyi={E\bibinitperiod}}}%
+      }
+      \strng{namehash}{e70200697136727810847e18b40c5a1d}
+      \strng{fullhash}{e70200697136727810847e18b40c5a1d}
+      \strng{fullhashraw}{e70200697136727810847e18b40c5a1d}
+      \strng{bibnamehash}{e70200697136727810847e18b40c5a1d}
+      \strng{authorbibnamehash}{e70200697136727810847e18b40c5a1d}
+      \strng{authornamehash}{e70200697136727810847e18b40c5a1d}
+      \strng{authorfullhash}{e70200697136727810847e18b40c5a1d}
+      \strng{authorfullhashraw}{e70200697136727810847e18b40c5a1d}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Django REST Framework Documentation}
+      \field{urlday}{1}
+      \field{urlmonth}{5}
+      \field{urlyear}{2026}
+      \field{year}{2024}
+      \field{urldateera}{ce}
+      \verb{urlraw}
+      \verb https://www.django-rest-framework.org/
+      \endverb
+      \verb{url}
+      \verb https://www.django-rest-framework.org/
+      \endverb
     \endentry
     \entry{simplejwt2024}{online}{}{}
       \name{author}{1}{}{%
@@ -281,8 +250,8 @@
       \strng{authornamehash}{a3200b52be8c00bda32e9b1d6123fa45}
       \strng{authorfullhash}{a3200b52be8c00bda32e9b1d6123fa45}
       \strng{authorfullhashraw}{a3200b52be8c00bda32e9b1d6123fa45}
-      \field{sortinit}{1}
-      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{sortinit}{8}
+      \field{sortinithash}{a231b008ebf0ecbe0b4d96dcc159445f}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{title}{Simple {JWT}: A {JSON} Web Token authentication plugin for {Django REST Framework}}
@@ -312,8 +281,8 @@
       \strng{authornamehash}{a1db27179aedb5c3ca1937ad8598f620}
       \strng{authorfullhash}{a1db27179aedb5c3ca1937ad8598f620}
       \strng{authorfullhashraw}{a1db27179aedb5c3ca1937ad8598f620}
-      \field{sortinit}{1}
-      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{sortinit}{9}
+      \field{sortinithash}{0a5ebc79d83c96b6579069544c73c7d4}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
       \field{title}{Celery: Distributed Task Queue Documentation}
