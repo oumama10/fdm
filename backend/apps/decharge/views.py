@@ -181,7 +181,7 @@ class DechargeViewSet(viewsets.ModelViewSet):
         ):
             qs = qs.filter(id_demande__id_chef_demandeur=user)
 
-        return qs
+        return qs.order_by("-created_at")
 
     def get_object(self):
         obj = super().get_object()

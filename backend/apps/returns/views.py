@@ -59,7 +59,7 @@ class RetourMaterielViewSet(viewsets.ModelViewSet):
             and user.id_role.nom_role == "chef_service"
         ):
             qs = qs.filter(id_retourne_par=user)
-        return qs
+        return qs.order_by("-created_at")
 
     def perform_create(self, serializer):
         from apps.alerts.models import NotificationType  # noqa: PLC0415

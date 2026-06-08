@@ -20,11 +20,19 @@ def generate_numero_inventaire():
     current_year = date.today().year
     yyyy = str(current_year)
 
-    count = InstanceRessource.objects.filter(
+    max_num = 0
+    existing = InstanceRessource.objects.filter(
         numero_inventaire__startswith=f'INV-{yyyy}-'
-    ).count()
+    ).order_by('-numero_inventaire')
 
-    sequence = str(count + 1).zfill(4)
+    if existing.exists():
+        last = existing.first().numero_inventaire
+        try:
+            max_num = int(last.split('-')[-1])
+        except (ValueError, IndexError):
+            pass
+
+    sequence = str(max_num + 1).zfill(4)
     return f'INV-{yyyy}-{sequence}'
 
 

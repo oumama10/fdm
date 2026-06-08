@@ -132,13 +132,21 @@ class RessourceSerializer(serializers.ModelSerializer):
             else:
                 current_year = date.today().year
                 yyyy = str(current_year)
-                base_count = InstanceRessource.objects.filter(
-                    numero_inventaire__startswith=f'INV-{yyyy}-'
-                ).count()
                 
+                max_num = 0
+                existing = InstanceRessource.objects.filter(
+                    numero_inventaire__startswith=f'INV-{yyyy}-'
+                ).order_by('-numero_inventaire')
+                if existing.exists():
+                    last = existing.first().numero_inventaire
+                    try:
+                        max_num = int(last.split('-')[-1])
+                    except (ValueError, IndexError):
+                        pass
+
                 new_instances = []
                 for i in range(initial_quantite):
-                    seq = str(base_count + i + 1).zfill(4)
+                    seq = str(max_num + i + 1).zfill(4)
                     new_instances.append(
                         InstanceRessource(
                             id_ressource=instance,
