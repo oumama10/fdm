@@ -136,7 +136,7 @@ class MarcheBCViewSet(viewsets.ModelViewSet):
             Q(statut="en_attente_livraison", source="import", import_excel__statut_import="en_revision")
         )
 
-        return qs
+        return qs.order_by("-created_at")
 
     def perform_create(self, serializer):
         serializer.save(id_cree_par=self.request.user)

@@ -110,14 +110,22 @@ def _integrate_item_into_stock(staging_item, ressource, marche):
         from datetime import date as _date  # noqa: PLC0415
 
         yyyy = str(_date.today().year)
-        base_count = InstanceRessource.objects.filter(
+        max_num = 0
+        existing = InstanceRessource.objects.filter(
             numero_inventaire__startswith=f"INV-{yyyy}-"
-        ).count()
+        ).order_by('-numero_inventaire')
+        if existing.exists():
+            last = existing.first().numero_inventaire
+            try:
+                max_num = int(last.split('-')[-1])
+            except (ValueError, IndexError):
+                pass
+
         new_instances = [
             InstanceRessource(
                 id_ressource=ressource,
                 id_lot=lot,
-                numero_inventaire=f"INV-{yyyy}-{base_count + i + 1:04d}",
+                numero_inventaire=f"INV-{yyyy}-{max_num + i + 1:04d}",
                 statut="en_stock",
                 etat="neuf",
                 date_acquisition=_date.today(),

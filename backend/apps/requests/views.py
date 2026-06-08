@@ -67,7 +67,7 @@ class DemandeViewSet(viewsets.ModelViewSet):
             and user.id_role.nom_role == "chef_service"
         ):
             qs = qs.filter(id_chef_demandeur=user)
-        return qs
+        return qs.order_by("-created_at")
 
     def get_object(self):
         obj = super().get_object()

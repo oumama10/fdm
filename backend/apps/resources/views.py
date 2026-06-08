@@ -75,7 +75,7 @@ class CategorieViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(actif=True)
             elif normalized in ("false", "0", "no"):
                 qs = qs.filter(actif=False)
-        return qs
+        return qs.order_by("-created_at")
 
     def get_permissions(self):
         if self.action in ["list", "retrieve"]:
@@ -111,7 +111,7 @@ class SousCategorieViewSet(viewsets.ModelViewSet):
         cat_id = self.request.query_params.get("id_categorie") or self.request.query_params.get("categorie")
         if cat_id:
             qs = qs.filter(id_categorie_id=cat_id)
-        return qs
+        return qs.order_by("-created_at")
 
     def destroy(self, request, *args, **kwargs):
         from django.db.models.deletion import ProtectedError
@@ -172,7 +172,7 @@ class RessourceViewSet(viewsets.ModelViewSet):
         if type_param:
             qs = qs.filter(id_type__nom_categorie=type_param.lower())
 
-        return qs
+        return qs.order_by("-created_at")
 
     @action(detail=True, methods=["patch"], url_path="set_seuil",
             permission_classes=[IsGestionnaireOrAdmin])
@@ -244,7 +244,7 @@ class StockViewSet(_ReadUpdateViewSet):
                 qs = qs.filter(
                     id_ressource__id_sous_categorie__nom_sous_categorie__icontains=scat_value
                 )
-        return qs
+        return qs.order_by("-created_at")
 
     @action(detail=True, methods=["patch"], url_path="set_seuil")
     def set_seuil(self, request, pk=None):
@@ -339,7 +339,7 @@ class InstanceRessourceViewSet(viewsets.ModelViewSet):
         if id_ressource := params.get("id_ressource"):
             qs = qs.filter(id_ressource=id_ressource)
 
-        return qs
+        return qs.order_by("-created_at")
 
 
 # ---------------------------------------------------------------------------
