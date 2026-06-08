@@ -117,7 +117,6 @@ class MarcheBCSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id_marche",
             "date_creation",
-            "delai_reception_jours",
             "date_rejet",
             "id_rejete_par",
             "etapes",

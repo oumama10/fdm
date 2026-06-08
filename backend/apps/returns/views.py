@@ -49,6 +49,7 @@ class RetourMaterielViewSet(viewsets.ModelViewSet):
             "id_ressource",
             "id_instance_ressource",
             "id_retourne_par__id_service",
+            "id_retourne_par__id_role",
             "id_traite_par",
         )
         user = self.request.user
@@ -81,17 +82,19 @@ class RetourMaterielViewSet(viewsets.ModelViewSet):
             designation = retour.id_ressource.designation if retour.id_ressource else "matériel"
             retourne_par = retour.id_retourne_par
             nom = retourne_par.nom_complet if retourne_par else "Un utilisateur"
-            gestionnaires = Utilisateur.objects.filter(
-                id_role__nom_role="gestionnaire_magasin", actif=True
-            ).only("id_utilisateur")
-            for gestionnaire in gestionnaires:
-                create_notification(
-                    gestionnaire,
-                    NotificationType.RETOUR_ENREGISTRE,
-                    f"{nom} a enregistré un retour de '{designation}'.",
-                    content_object=retour,
-                    lien=f"/gestionnaire/retours/?id={retour.pk}",
-                )
+            creator_role = retourne_par.id_role.nom_role if (retourne_par and retourne_par.id_role) else None
+            if creator_role != "gestionnaire_magasin":
+                gestionnaires = Utilisateur.objects.filter(
+                    id_role__nom_role="gestionnaire_magasin", actif=True
+                ).only("id_utilisateur")
+                for gestionnaire in gestionnaires:
+                    create_notification(
+                        gestionnaire,
+                        NotificationType.RETOUR_ENREGISTRE,
+                        f"{nom} a enregistré un retour de '{designation}'.",
+                        content_object=retour,
+                        lien=f"/gestionnaire/retours/?id={retour.pk}",
+                    )
         except Exception:
             pass
 
@@ -223,20 +226,36 @@ class RetourMaterielViewSet(viewsets.ModelViewSet):
             "statut", "date_reception", "id_traite_par_id",
         ])
 
-        # Notify chef de service
+        # Notify chef de service or gestionnaire
         try:
             from apps.alerts.models import NotificationType
             from apps.alerts.notification_service import create_notification
+            from apps.users.models import Utilisateur
 
-            if retour.id_retourne_par:
+            designation = retour.id_ressource.designation if retour.id_ressource else "matériel"
+            creator_role = retour.id_retourne_par.id_role.nom_role if (retour.id_retourne_par and retour.id_retourne_par.id_role) else None
+
+            if creator_role == "gestionnaire_magasin":
+                nom = request.user.nom_complet
+                gestionnaires = Utilisateur.objects.filter(
+                    id_role__nom_role="gestionnaire_magasin", actif=True
+                ).only("id_utilisateur")
+                for gestionnaire in gestionnaires:
+                    create_notification(
+                        gestionnaire,
+                        NotificationType.RETOUR_TRAITE,
+                        f"Débarras enregistré: '{designation}' a été mis au débarras par {nom}.",
+                        content_object=retour,
+                        lien="/gestionnaire/stock?tab=debarras",
+                    )
+            elif retour.id_retourne_par:
                 labels = {"repare": "Réparé", "reaffecte": "Réaffecté", "debarras": "Débarras"}
-                designation = retour.id_ressource.designation if retour.id_ressource else "matériel"
                 create_notification(
                     retour.id_retourne_par,
                     NotificationType.RETOUR_TRAITE,
                     f"Votre retour de '{designation}' a été traité — Décision: {labels.get(decision_key, decision_key)}.",
                     content_object=retour,
-                    lien=f"/chef/retours/",
+                    lien="/chef/retours/",
                 )
         except Exception:
             pass

@@ -251,6 +251,21 @@ class InstanceRessource(TimestampedModel):
         related_name="instances",
     )
 
+    @property
+    def id_marche(self):
+        return self.id_lot.id_marche_id if self.id_lot else None
+
+    @property
+    def reference_marche(self):
+        lot = self.id_lot
+        marche = lot.id_marche if lot else None
+        if marche:
+            import_excel = getattr(marche, "import_excel", None)
+            if import_excel and import_excel.reference_document:
+                return import_excel.reference_document
+            return marche.reference
+        return None
+
     class Meta:
         verbose_name = "instance ressource"
         verbose_name_plural = "instances ressource"

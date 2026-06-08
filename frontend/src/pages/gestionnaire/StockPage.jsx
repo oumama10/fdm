@@ -23,7 +23,8 @@ import {
   getBatiments, createBatiment, updateBatiment, deleteBatiment,
   getServices, deleteService, createServiceJson, updateServiceJson,
 } from '../../api/users';
-import { createRetour, getRetours, updateDecision } from '../../api/returns';
+import { createRetour, getRetours, submitRetourDecision } from '../../api/returns';
+import { getMarches } from '../../api/procurement';
 
 // ── Field accessors ───────────────────────────────────────────────────────────
 const getCatId   = (c) => c.idCategorie      ?? c.id_categorie;
@@ -117,7 +118,15 @@ const EMPTY_FORM = {
 
 // ═════════════════════════════════════════════════════════════════════════════
 export default function StockPage() {
-  const [activeTab, setActiveTab] = useState('articles');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab = TABS.some((t) => t.key === tabParam) ? tabParam : 'articles';
+
+  const setActiveTab = (newTab) => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', newTab);
+    setSearchParams(nextParams, { replace: true });
+  };
   const queryClient = useQueryClient();
   const active = TABS.find((t) => t.key === activeTab);
 
@@ -958,6 +967,7 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
     date_acquisition: new Date().toISOString().split('T')[0],
     valeur_acquisition: '',
     observation: '',
+    reference_marche: '',
   });
 
   const instancesQuery = useQuery({
@@ -1033,6 +1043,7 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
         date_acquisition: new Date().toISOString().split('T')[0],
         valeur_acquisition: '',
         observation: '',
+        reference_marche: '',
       });
       toast.success('Exemplaire créé avec succès.');
     },
@@ -1056,6 +1067,7 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
       id_service_actuel: (instance.idServiceActuel ?? instance.id_service_actuel) ?? '',
       id_destinataire: (instance.idDestinataire ?? instance.id_destinataire) ?? '',
       observation: instance.observation ?? '',
+      reference_marche: instance.referenceMarche ?? instance.reference_marche ?? '',
     });
   };
 
@@ -1074,6 +1086,7 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
         id_service_actuel: toNullableId(draft.id_service_actuel),
         id_destinataire: toNullableId(draft.id_destinataire),
         observation: draft.observation ?? '',
+        reference_marche: draft.reference_marche !== undefined ? (draft.reference_marche.trim() || null) : null,
       },
     });
   };
@@ -1204,6 +1217,18 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
                   style={inputStyle}
                 />
               </div>
+              <div>
+                <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, display: 'block' }}>
+                  Marché / Bon de commande (optionnel)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ex: BC-2026-0099"
+                  value={createFormData.reference_marche}
+                  onChange={(e) => setCreateFormData(prev => ({ ...prev, reference_marche: e.target.value }))}
+                  style={inputStyle}
+                />
+              </div>
             </div>
             <div style={{ marginTop: 12 }}>
               <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 6, display: 'block' }}>
@@ -1249,6 +1274,9 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
                   }
                   if (createFormData.observation) {
                     payload.observation = createFormData.observation;
+                  }
+                  if (createFormData.reference_marche) {
+                    payload.reference_marche = createFormData.reference_marche.trim();
                   }
                   createMutation.mutate(payload);
                 }}
@@ -1333,7 +1361,21 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
                         )}
                       </td>
                       <td style={{ padding: '12px', color: '#334155' }}>{formatInstanceDate(instance.dateAcquisitionDisplay ?? instance.date_acquisition_display ?? instance.dateAcquisition ?? instance.date_acquisition)}</td>
-                      <td style={{ padding: '12px', color: '#334155' }}>{instance.referenceMarche ?? instance.reference_marche ?? '—'}</td>
+                      <td style={{ padding: '12px' }}>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={draft?.reference_marche ?? ''}
+                            onChange={(event) => setDraft((current) => ({ ...current, reference_marche: event.target.value }))}
+                            style={inputStyle}
+                            placeholder="Réf. marché..."
+                          />
+                        ) : (
+                          <span style={{ color: '#334155' }}>
+                            {instance.referenceMarche ?? instance.reference_marche ?? '—'}
+                          </span>
+                        )}
+                      </td>
                       <td style={{ padding: '12px', minWidth: 280 }}>
                         {isEditing ? (
                           <select
@@ -3607,6 +3649,8 @@ function DebarrasTab({ queryClient }) {
   const activeInstances = useMemo(
     () => allInstances.filter((i) => {
       if (i.statut === 'debarras') return false;
+      const r = i.ressource;
+      if (!r || (r.isBienInventaire ?? r.is_bien_inventaire) !== true) return false;
       return !pendingInstanceIds.has(String(i.idInstance ?? i.id_instance ?? ''));
     }),
     [allInstances, pendingInstanceIds],
@@ -3630,7 +3674,10 @@ function DebarrasTab({ queryClient }) {
         motif_retour:          motif,
       });
       const retourId = res.data.idRetour ?? res.data.id_retour;
-      await updateDecision(retourId, { decision: 'debarras', justification_decision: justification || '' });
+      await submitRetourDecision(retourId, {
+        decision: 'debarras',
+        justification_decision: justification.trim() || 'Débarras enregistré'
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['resources', 'instances'] });
