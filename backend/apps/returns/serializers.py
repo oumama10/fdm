@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
+from apps.resources.models import Ressource
 from .models import RetourMateriel
 
 
@@ -19,9 +20,18 @@ class _InstanceBriefSerializer(serializers.Serializer):
 class _UtilisateurBriefSerializer(serializers.Serializer):
     id_utilisateur = serializers.IntegerField()
     nom_complet = serializers.CharField()
+    role_nom = serializers.SerializerMethodField()
+
+    def get_role_nom(self, obj):
+        if obj and obj.id_role:
+            return obj.id_role.nom_role
+        return None
 
 
 class RetourMaterielSerializer(serializers.ModelSerializer):
+    id_ressource = serializers.PrimaryKeyRelatedField(
+        queryset=Ressource.all_objects.all()
+    )
     ressource = _RessourceBriefSerializer(source="id_ressource", read_only=True)
     instance_ressource = _InstanceBriefSerializer(
         source="id_instance_ressource", read_only=True

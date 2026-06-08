@@ -91,6 +91,10 @@ export default function RetoursPage() {
   const rows = useMemo(() => {
     const data = retoursQuery.data?.data?.results ?? retoursQuery.data?.data ?? [];
     const filtered = data.filter((row) => {
+      // Exclude direct debarras (returns created by a gestionnaire)
+      const creatorRole = row.retourne_par?.role_nom ?? row.retourne_par?.roleNom;
+      if (creatorRole === 'gestionnaire_magasin') return false;
+
       const id = String(row.idRetour ?? row.id_retour);
       if (highlightId && id === String(highlightId)) return true;
       const matchesMotif = motifFilter === 'tous' || (_v(row,'motifRetour','motif_retour')) === motifFilter;

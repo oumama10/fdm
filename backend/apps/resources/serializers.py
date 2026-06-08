@@ -239,7 +239,7 @@ class InstanceRessourceSerializer(serializers.ModelSerializer):
     service_actuel = _ServiceBriefSerializer(source="id_service_actuel", read_only=True)
     destinataire = _BeneficiaireBriefSerializer(source="id_destinataire", read_only=True)
     date_acquisition_display = serializers.SerializerMethodField()
-    reference_marche = serializers.SerializerMethodField()
+    reference_marche = serializers.CharField(required=False, allow_null=True)
     id_lot = _LotBriefSerializer(read_only=True)
 
     class Meta:
@@ -291,20 +291,16 @@ class InstanceRessourceSerializer(serializers.ModelSerializer):
             return marche.date_livraison_prevue
         return None
 
-    def get_reference_marche(self, obj):
-        lot = getattr(obj, "id_lot", None)
-        marche = getattr(lot, "id_marche", None) if lot else None
-        if marche:
-            import_excel = getattr(marche, "import_excel", None)
-            if import_excel and import_excel.reference_document:
-                return import_excel.reference_document
-            return marche.reference
-        return None
-
     def create(self, validated_data):
         """Auto-generate numero_inventaire if not provided"""
         from datetime import date
         
+        ref_marche = validated_data.pop("reference_marche", None)
+        id_ressource = validated_data.get("id_ressource")
+
+        if ref_marche and id_ressource:
+            validated_data["id_lot"] = self._get_or_create_lot_by_ref(ref_marche, id_ressource)
+
         # Auto-generate numero_inventaire if empty
         if not validated_data.get('numero_inventaire'):
             current_year = date.today().year
@@ -328,6 +324,48 @@ class InstanceRessourceSerializer(serializers.ModelSerializer):
         
         instance = super().create(validated_data)
         return instance
+
+    def update(self, instance, validated_data):
+        has_ref = "reference_marche" in validated_data
+        ref_marche = validated_data.pop("reference_marche", None)
+
+        if ref_marche:
+            id_ressource = validated_data.get("id_ressource", instance.id_ressource)
+            validated_data["id_lot"] = self._get_or_create_lot_by_ref(ref_marche, id_ressource)
+        elif has_ref:
+            validated_data["id_lot"] = None
+
+        return super().update(instance, validated_data)
+
+    def _get_or_create_lot_by_ref(self, ref_marche, id_ressource):
+        from apps.procurement.models import LotArticle, MarcheBC
+        from django.db.models import Max
+
+        ref_str = ref_marche.strip()
+        if not ref_str:
+            return None
+
+        marche, _ = MarcheBC.objects.get_or_create(
+            reference=ref_str,
+            defaults={"type_acquisition": "marche", "statut": "receptionne_et_stocke"}
+        )
+
+        lot = LotArticle.objects.filter(id_marche=marche, id_ressource=id_ressource).first()
+        if lot:
+            return lot
+
+        max_lot = LotArticle.objects.filter(id_marche=marche).aggregate(Max("numero_lot"))["numero_lot__max"]
+        next_num = (max_lot or 0) + 1
+
+        lot = LotArticle.objects.create(
+            id_marche=marche,
+            id_ressource=id_ressource,
+            numero_lot=next_num,
+            quantite_commandee=1,
+            quantite_recue=1,
+            designation=id_ressource.designation,
+        )
+        return lot
 
 
 class MouvementStockSerializer(serializers.ModelSerializer):

@@ -83,14 +83,14 @@ class MarcheBC(SoftDeleteModel):
     _DELIVERY_DATE_TRIGGERS = {"date_attribution", "delai_reception_jours", "type_acquisition"}
 
     def save(self, *args, **kwargs):
-        is_creation = self._state.adding
-        if self.type_acquisition == "marche":
-            self.delai_reception_jours = 90
-        elif self.type_acquisition == "donation":
-            self.delai_reception_jours = 0
+        is_creation = self.pk is None or self._state.adding
+        if is_creation:
+            if self.type_acquisition == "marche" and self.delai_reception_jours is None:
+                self.delai_reception_jours = 90
+            elif self.type_acquisition == "donation" and self.delai_reception_jours is None:
+                self.delai_reception_jours = 0
         # bon_commande: use the assigned delai_reception_jours (from extraction or manual)
 
-        is_creation = self.pk is None
         update_fields = kwargs.get("update_fields")
 
         if is_creation:

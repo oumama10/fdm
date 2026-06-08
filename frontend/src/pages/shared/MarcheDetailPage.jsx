@@ -260,6 +260,10 @@ export default function MarcheDetailPage() {
       organisme_donateur:     marche.organisme_donateur ?? marche.organismeDonateur ?? '',
       type_donateur:          marche.type_donateur      ?? marche.typeDonateur      ?? '',
       contact_donateur:       marche.contact_donateur   ?? marche.contactDonateur   ?? '',
+      date_attribution:       marche.date_attribution   ?? marche.dateAttribution   ?? '',
+      delai_reception_jours:  (marche.delai_reception_jours ?? marche.delaiReceptionJours) != null
+                                ? String(marche.delai_reception_jours ?? marche.delaiReceptionJours)
+                                : '',
     });
     setEditInfos(true);
   }
@@ -269,6 +273,8 @@ export default function MarcheDetailPage() {
     const payload = { statut: infosForm.statut };
     if (infosForm.statut === 'refuse') payload.motif_rejet = infosForm.motif_rejet;
     if (infosForm.date_livraison_prevue) payload.date_livraison_prevue = infosForm.date_livraison_prevue;
+    payload.date_attribution = infosForm.date_attribution || null;
+    payload.delai_reception_jours = infosForm.delai_reception_jours !== '' ? Number(infosForm.delai_reception_jours) : null;
     if (isDonation) {
       payload.nom_donateur       = infosForm.nom_donateur;
       payload.organisme_donateur = infosForm.organisme_donateur;
@@ -501,8 +507,14 @@ export default function MarcheDetailPage() {
             <FormRow label="Date livraison prévue">
               <input style={inputStyle} type="date" value={infosForm.date_livraison_prevue} onChange={e => setInfosForm(f => ({ ...f, date_livraison_prevue: e.target.value }))} />
             </FormRow>
-            <FormRow label="Délai prévu">
-              <input style={{ ...inputStyle, background: '#f8fafc', color: '#94a3b8' }} value={(marche.delaiReceptionJours ?? marche.delai_reception_jours) != null ? `${marche.delaiReceptionJours ?? marche.delai_reception_jours} jours` : '—'} disabled />
+            <FormRow label="Délai prévu (jours)">
+              <input
+                style={inputStyle}
+                type="number"
+                min="0"
+                value={infosForm.delai_reception_jours}
+                onChange={e => setInfosForm(f => ({ ...f, delai_reception_jours: e.target.value }))}
+              />
             </FormRow>
             <FormRow label="Date d'attribution">
               <input style={inputStyle} type="date" value={infosForm.date_attribution} onChange={e => setInfosForm(f => ({ ...f, date_attribution: e.target.value }))} />
