@@ -16,12 +16,18 @@ UNITE_MESURE_CHOICES = [
 ]
 
 _UNITE_NORMALISATION = {
-    "u": "unite", "unité": "unite", "unite": "unite", "pièce": "unite",
-    "piece": "unite", "pcs": "unite",
-    "kg": "kg", "kilogram": "kg", "kilo": "kg", "kilogramme": "kg",
-    "litre": "litre", "l": "litre", "liter": "litre", "litres": "litre",
-    "boite": "boite", "boîte": "boite", "box": "boite",
-    "ramette": "ramette",
+    # unite
+    "u": "unite", "u.": "unite", "unité": "unite", "unités": "unite",
+    "unite": "unite", "unites": "unite",
+    "pièce": "unite", "piece": "unite", "pce": "unite", "pcs": "unite",
+    # kg
+    "kg": "kg", "kgs": "kg", "kilogram": "kg", "kilo": "kg", "kilogramme": "kg",
+    # litre
+    "litre": "litre", "litres": "litre", "l": "litre", "lt": "litre", "liter": "litre",
+    # boite
+    "boite": "boite", "boîte": "boite", "bte": "boite", "bt": "boite", "box": "boite",
+    # ramette
+    "ramette": "ramette", "rm": "ramette", "rame": "ramette",
 }
 
 

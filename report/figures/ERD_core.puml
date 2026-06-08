@@ -1,0 +1,336 @@
+@startuml ERD_core
+title FMPDF --- Diagramme Entite-Relation (Noyau)
+
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #2563EB
+  ArrowColor #1E40AF
+}
+skinparam package {
+  BackgroundColor #F8FAFC
+  BorderColor #2563EB
+  FontSize 11
+  FontStyle bold
+}
+skinparam linetype ortho
+skinparam nodesep 50
+skinparam ranksep 70
+
+' ======================================================================
+package "Utilisateurs & RBAC" {
+
+  entity "ROLE" as ROLE {
+    * id_role : INTEGER <<CP>>
+    --
+    * nom_role : VARCHAR(100) <<UNIQUE>>
+  }
+
+  entity "UTILISATEUR" as USER {
+    * id_utilisateur : INTEGER <<CP>>
+    --
+    * nom_complet : VARCHAR(200)
+    * email : VARCHAR(200) <<UNIQUE>>
+    * actif : BOOLEAN
+    --
+    # id_role : INTEGER <<CE>> (nullable)
+    # id_service : INTEGER <<CE>> (nullable)
+  }
+
+  entity "SERVICE" as SERVICE {
+    * id_service : INTEGER <<CP>>
+    * actif : BOOLEAN
+    --
+    * nom_service : VARCHAR(200)
+  }
+
+  entity "BENEFICIAIRE" as BENEF {
+    * id_beneficiaire : INTEGER <<CP>>
+    --
+    * nom : VARCHAR(200)
+    --
+    # id_service : INTEGER <<CE>>
+  }
+
+}
+
+' ======================================================================
+package "Catalogue Ressources" {
+
+  entity "TYPE_ARTICLE" as TYPE_ART {
+    * id_type_article : INTEGER <<CP>>
+    --
+    * nom_categorie : ENUM
+  }
+
+  note right of TYPE_ART
+    consommable | bien_inventaire
+  end note
+
+  entity "CATEGORIE" as CATEGORY {
+    * id_categorie : INTEGER <<CP>>
+    --
+    * nom_categorie : VARCHAR(200)
+    --
+    # id_type : INTEGER <<CE>>
+  }
+
+  entity "SOUS_CATEGORIE" as SUBCATEGORY {
+    * id_sous_categorie : INTEGER <<CP>>
+    --
+    * nom_sous_categorie : VARCHAR(200)
+    --
+    # id_categorie : INTEGER <<CE>>
+  }
+
+  entity "RESSOURCE" as RESOURCE {
+    * id_ressource : INTEGER <<CP>>
+    --
+    * designation : VARCHAR(255)
+    * unite_mesure : ENUM
+    --
+    # id_type : INTEGER <<CE>>
+    # id_categorie : INTEGER <<CE>> (nullable)
+  }
+
+}
+
+' ======================================================================
+package "Stock & Inventaire" {
+
+  entity "STOCK" as STOCK {
+    * id_stock : INTEGER <<CP>>
+    --
+    * quantite_disponible : INTEGER
+    * quantite_reservee : INTEGER
+    * seuil_alerte : INTEGER (nullable)
+    --
+    # id_ressource : INTEGER <<CE>> <<UNIQUE>>
+  }
+
+  note right of STOCK
+    **CHECK :**
+    quantite_disponible >= 0
+    quantite_reservee <= quantite_disponible
+  end note
+
+  entity "INSTANCE_RESSOURCE" as RESOURCE_INSTANCE {
+    * id_instance : INTEGER <<CP>>
+    --
+    * numero_inventaire : VARCHAR(50) <<UNIQUE>>
+    * statut : ENUM
+    * etat : ENUM
+    --
+    # id_ressource : INTEGER <<CE>>
+    # id_service_actuel : INTEGER <<CE>> (nullable)
+  }
+
+  entity "MOUVEMENT_STOCK" as MOVEMENT {
+    * id_mouvement : INTEGER <<CP>>
+    --
+    * type_mouvement : ENUM
+    * quantite : INTEGER
+    * date_mouvement : TIMESTAMP
+    --
+    # id_ressource : INTEGER <<CE>>
+  }
+
+}
+
+' ======================================================================
+package "Pipeline Import" {
+
+  entity "MARCHE_BC" as MARKET {
+    * id_marche : INTEGER <<CP>>
+    --
+    * reference : VARCHAR(100) <<UNIQUE>>
+    * type_acquisition : ENUM
+    * statut : ENUM
+    --
+    # id_fournisseur : INTEGER <<CE>> (nullable)
+  }
+
+  entity "IMPORT_EXCEL_BC" as BC_EXCEL {
+    * id_import : INTEGER <<CP>>
+    --
+    * statut_import : ENUM
+    * file_type : ENUM
+    --
+    # id_marche : INTEGER <<CE>> <<UNIQUE>>
+  }
+
+  entity "STAGING_ITEM" as STAGING {
+    * id_staging : INTEGER <<CP>>
+    --
+    * designation_brute : VARCHAR(500)
+    * designation_normalisee : VARCHAR(255)
+    * type_detecte : ENUM
+    * statut : ENUM
+    --
+    # id_import : INTEGER <<CE>>
+    # id_ressource_liee : INTEGER <<CE>> (nullable)
+  }
+
+  entity "LOT_ARTICLE" as LOT {
+    * id_lot : INTEGER <<CP>>
+    --
+    * designation : VARCHAR(255)
+    * quantite_commandee : INTEGER
+    --
+    # id_marche : INTEGER <<CE>>
+    # id_ressource : INTEGER <<CE>>
+  }
+
+}
+
+' ======================================================================
+package "Demandes & Decharges" {
+
+  entity "DEMANDE" as REQUEST {
+    * id_demande : INTEGER <<CP>>
+    --
+    * numero : VARCHAR(30) <<UNIQUE>>
+    * statut : ENUM
+    * urgence : ENUM
+    --
+    # id_chef_demandeur : INTEGER <<CE>>
+    # id_service : INTEGER <<CE>>
+  }
+
+  note right of REQUEST
+    1 DEMANDE -> 1 DECHARGE uniquement.
+    Gestionnaire valide si stock
+    100% disponible.
+  end note
+
+  entity "LIGNE_DEMANDE" as REQUEST_LINE {
+    * id_ligne : INTEGER <<CP>>
+    --
+    * quantite_demandee : INTEGER
+    * quantite_accordee : INTEGER
+    --
+    # id_demande : INTEGER <<CE>>
+    # id_ressource : INTEGER <<CE>>
+  }
+
+  entity "DECHARGE" as DECHARGE {
+    * id_decharge : INTEGER <<CP>>
+    --
+    * numero_decharge : VARCHAR(50) <<UNIQUE>>
+    * statut : ENUM
+    --
+    # id_demande : INTEGER <<CE>> <<UNIQUE>>
+  }
+
+  entity "LIGNE_DECHARGE" as DECHARGE_LINE {
+    * id_ligne_decharge : INTEGER <<CP>>
+    --
+    * quantite : INTEGER
+    * type_ligne : ENUM
+    --
+    # id_decharge : INTEGER <<CE>>
+    # id_ressource : INTEGER <<CE>>
+    # id_instance_ressource : INTEGER <<CE>> (nullable)
+  }
+
+  note right of DECHARGE_LINE
+    **CHECK DB :**
+    bien_inventaire
+      -> id_instance_ressource NOT NULL
+    consommable
+      -> id_instance_ressource IS NULL
+  end note
+
+  entity "SIGNATURE_DECHARGE" as SIGNATURE {
+    * id_signature : INTEGER <<CP>>
+    --
+    * statut : ENUM
+    --
+    # id_decharge : INTEGER <<CE>> <<UNIQUE>>
+  }
+
+}
+
+' ======================================================================
+package "Alertes & Audit" {
+
+  entity "NOTIFICATION" as NOTIF {
+    * id_notification : INTEGER <<CP>>
+    --
+    * type : ENUM
+    * niveau : ENUM
+    * message : VARCHAR(500)
+    --
+    # destinataire : INTEGER <<CE>>
+  }
+
+  entity "JOURNAL_AUDIT" as AUDIT {
+    * id_log : INTEGER <<CP>>
+    --
+    * type_action : VARCHAR(100)
+    * date_action : TIMESTAMP
+    --
+    # id_utilisateur : INTEGER <<CE>> (nullable)
+  }
+
+  entity "ALERTE_DELAI" as ALERT {
+    * id_alerte : INTEGER <<CP>>
+    --
+    * niveau_alerte : ENUM
+    * date_echeance : DATE
+    --
+    # id_marche : INTEGER <<CE>>
+  }
+
+}
+
+' ======================================================================
+' RELATIONS
+' ======================================================================
+
+' Utilisateurs & RBAC
+ROLE ||--o{ USER : "possede"
+USER }o--|| SERVICE : "appartient a"
+SERVICE ||--o{ BENEF : "a des beneficiaires"
+
+' Catalogue
+TYPE_ART ||--o{ CATEGORY : "classifie"
+CATEGORY ||--o{ SUBCATEGORY : "contient"
+TYPE_ART ||--o{ RESOURCE : "type de"
+CATEGORY ||--o{ RESOURCE : "classifie"
+SUBCATEGORY ||--o{ RESOURCE : "precise"
+
+' Stock & Inventaire
+RESOURCE ||--o| STOCK : "a un stock (consommable)"
+RESOURCE ||--o{ RESOURCE_INSTANCE : "a des instances (bien inventaire)"
+RESOURCE ||--o{ MOVEMENT : "suivi par"
+RESOURCE_INSTANCE ||--o{ MOVEMENT : "suivi par instance"
+RESOURCE_INSTANCE }o--o| SERVICE : "localisee dans"
+
+' Pipeline Import
+MARKET ||--|| BC_EXCEL : "importe depuis"
+BC_EXCEL ||--o{ STAGING : "genere lignes"
+STAGING }o--o| RESOURCE : "ressource liee"
+MARKET ||--o{ LOT : "contient"
+LOT }o--|| RESOURCE : "reference"
+LOT ||--o{ RESOURCE_INSTANCE : "origine de"
+
+' Demandes
+USER ||--o{ REQUEST : "soumise par"
+SERVICE ||--o{ REQUEST : "depuis le service"
+REQUEST ||--o{ REQUEST_LINE : "contient"
+REQUEST_LINE }o--|| RESOURCE : "demande"
+
+' Decharges
+REQUEST ||--o| DECHARGE : "genere"
+DECHARGE ||--o{ DECHARGE_LINE : "contient"
+DECHARGE_LINE }o--|| RESOURCE : "type de ressource"
+DECHARGE_LINE }o--o| RESOURCE_INSTANCE : "instance"
+DECHARGE ||--|| SIGNATURE : "signee via"
+
+' Alertes & Audit
+USER ||--o{ NOTIF : "recoit"
+MARKET ||--o{ ALERT : "declenche"
+USER ||--o{ AUDIT : "effectue par"
+
+@enduml

@@ -34,6 +34,7 @@
 
 % ── Colors ───────────────────────────────────────────────────
 \usepackage[dvipsnames, table]{xcolor}
+\usepackage{colortbl}
 \definecolor{uemfblue}{RGB}{0, 84, 166}       % UEMF brand blue
 \definecolor{uemfteal}{RGB}{0, 163, 173}       % accent teal
 \definecolor{lightgray}{RGB}{245, 245, 245}
@@ -118,7 +119,6 @@
 \usetikzlibrary{arrows.meta, shapes, positioning, fit, backgrounds}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.18}
-\usepackage{pgfgantt}
 \usepackage{pdflscape}
 \usepackage{fontawesome5}
 \usepackage{setspace}
@@ -567,7 +567,7 @@ environment.
 \chapter{Docker Compose Configuration}
 \label{annex:docker}
 
-The complete \texttt{docker-compose.yml} configuration for the six-container deployment
+The complete \textit{docker-compose.yml} configuration for the six-container deployment
 is provided below for reference.
 
 \begin{lstlisting}[language=docker, caption={docker-compose.yml --- Full service topology}]
@@ -652,15 +652,15 @@ volumes:
 \textbf{Endpoint} & \textbf{Method} & \textbf{Permission} & \textbf{Description} \\
 \midrule
 \endhead
-\texttt{/api/users/login/}         & POST   & Public             & Obtain JWT tokens \\
-\texttt{/api/users/me/}            & GET    & Authenticated      & Current user profile \\
-\texttt{/api/resources/stocks/}    & GET    & Gestionnaire/Admin & Stock levels list \\
-\texttt{/api/procurement/marches/} & GET,POST & Gest/Financi\`{e}re & March\'{e}s management \\
-\texttt{/api/procurement/imports/} & POST   & Financi\`{e}re/Gest & Upload document \\
-\texttt{/api/requests/demandes/}   & GET,POST & Authenticated    & Demand workflow \\
-\texttt{/api/decharge/decharges/}  & GET,POST & Gestionnaire     & D\'{e}charge management \\
-\texttt{/api/chat/query/}          & POST   & Authenticated      & AI assistant query \\
-\texttt{/api/reporting/dashboard/} & GET    & Gestionnaire/Admin & KPI dashboard \\
+\textit{/api/users/login/}         & POST   & Public             & Obtain JWT tokens \\
+\textit{/api/users/me/}            & GET    & Authenticated      & Current user profile \\
+\textit{/api/resources/stocks/}    & GET    & Gestionnaire/Admin & Stock levels list \\
+\textit{/api/procurement/marches/} & GET,POST & Gest/Financi\`{e}re & March\'{e}s management \\
+\textit{/api/procurement/imports/} & POST   & Financi\`{e}re/Gest & Upload document \\
+\textit{/api/requests/demandes/}   & GET,POST & Authenticated    & Demand workflow \\
+\textit{/api/decharge/decharges/}  & GET,POST & Gestionnaire     & D\'{e}charge management \\
+\textit{/api/chat/query/}          & POST   & Authenticated      & AI assistant query \\
+\textit{/api/reporting/dashboard/} & GET    & Gestionnaire/Admin & KPI dashboard \\
 \bottomrule
 \caption{Key API endpoints}
 \end{longtable}

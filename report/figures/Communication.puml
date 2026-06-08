@@ -1,0 +1,33 @@
+@startuml Communication
+left to right direction
+
+title FMPDF -- Inter-Layer Communication
+
+skinparam componentStyle rectangle
+skinparam wrapWidth 400
+skinparam component {
+  BackgroundColor #F0F9FF
+  BorderColor #2563EB
+  FontSize 10
+  FontColor #1E3A5F
+}
+skinparam arrow {
+  Color #1E40AF
+  FontSize 10
+  FontColor #374151
+}
+skinparam defaultFontSize 11
+
+component "Web App\n(React / Vite)" as Browser #EFF6FF
+component "Django Backend\n(port 8000)" as Django
+component "Redis 7\n(port 6379)"       as Redis
+component "Celery Worker"              as Worker
+component "PostgreSQL 15\n(port 5432)" as DB
+
+Browser --> Django : HTTP /api/\n[JWT token]
+Django  --> Redis  : dispatch task
+Django  --> DB     : ORM queries
+Redis   --> Worker : execute task
+Worker  --> DB     : ORM access
+
+@enduml
