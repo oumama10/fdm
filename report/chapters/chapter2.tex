@@ -1,592 +1,318 @@
 % ============================================================
-%  CHAPTER 2 — System Analysis and Data Architecture
+%  CHAPTER 2 — Literature Review
 % ============================================================
-\chapter{System Analysis and Data Architecture}
-\label{chap:architecture}
+\chapter{Literature Review}
+\label{chap:literature}
 
 \begin{infobox}[Chapter Overview]
-This chapter is the core data engineering chapter of the report. It presents the complete
-functional analysis of the platform's business processes, the full data flow pipeline from
-document ingestion to analytics, the ETL architecture, the database design across 32 models,
-and the data governance and integrity mechanisms that ensure consistency and auditability.
+This chapter reviews the existing body of knowledge relevant to the FMPDF platform. It
+examines existing warehouse management solutions, ETL pipeline design patterns, document
+extraction approaches, asset tracking methodologies, and security frameworks. The review
+positions the platform within the current state of the art and justifies the technical
+choices made during design and implementation.
 \end{infobox}
 
 % ─────────────────────────────────────────────────────────────
-\section{Functional Analysis}
-\label{sec:functional-analysis}
+\section{Warehouse Management Systems}
+\label{sec:lit-wms}
 % ─────────────────────────────────────────────────────────────
 
-\subsection{Main Business Processes}
+Warehouse management systems (WMS) have evolved significantly over the past two decades,
+from simple inventory spreadsheets to fully integrated enterprise platforms. This section
+reviews the main categories of existing solutions and evaluates their suitability for the
+FMPDF institutional context.
 
-The FMPDF platform covers six main business processes that form the complete resource lifecycle
-of the institution:
+\subsection{Enterprise Resource Planning Systems}
 
-\begin{enumerate}
+ERP stands for Enterprise Resource Planning. It is a category of business management
+software that organizations use to integrate, automate, and manage their core daily
+operations (like accounting, HR, manufacturing, procurement, and supply chain) into a
+single, unified system.
 
-  \item \textbf{Procurement Ingestion (\textit{Entr\'{e}es})} --- Procurement documents
-    (PDFs and Excel files) are uploaded, parsed, staged, reviewed, and committed to the catalog.
-    This is the platform's ETL pipeline and its most technically significant process.
-
-  \item \textbf{Stock Lifecycle} --- Consumables are tracked by aggregate quantity through a
-    \textbf{Stock} record per resource, with a configurable \textit{seuil\_alerte} threshold
-    that triggers in-app notifications when breached. Inventory assets are tracked individually
-    through \textbf{InstanceRessource} records with unique \textit{INV-YYYY-XXXX} serial numbers.
-
-  \item \textbf{Demand Workflow (\textit{Sorties})} --- Service heads submit resource demands;
-    the gestionnaire validates them, at which point stock is immediately decremented and
-    \textbf{InstanceRessource} statut is set to \textit{en\_service}. The gestionnaire then
-    generates a d\'{e}charge PDF, prints and physically delivers it to the chef de service for
-    signature. Once the chef signs the paper document, the gestionnaire records the signature in
-    the platform via the \textit{confirmer} action, which releases the \textit{quantite\_reservee}
-    reservation and transitions the d\'{e}charge to \textit{sign\'{e}e}.
-
-  \item \textbf{Return Management} --- Returned assets are recorded with a reason and linked back
-    to their original \textbf{LigneDecharge} delivery line via a direct FK on
-    \textbf{RetourMateriel}. The gestionnaire processes each return with a decision (restock,
-    repair, decommission, or reallocation).
-
-  \item \textbf{Alert and Notification Management} --- Procurement deadline proximity triggers
-    \textbf{AlerteDelai} records with three severity levels (info, warning, critique) via a
-    Celery Beat periodic task. Stock threshold breaches and domain events (demand submission,
-    d\'{e}charge generation, signature confirmation) generate in-app \textbf{Notification}
-    records dispatched through the \textit{alerts} Celery queue. All write operations are
-    permanently recorded in the append-only \textbf{JournalAudit} table.
-
-  \item \textbf{Reporting and Analytics (\textit{Statistiques})} --- Read-only aggregation
-    views in the \textit{reporting} app provide real-time KPIs, stock snapshots, consumption
-    analysis, and procurement statistics without impacting production query performance.
-
-\end{enumerate}
-
-\subsection{Use Case Diagram}
-
-The following diagrams present the interactions between each actor and the
-platform, organized by role for clarity.
-
-\vspace{1cm}
+ERP systems such as SAP~\cite{sap2024},
+Oracle~\cite{oracle2024}, and Microsoft Dynamics~\cite{msdynamics2024} provide
+comprehensive warehouse management modules as part of broader organizational information
+systems. These platforms offer mature procurement workflows, multi-site inventory tracking,
+and integrated financial reporting. However, their deployment in public educational
+institutions presents several structural barriers.
 
 \begin{figure}[H]
   \centering
   \vspace{0.3cm}
-  \includegraphics[width=0.65\textwidth]{figures/ucd_admin.png}
+  \includegraphics[width=0.8\textwidth]{figures/SAP_Oracle_Microsoft.png}
   \vspace{0.3cm}
-  \caption{Use case diagram --- Admin}
-  \label{fig:ucd_admin}
+  \caption{Leading commercial ERP platforms: SAP, Oracle, and Microsoft Dynamics}
+  \label{fig:erp-logos}
 \end{figure}
 
-\begin{figure}[p]
-  \centering
-  \vspace*{\fill}
-  \includegraphics[width=0.85\textwidth]{figures/UCD_gestionnaire_1.png}
-  \vspace*{\fill}
-  \caption{Use case diagram --- Gestionnaire Magasin (Part 1: Procurement \& Outputs)}
-  \label{fig:ucd_gestionnaire}
-\end{figure}
+First, the licensing and implementation costs of commercial ERP systems are prohibitive for
+public institutions operating under constrained budgets. Implementations typically require
+specialized consulting engagements lasting months to years, with annual maintenance fees
+that exceed the operational budgets of most university departments~\cite{panorama2023}.
+Second, commercial ERP modules are designed for private-sector procurement workflows, which
+differ fundamentally from the regulatory framework governing public procurement in Morocco,
+where contracts follow specific typologies (march\'{e}, bon de commande, donation) with
+distinct deadline and penalty structures. Third, these platforms offer no mechanism for the
+document ingestion workflow that is central to the FMPDF use case --- the automated
+extraction of article lines from supplier procurement documents.
 
-\begin{figure}[p]
-  \centering
-  \vspace*{\fill}
-  \includegraphics[width=0.70\textwidth, height=0.75\textheight, keepaspectratio]{figures/UCD_gestionnaire_2.png}
-  \vspace*{\fill}
-  \caption{Use case diagram --- Gestionnaire Magasin (Part 2: Stock, Returns, Structure \& AI)}
-  \label{fig:ucd_gestionnaire_2}
-\end{figure}
+\subsection{Open-Source Warehouse Management Solutions}
 
-\begin{figure}[p]
-  \centering
-  \vspace*{\fill}
-  \includegraphics[width=0.85\textwidth, height=0.75\textheight, keepaspectratio]{figures/UCD_gestionnaire_3.png}
-  \vspace*{\fill}
-  \caption{Use case diagram --- Gestionnaire Magasin (Part 3: Reporting \& Notifications)}
-  \label{fig:ucd_gestionnaire_3}
-\end{figure}
-
-\begin{figure}[p]
-  \centering
-  \vspace*{\fill}
-  \includegraphics[width=0.50\textwidth]{figures/ucd_chef.png}
-  \vspace*{\fill}
-  \caption{Use case diagram --- Chef de Service}
-  \label{fig:ucd_chef}
-\end{figure}
+Open-source alternatives such as Odoo~\cite{odoo2024}, ERPNext~\cite{erpnext2024}, and
+OpenBoxes~\cite{openboxes2024} offer more accessible deployment options. Odoo in particular
+provides a modular inventory management system with purchase order tracking and basic
+reporting capabilities.
 
 \begin{figure}[H]
   \centering
   \vspace{0.3cm}
-  \includegraphics[width=0.85\textwidth]{figures/ucd_financiere.png}
+  \includegraphics[width=0.25\textwidth]{figures/ERPNext.png}
   \vspace{0.3cm}
-  \caption{Use case diagram --- Service Financi\`{e}re}
-  \label{fig:ucd_financiere}
+  \caption{ERPNext --- open-source ERP platform}
+  \label{fig:erpnext-logo}
 \end{figure}
 
-% ─────────────────────────────────────────────────────────────
-\section{Data Flow Analysis}
-\label{sec:data-flow}
-% ─────────────────────────────────────────────────────────────
+However, these solutions share a common limitation for the FMPDF context: they are designed
+as generic inventory platforms and do not model the specific business processes of an
+institutional warehouse serving multiple internal departments. The
+request-validation-discharge workflow, the physical signature requirement, the
+human-in-the-loop procurement document review, and the distinction between consumable and
+inventory asset tracking are not natively supported. Customizing these platforms to match
+institutional requirements would require extensive development effort comparable to building
+a purpose-built solution, without the benefit of a clean domain model.
 
-The data flow through the platform is the foundation of its data engineering design. The complete pipeline is illustrated as an activity diagram in Figure~\ref{fig:pipeline-stages}.
+\subsection{Positioning of the FMPDF Platform}
 
-
-\subsection{Pipeline Stages}
-
-\begin{description}
-  \item[\textbf{Ingestion}] A procurement document (PDF or Excel file) is uploaded via the React
-    frontend. An \textit{ImportExcelBC} record is created with
-    \textit{statut\_import=en\_attente} and a Celery extraction task is dispatched immediately.
-
-  \item[\textbf{Extraction}] The Celery task extracts raw text from the uploaded document:
-    \textit{pdfplumber} handles PDF files, while \textit{openpyxl} handles Excel files (\textit{.xlsx}).
-    A deterministic rule-based parser (the \textit{Extractor}) maps the raw output to structured
-    article lines: designation, quantity, unit price, total price, unit.
-
-  \item[\textbf{Staging}] One \textit{StagingItem} record is created per extracted row with
-    \textit{statut=en\_attente}. Before creation, three automatic transformations are applied:
-    the designation is normalized, the unit string is mapped to a standard vocabulary, and a
-    keyword-based classifier pre-fills \textit{type\_detecte} where possible. The staging zone
-    then acts as a quarantine: pre-processed but unconfirmed data is isolated from the
-    production catalog until a human has validated it.
-
-  \item[\textbf{Validation}] The gestionnaire reviews each staging row inline in the
-    \textit{MarcheDetailPage}. They classify the article type, category, and sub-category using
-    cascading dropdowns and link each row to a catalogue resource.
-
-  \item[\textbf{Transformation}] Three deterministic transformations run inside the Celery
-    extraction task before \textit{StagingItem} creation: \textit{normalize\_designation()}
-    cleans and capitalizes the raw designation; \textit{normalize\_unite\_mesure()} maps
-    supplier unit variants (``Pce'', ``rm'', ``bte'') to a standard six-value vocabulary; and
-    \textit{suggest\_type()} pre-fills \textit{type\_detecte} using a keyword classifier
-    covering French medical and university institution vocabulary. The gestionnaire confirms
-    or overrides these suggestions during the review step.
-
-  \item[\textbf{Loading (Commit)}] Once all staging items are classified, the gestionnaire
-    confirms reception. For each approved item: a \textit{Ressource} is created (or linked to an
-    existing one), stock is updated or an \textit{InstanceRessource} is created, a
-    \textit{LotArticle} is generated, and a
-    \textit{MouvementStock(type=entree)} is recorded.
-
-  \item[\textbf{Audit Logging}] The \textit{AuditMiddleware} intercepts every HTTP write
-    request and writes a \textit{JournalAudit} record asynchronously in a daemon thread,
-    ensuring that the audit trail is both complete and non-blocking.
-\end{description}
-
-\begin{figure}[H]
-  \centering
-  \vspace{0.3cm}
-  \includegraphics[width=0.85\textwidth]{figures/Pipeline_Stages.png}
-  \vspace{0.3cm}
-  \caption{ETL import pipeline --- sequential activity diagram with actor swimlanes}
-  \label{fig:pipeline-stages}
-\end{figure}
+The FMPDF platform occupies a distinct position relative to existing solutions: it is a
+purpose-built, domain-specific warehouse management system designed exclusively for the
+operational workflows of a Moroccan public medical faculty. Unlike generic ERP platforms,
+it models the four phases of the institutional resource lifecycle (Entries, Resource
+Distribution, Tracking, Reporting) as first-class domain concepts, enforces role boundaries
+specific to the institutional hierarchy, and integrates a document ingestion pipeline that
+eliminates the manual re-entry that characterizes existing processes.
 
 % ─────────────────────────────────────────────────────────────
-\section{ETL Pipeline Architecture}
-\label{sec:etl}
+\section{ETL Pipeline Design Patterns}
+\label{sec:lit-etl}
 % ─────────────────────────────────────────────────────────────
 
-The import pipeline is the platform's core data engineering component. It implements the classic
-ETL (Extract, Transform, Load) pattern with an additional human validation stage.
+The Extract-Transform-Load (ETL) pattern is the foundational paradigm for data integration
+pipelines~\cite{kimball2004}. In the classic formulation, data is extracted from source
+systems, transformed to match the target schema and quality standards, and loaded into a
+destination data store. The FMPDF import pipeline implements an extended variant of this
+pattern with an additional human validation stage between transformation and loading.
 
-\subsection{Extract}
+\subsection{Human-in-the-Loop Data Validation}
 
-The pipeline supports two input formats: PDF files (parsed by \textit{pdfplumber}) and Excel files (parsed by \textit{openpyxl}). Format detection is based on the uploaded file extension, and the appropriate Celery task is dispatched accordingly.
+The concept of human-in-the-loop (HITL) processing in data pipelines has gained significant
+attention in contexts where source data quality is inherently variable and automated
+classification is insufficient~\cite{monarch2021}. Procurement documents from external
+suppliers exhibit exactly this characteristic: inconsistent formatting, non-standardized
+article designations, variable unit representations, and absent or ambiguous category
+information.
 
-\begin{description}
-  \item[\textbf{PDF Extraction}] \textit{pdfplumber}~\cite{pdfplumber2024} opens the uploaded
-    PDF file and extracts both structured tables (preferred) and raw text page by page. This handles
-    digitally-generated procurement PDFs from supplier systems.
+Kleppmann~\cite{kleppmann2017designing} describes the quarantine pattern as a staging zone
+that isolates unvalidated records from the production data store until a human reviewer has
+confirmed their quality. This pattern is particularly well-suited to procurement document
+ingestion, where the variability of supplier formatting makes fully automated classification
+unreliable. The FMPDF platform adopts this pattern as the foundation of its import
+pipeline, as detailed in Chapter~4.
 
-  \item[\textbf{Excel Extraction}] \textit{openpyxl} opens the uploaded \textit{.xlsx} file in
-    read-only mode and iterates row by row, joining non-empty cell values into a single pipe-delimited
-    text string that is then fed to the same \textit{Extractor} parser.
+\subsection{Asynchronous Pipeline Execution}
 
-  \item[\textbf{Rule-based Parser (\textit{Extractor})}] The \textit{Extractor} is a
-    deterministic parser using regular expressions. It is responsible for:
-    \begin{itemize}
-      \item Detecting document title, reference, and supplier details
-      \item Parsing article lines: designation, quantity, unit price, total price, unit
-    \end{itemize}
-\end{description}
+Long-running ETL operations present a challenge for interactive web applications:
+synchronous execution blocks the user interface and degrades the user experience. The
+standard solution is to offload extraction tasks to background workers using a message
+queue~\cite{celery2024}. This decoupling allows the web server to return an immediate
+response while extraction proceeds asynchronously, a pattern sometimes called the
+\textit{fire-and-forget} or \textit{task queue} architecture.
 
-\subsection{Transform}
+This architecture ensures that the web application remains responsive regardless of
+document size or extraction complexity. The task queue also provides natural retry
+semantics for transient failures, a critical property for a production pipeline processing
+supplier documents that may be temporarily malformed or unavailable.
 
-The transformation stage covers three operations:
+\subsection{Staging Zone Design}
 
-\begin{itemize}
-  \item \textbf{Designation normalization} --- Raw designations are trimmed, leading and
-    trailing special characters are removed, repeated special characters are collapsed, and
-    the first letter is capitalized and the remainder is lowercased to produce a consistent
-    catalog format (\textit{normalize\_designation()} handles both PDF and Excel paths).
-    Model references or proper nouns preserved in supplier documents may be corrected
-    manually by the gestionnaire during the review step.
-  \item \textbf{Classification} --- The gestionnaire assigns \textit{type\_detecte}
-    (\textit{consommable} or \textit{bien\_inventaire}), category, and sub-category to each
-    staging item.
-\end{itemize}
-
-\subsection{Load}
-
-The loading stage (the ``commit'' operation) creates the following records for each approved
-staging item:
-
-\begin{itemize}
-  \item \textbf{Ressource resolution} --- \textit{\_find\_or\_create\_ressource()} first attempts
-    to match an existing catalog entry by designation; if none is found and the item is fully
-    classified, a new \textit{Ressource} is created. Unit normalization via
-    \textit{normalize\_unite\_mesure()} is also applied here as a safety net --- the primary
-    normalization already ran inside the Celery extraction task, but this ensures consistency
-    for any item that bypassed the task pipeline.
-  \item For consumables: a \textit{Stock} record with the received quantity, or an increment
-    to an existing one
-  \item For inventory assets: one \textit{InstanceRessource} per received unit, with an
-    auto-generated \textit{INV-YYYY-XXXX} serial number
-  \item A \textit{LotArticle} linking the procurement document to the resource
-  \item A \textit{MouvementStock(type=entree)} for the immutable movement ledger
-\end{itemize}
+The use of a staging table as an intermediate quarantine zone between extraction and catalog
+commit is a well-established data warehousing pattern~\cite{kimball2004}. The staging table
+serves three functions: it isolates unvalidated data from production queries, it provides a
+workspace for human review and correction, and it preserves the original extracted values
+for comparison against the committed result. Each staging record tracks its validation lifecycle through an explicit status state
+machine --- from initial extraction through human review to either approval and catalog
+commitment or rejection. The concrete implementation of this pattern in the FMPDF platform
+is described in Chapter~4.
 
 % ─────────────────────────────────────────────────────────────
-\section{Database Design}
-\label{sec:database}
+\section{Document Extraction Technologies}
+\label{sec:lit-extraction}
 % ─────────────────────────────────────────────────────────────
 
-\subsection{Conceptual Overview}
+Automated extraction of structured data from procurement documents is a sub-problem of the
+broader field of document understanding. Two main approaches exist: machine learning-based
+extraction and rule-based deterministic extraction.
 
-The database schema is organized into eight Django applications~\cite{djangodocs2024}
-containing \textbf{32 concrete models} and 2 abstract base models. Table~\ref{tab:apps} summarizes the applications and their
-model counts.
+\subsection{Machine Learning Approaches}
 
-\begin{table}[H]
-\centering
-\caption{Django application structure and model distribution}
-\label{tab:apps}
-\begin{tabular}{|L{3cm}|L{4cm}|L{6.5cm}|}
-\hline
-\textbf{Application} & \textbf{Models} & \textbf{Responsibility} \\
-\hline
-users       & 11 models & Identity, RBAC (Role, Permission, RolePermission, TypeService), organizational hierarchy, suppliers \\
-\hline
-resources   & 7 models & Catalog taxonomy, stock ledger, inventory instances, movement log \\
-\hline
-procurement & 5 models & Purchase orders, import pipeline, staging, lots \\
-\hline
-requests    & 2 models & Service demand lifecycle and line items \\
-\hline
-decharge    & 3 models & Delivery note generation and signature workflow \\
-\hline
-returns     & 1 model  & Material return processing \\
-\hline
-alerts      & 3 models & Deadline alerts, in-app notifications, audit trail \\
-\hline
-reporting   & 0 models & Read-only aggregation views for dashboard KPIs, stock snapshots, procurement statistics, and consumption analytics \\
-\hline
-\end{tabular}
-\end{table}
+Deep learning models for document understanding, such as LayoutLM~\cite{xu2020layoutlm}
+and Donut~\cite{kim2022donut}, have demonstrated strong performance on structured document
+extraction tasks. These models combine visual layout information with textual content to
+extract fields from invoices, receipts, and procurement documents without hand-crafted
+rules.
 
-\subsection{Abstract Base Models}
+However, ML-based extraction presents practical barriers for institutional deployment.
+Training and fine-tuning these models requires large annotated datasets of institutional
+procurement documents, which are typically not available in sufficient volume. Inference
+requires GPU infrastructure not present in standard university IT environments. Model
+outputs are probabilistic, introducing uncertainty that must be handled explicitly. Finally,
+the opacity of deep learning models makes it difficult to audit extraction failures, which
+is particularly problematic in an institutional context where traceability is a regulatory
+requirement.
 
-Two abstract models provide consistent auditing fields across all concrete models:
+\subsection{Rule-Based Deterministic Extraction}
 
-\begin{description}
-  \item[\textit{TimestampedModel}] Adds \textit{created\_at} (\textit{auto\_now\_add}) and
-    \textit{updated\_at} (\textit{auto\_now}) to all inheriting models.
+Rule-based extraction using regular expressions and pattern matching offers a simpler, more
+auditable alternative for constrained document domains~\cite{manning2008nlp}. When the
+source documents follow consistent supplier-specific formats, deterministic rules can
+achieve high extraction accuracy with zero infrastructure requirements and fully transparent
+failure modes.
 
-  \item[\textit{SoftDeleteModel}] Extends \textit{TimestampedModel} with \textit{actif}
-    (\textit{BooleanField}, \textit{db\_index}), \textit{deleted\_at}, and
-    \textit{deleted\_by}. The default manager (\textit{ActiveManager}) filters
-    \textit{actif=True} automatically, hiding deleted records from all standard queries without
-    requiring table-level filtering.
-\end{description}
+The FMPDF platform adopts this approach through the \textit{Extractor} component, which
+uses regular expressions to parse procurement document structure, extract article lines, and
+identify supplier metadata. The deterministic nature of this extraction means that every
+extraction failure has an identifiable cause and can be corrected by updating the extraction
+rules --- a significant operational advantage over black-box ML models in an institutional
+setting.
 
-\subsection{Key Design Decisions}
+\subsection{PDF and Spreadsheet Processing Libraries}
 
-\textbf{Why does \textit{InstanceRessource} exist?}~\cite{fowler2003patterns}
-Physical inventory assets must be tracked individually --- they have unique serial numbers,
-physical locations, condition states, and a full lifecycle from acquisition to decommission. The
-\textit{Ressource} table describes the \textit{model} of an item; \textit{InstanceRessource}
-describes a \textit{specific physical unit} of that model. This separation is the canonical
-asset-tracking pattern.
-
-\textbf{Why does \textit{StagingItem} exist?}
-Procurement documents arrive from external suppliers with inconsistent formatting, terminology,
-and article classification. Rather than committing noisy data directly to the catalog, extracted
-rows are quarantined in \textit{StagingItem}. A gestionnaire reviews and classifies each row
-before it becomes part of the production catalog.
-
-\textbf{Why use \textit{select\_for\_update()} for sequential numbering?}
-\textit{Demande.numero} (DEM-YYYY-XXXX) and \textit{Decharge.numero\_decharge} (DCH-YYYY-XXXX)
-are human-readable sequential identifiers. A simple \textit{MAX(numero) + 1} approach would
-produce duplicates under concurrent writes. \textit{select\_for\_update()} inside
-\textit{transaction.atomic()} serializes the generation process in PostgreSQL.
-
-\subsection{Core Entity Relationships}
-
-Figure~\ref{fig:erd_core} presents the core entity relationships across the main domains.
-The complete ERD covering all 32 models is provided in Figure~\ref{fig:erd_full}.
-
-\begin{landscape}
-\begin{figure}[H]
-  \centering
-  \vspace{0.3cm}
-  \includegraphics[width=0.95\linewidth]{figures/ERD_core.png}
-  \vspace{0.3cm}
-  \caption{Core entity relationship diagram --- main domains and key associations}
-  \label{fig:erd_core}
-\end{figure}
-\end{landscape}
-
-\begin{landscape}
-\begin{figure}[H]
-  \centering
-  \vspace{0.3cm}
-  \includegraphics[width=0.95\linewidth]{figures/ERD_full.png}
-  \vspace{0.3cm}
-  \caption{Complete entity relationship diagram --- all 32 models across 8 applications}
-  \label{fig:erd_full}
-\end{figure}
-\end{landscape}
-
-
-\subsection{Resource Type Split}
-
-Every resource in the system is classified as one of two mutually exclusive types via
-\textit{TypeArticle.nom\_categorie}:
-
-\begin{table}[H]
-\centering
-\caption{The fundamental resource type split and its tracking implications}
-\label{tab:resource-types}
-\begin{tabular}{|L{3.5cm}|L{2.5cm}|L{3.5cm}|L{3.5cm}|}
-\hline
-\textbf{Type} & \textbf{French term} & \textbf{Tracking model} & \textbf{Example items} \\
-\hline
-\textit{consommable}      & Consommable     & \textit{Stock} (aggregate qty)        & Paper, ink cartridges, cleaning products \\
-\hline
-\textit{bien\_inventaire} & Bien Inventaire & \textit{InstanceRessource} (per unit)  & Computers, projectors, lab equipment \\
-\hline
-\end{tabular}
-\end{table}
+For PDF extraction, \textit{pdfplumber}~\cite{pdfplumber2024} provides a Python-native
+library that extracts both structured tables and raw text from digitally-generated PDF
+documents. Unlike OCR-based tools, \textit{pdfplumber} operates on the PDF object model
+directly, producing higher-quality extractions for supplier-generated procurement PDFs. For
+Excel files, \textit{openpyxl}~\cite{openpyxl2024} provides read-only access to
+\texttt{.xlsx} workbooks with minimal memory overhead, suitable for large procurement
+spreadsheets.
 
 % ─────────────────────────────────────────────────────────────
-\section{Data Governance and Integrity}
-\label{sec:governance}
+\section{Asset Tracking and Inventory Management Patterns}
+\label{sec:lit-assets}
 % ─────────────────────────────────────────────────────────────
 
-\subsection{Immutability and Auditability}
+\subsection{The Resource-Instance Pattern}
 
-The platform applies two complementary immutability patterns:
+Tracking physical assets requires a distinction between the \textit{type} of an asset and
+a \textit{specific physical unit} of that type. Fowler's \textit{Quantity} and
+\textit{Accountability} patterns~\cite{fowler2003patterns} formalize this separation: a
+\textit{Resource} describes the model or type, while an \textit{InstanceRessource}
+describes a specific unit with its own serial number, location, condition, and lifecycle
+history. This separation is the canonical pattern for inventory systems that must track
+individual physical units rather than aggregate quantities.
 
-\begin{itemize}
-  \item \textbf{Immutable movement ledger} --- \textit{MouvementStock} records are never updated
-    or deleted after creation~\cite{kleppmann2017designing}. Every stock change (entry, exit,
-    return, transfer, scrapping) produces a new ledger entry. Current stock quantities can always
-    be reconstructed from the ledger, making it the single source of truth for stock history.
-    Each record also carries a \textit{source} generic foreign key that links the movement to its
-    originating business object (for example a \textit{Decharge} or a \textit{LotArticle}), making
-    every quantity change traceable to its business cause.
+The FMPDF platform applies this pattern to the \textit{bien inventaire} resource type,
+creating one \textit{InstanceRessource} record per received physical unit with an
+auto-generated serial number in \textit{INV-YYYY-XXXX} format. Consumable resources, which
+are interchangeable and tracked by aggregate quantity, use a simpler \textit{Stock} model
+following the \textit{Quantity} pattern.
 
-  \item \textbf{Structured audit trail} --- Every write operation in the platform
-    (\textit{POST}, \textit{PUT}, \textit{PATCH}, \textit{DELETE}) is automatically logged to the
-    append-only \textit{JournalAudit} table by the \textit{AuditMiddleware}. Each record captures
-    who performed the action (authenticated user and IP address), what was changed (HTTP method
-    and endpoint path), which specific record was affected (target model and primary key via
-    Django's \textit{ContentType} framework), and what changed (the complete before-state in
-    \textit{ancienne\_valeur} and the after-state in \textit{nouvelle\_valeur} as JSON). No
-    endpoint exposes a \textit{DELETE} method on audit records, making the trail permanently
-    append-only. The logging runs in a background daemon thread and adds no latency to the
-    request cycle.
-\end{itemize}
+\subsection{Event Sourcing for Stock History}
 
-\subsection{Transactional Safety}
+The event sourcing pattern, described by Kleppmann~\cite{kleppmann2017designing} and
+Fowler~\cite{fowler2003patterns}, stores the history of state changes as an immutable
+sequence of events rather than overwriting the current state. Applied to inventory
+management, this means that every stock change --- entry, exit, return, transfer,
+decommissioning --- is recorded as a new, immutable \textit{MouvementStock} record rather
+than updating a counter in place. The current stock level is always derivable from the
+event log, providing a complete and tamper-evident history of all stock movements.
 
-The platform auto-generates sequential reference numbers for two models:
-\textit{DEM-YYYY-XXXX} for demands and \textit{DCH-YYYY-XXXX} for d\'{e}charges.
-To prevent two concurrent requests from receiving the same number, both models use
-\textit{select\_for\_update()} inside \textit{transaction.atomic()} --- PostgreSQL locks
-the relevant rows while the number is calculated and the record is saved, making the
-entire operation indivisible.
-
-\begin{lstlisting}[language=Python, caption={Race-condition-safe sequential numbering}]
-with transaction.atomic():
-    last = Demande.objects.select_for_update()\
-           .filter(numero__startswith=f"DEM-{year}-")\
-           .order_by('-numero').first()
-    seq = int(last.numero.split('-')[-1]) + 1 \
-          if last else 1
-    self.numero = f"DEM-{year}-{seq:04d}"
-    super().save(*args, **kwargs)
-\end{lstlisting}
-
-The \textit{Decharge} model applies the same pattern with a \textit{DCH-} prefix.
-
-\subsection{Database Constraints}
-
-Business rules in the platform are enforced at two levels simultaneously. The first is the
-Django application layer: every model defines a \textit{clean()} method that validates data
-before it is saved through the normal application flow. The second is the PostgreSQL database
-layer: \textit{CheckConstraint} rules are embedded directly in the database schema and fire on
-every INSERT or UPDATE, regardless of where the data comes from. This means that even if data
-enters through a migration script, a management command, or a direct admin operation,
-bypassing Django entirely, the database will still reject any value that violates a business
-rule.
-
-\begingroup
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.3}
-\begin{table}[H]
-\centering
-\small
-\caption{Key database and application-layer integrity constraints}
-\label{tab:constraints}
-\begin{tabular}{|>{\raggedright\arraybackslash}m{3.5cm}|>{\raggedright\arraybackslash}m{7.5cm}|>{\raggedright\arraybackslash}m{1.8cm}|}
-\hline
-\textbf{Constraint} & \textbf{Rule enforced} & \textbf{Layer} \\
-\hline
-Stock qty non-negative         & \texttt{quantite\_disponible >= 0}                                                                                         & DB            \\
-\hline
-Stock reservation bound        & \texttt{quantite\_reservee <= quantite\_disponible}                                                                        & DB            \\
-\hline
-\texttt{LigneDecharge} type consistency & \texttt{bien\_inventaire} lines must have \texttt{id\_instance\_ressource}; consumable lines must not                     & DB + App      \\
-\hline
-One \texttt{Decharge} per \texttt{Demande}       & \texttt{OneToOneField} on \texttt{Decharge.id\_demande}                                                                    & DB            \\
-\hline
-Unique \texttt{InstanceRessource} numbers       & \texttt{unique=True} on \texttt{InstanceRessource.numero\_inventaire}                                                      & DB            \\
-\hline
-Unique \texttt{Decharge} reference      & \texttt{unique=True} on \texttt{Decharge.numero\_decharge}                                                                 & DB            \\
-\hline
-\texttt{Stock} on consumable only       & \texttt{Stock.clean()} raises \texttt{ValidationError} if resource is \texttt{bien\_inventaire}                            & App           \\
-\hline
-\texttt{InstanceRessource} on bien inventaire only & \texttt{InstanceRessource.clean()} raises \texttt{ValidationError} if resource is \texttt{consommable}         & App           \\
-\hline
-\end{tabular}
-\end{table}
-\endgroup
-
-\subsection{Soft Delete}
-
-When a record is deleted in most systems it disappears permanently from the database. The
-FMPDF platform uses a different approach called \textbf{soft delete}: instead of removing the
-row, the system simply marks it as inactive by setting \textit{actif=False} and recording the
-deletion timestamp (\textit{deleted\_at}) and the user who deleted it (\textit{deleted\_by}).
-The row remains in the database, invisible to normal queries but fully intact.
-
-Six models use this mechanism --- \textit{Ressource}, \textit{Categorie},
-\textit{SousCategorie}, \textit{Service}, \textit{Beneficiaire}, and \textit{MarcheBC} --- via
-the shared \textit{SoftDeleteModel} abstract base. This is important because these models are
-referenced by historical records such as movement logs, audit entries, and delivery receipts.
-Hard-deleting them would break those references; soft-deleting them hides them from the
-interface while keeping the history intact.
-
-Two managers control visibility. The default \textit{ActiveManager} automatically filters
-\textit{actif=True}, so deleted records never appear in normal queries. A second manager,
-\textit{all\_objects}, bypasses this filter and exposes all records including soft-deleted
-ones, used exclusively by admin and audit views. Finally, both single-record deletion
-(\textit{instance.delete()}) and bulk deletion (\textit{queryset.delete()}) are overridden to
-ensure no code path can accidentally perform a hard \texttt{DELETE}.
+This approach is particularly valuable in institutional contexts where regulatory audits may
+require demonstrating the chain of custody for any resource from acquisition to
+decommissioning. The FMPDF platform implements this pattern through the
+\textit{MouvementStock} model, which additionally carries a polymorphic source reference
+linking each movement to its originating business document.
 
 % ─────────────────────────────────────────────────────────────
-\section{System Architecture}
-\label{sec:sys-architecture}
+\section{Security and Access Control in Institutional Systems}
+\label{sec:lit-security}
 % ─────────────────────────────────────────────────────────────
 
-\subsection{Docker Compose Topology}
+\subsection{Role-Based Access Control}
 
-The platform is fully containerized using Docker Compose~\cite{docker2024}, isolating each
-service in its own container while sharing a common bridge network. This ensures reproducible
-deployments across development and production environments. The six containers are:
+Role-Based Access Control (RBAC) is the dominant access control model for multi-user
+institutional information systems~\cite{sandhu1996rbac}. In RBAC, permissions are
+associated with roles rather than individual users, and users acquire permissions by being
+assigned to roles. This model maps naturally onto institutional hierarchies where job
+functions determine access boundaries.
 
-\begin{table}[H]
-\centering
-\caption{Docker Compose service topology}
-\label{tab:docker}
-\begin{tabular}{|L{3cm}|L{3.5cm}|L{1.5cm}|L{5.5cm}|}
-\hline
-\textbf{Container} & \textbf{Image} & \textbf{Port} & \textbf{Role} \\
-\hline
-\textit{db}             & postgres:15-alpine    & 5432 & Primary relational store \\
-\hline
-\textit{redis}          & redis:7-alpine        & 6379 & Celery broker and result backend \\
-\hline
-\textit{backend}        & ./backend/Dockerfile  & 8000 & Django API server \\
-\hline
-\textit{frontend}       & ./frontend/Dockerfile & 5173 & Vite dev server (React) \\
-\hline
-\textit{celery\_worker} & ./backend/Dockerfile  & ---  & Async task worker (queues: ocr, pdf, alerts) \\
-\hline
-\textit{celery\_beat}   & ./backend/Dockerfile  & ---  & Periodic task scheduler \\
-\hline
-\end{tabular}
-\end{table}
+The FMPDF platform implements RBAC through four roles (Administrator, Warehouse Manager,
+Department Head, Financial Service) enforced at the API layer through custom Django REST
+Framework permission classes. The choice to enforce permissions at the API layer rather
+than the database layer provides a single enforcement point that is testable, auditable,
+and independent of the frontend implementation.
 
-Beyond the service list, three architectural decisions shape how the containers interact at runtime.
+\subsection{JSON Web Token Authentication}
 
-First, \textit{backend}, \textit{celery\_worker}, and \textit{celery\_beat} all mount a shared
-named volume \textit{media\_data} at \textit{/app/media}. This is required for PDF generation:
-when a Celery worker generates a d\'{e}charge PDF it writes to this volume, and the Django
-backend can immediately serve it to the frontend without any inter-container file transfer.
+JSON Web Tokens (JWT)~\cite{jones2015jwt} provide a stateless authentication mechanism
+suitable for REST APIs. Access tokens encode the user's identity and claims, are signed
+with a server secret, and expire after a configurable lifetime. Refresh tokens allow silent
+re-authentication without requiring the user to log in again.
 
-Second, \textit{celery\_beat} uses \textit{django\_celery\_beat.schedulers:DatabaseScheduler},
-which stores periodic task schedules in PostgreSQL rather than a static file. This means
-schedules can be created and modified at runtime through the Django admin without restarting
-any container.
+The FMPDF platform uses \textit{djangorestframework-simplejwt}~\cite{simplejwt2024} with
+8-hour access token expiry and 7-day refresh token expiry. A response interceptor in the
+React frontend handles 401 responses by silently refreshing the access token, providing a
+seamless user experience while maintaining strong security boundaries.
 
-Third, the \textit{db} service exposes a \textit{pg\_isready} healthcheck, and both
-\textit{backend} and \textit{celery\_worker} declare \textit{condition: service\_healthy} on
-their \textit{db} dependency. The full startup chain is:
-\textit{db} (healthy) $\rightarrow$ \textit{redis} $\rightarrow$ \textit{backend}
-$\rightarrow$ \textit{celery\_worker} $\rightarrow$ \textit{celery\_beat}, preventing any
-worker from attempting a database connection before PostgreSQL is ready. This prevents a
-common failure mode where a worker tries to run database migrations or query models before
-PostgreSQL has finished initializing.
+\subsection{Audit Trails and Non-Repudiation}
 
-\subsection{Inter-Layer Communication}
+Regulatory compliance in institutional environments typically requires an audit trail that
+records who performed each action, when, and what changed~\cite{saltzer1975protection}. The
+classic approach uses database triggers or application-level logging to capture change
+events. The FMPDF platform implements audit logging through a custom Django middleware
+(\textit{AuditMiddleware}) that intercepts every mutating HTTP request and writes a
+structured record to an append-only \textit{JournalAudit} table, capturing the
+authenticated user, endpoint, IP address, and full before/after state of the modified
+entity.
 
-\begin{itemize}
-  \item \textbf{Frontend $\rightarrow$ Backend}:
-    The React frontend communicates with Django exclusively through a Vite proxy --- all
-    \textit{/api/} and \textit{/media/} requests are forwarded to \textit{http://localhost:8000}
-    so the frontend never hardcodes a backend address. Every protected request attaches
-    a JWT token via an Axios request interceptor. A response interceptor handles token expiry
-    silently: if a 401 is received, the client pauses all concurrent requests, obtains a
-    new token via \textit{/auth/refresh/}, retries the queued requests, and redirects
-    to login only if the refresh itself fails.
+% ─────────────────────────────────────────────────────────────
+\section{Conversational Interfaces for Data Querying}
+\label{sec:lit-nlp}
+% ─────────────────────────────────────────────────────────────
 
-  \item \textbf{Backend $\rightarrow$ Database}: Django ORM over \textit{psycopg2} to
-    PostgreSQL 15.
+Natural language interfaces to structured databases have been an active research area since
+the 1970s, with systems such as LUNAR~\cite{woods1973} and
+BASEBALL~\cite{green1961baseball} demonstrating early natural language query capabilities.
+The emergence of large language models (LLMs) has dramatically lowered the barrier to
+implementing such interfaces for domain-specific applications~\cite{brown2020gpt3}.
 
-  \item \textbf{Backend $\rightarrow$ Redis}: Celery task dispatch uses
-    \textit{redis://redis:6379/0} as the broker. Task results are stored in a separate Redis
-    logical database at \textit{redis://redis:6379/1}, keeping broker traffic and result
-    storage isolated.
+Text-to-SQL approaches, where a language model translates a natural language query into a
+SQL statement, have shown strong benchmark performance~\cite{yu2018spider}. However, for
+institutional deployments, the requirement to send queries to cloud-hosted model APIs raises
+data privacy concerns. Locally hosted inference frameworks such as
+Ollama~\cite{ollama2024} allow competitive-quality models like
+Mistral~7B~\cite{jiang2023mistral} to run entirely on-premises, eliminating data
+exfiltration risks.
 
-  \item \textbf{Celery Worker $\rightarrow$ Database}: Direct Django ORM access (same
-    codebase, separate process). The \textit{/media} proxy also serves generated PDF files:
-    the worker writes décharge PDFs to the shared \textit{media\_data} volume, Django serves
-    them at \textit{/media/\ldots}, and Vite forwards the request transparently to the
-    frontend.
-
-  \item \textbf{AuditMiddleware $\rightarrow$ Database}: Fire-and-forget daemon thread writing
-    to \textit{JournalAudit} on every mutating HTTP request.
-\end{itemize}
-
-\begin{figure}[H]
-  \centering
-  \vspace{0.3cm}
-  \includegraphics[width=0.85\textwidth]{figures/Communication.png}
-  \vspace{0.3cm}
-  \caption{Inter-layer communication diagram --- runtime data flows between platform components}
-  \label{fig:communication}
-\end{figure}
+The FMPDF AI assistant proof-of-concept uses an intent-classification approach rather than
+full Text-to-SQL: the user query is classified into a predefined intent category, which
+maps to a pre-validated Django ORM query. This hybrid approach trades generality for safety
+and auditability --- the set of possible database operations is bounded and verifiable,
+which is appropriate for an institutional deployment.
 
 % ─────────────────────────────────────────────────────────────
 \section{Chapter Summary}
 \label{sec:chap2-summary}
 % ─────────────────────────────────────────────────────────────
 
-This chapter presented the complete data engineering architecture of the FMPDF platform. The
-functional analysis identified five main business processes. The data flow analysis described
-the seven-stage pipeline from document upload to analytics. The ETL architecture was detailed
-with a clear distinction between rule-based extraction (the \textit{Extractor}) and model-based
-normalization features. The database design across 32 models in eight applications was presented, with key
-design decisions explained. Data governance mechanisms --- immutability, append-only audit,
-transactional safety, and soft delete --- were described and justified.
+This chapter reviewed the state of the art across five domains relevant to the FMPDF
+platform. Commercial and open-source warehouse management systems were found to be
+unsuitable for the institutional context due to cost, customization requirements, and
+absence of document ingestion capabilities. ETL design patterns --- particularly the
+staging zone quarantine and asynchronous task queue --- provide the theoretical foundation
+for the import pipeline. Rule-based document extraction was identified as the appropriate
+approach for the constrained and auditable document domain of institutional procurement.
+The Resource-Instance pattern and event sourcing provide the asset tracking foundations.
+RBAC and JWT authentication address the security requirements. Finally, locally hosted LLMs
+provide a viable path to natural language querying without data privacy compromise.
 
-The next chapter covers the concrete implementation of these architectural components.
+The following chapter presents the system design and architecture of the FMPDF platform,
+grounded in the foundations established here.

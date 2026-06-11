@@ -1,13 +1,15 @@
 % ============================================================
-%  CHAPTER 1 — General Context and Methodology
+%  CHAPTER 1 — General Context and Requirements Specification
 % ============================================================
-\chapter{General Context and Methodology}
+\chapter{General Context and Requirements Specification}
 \label{chap:context}
 
 \begin{infobox}[Chapter Overview]
-This chapter establishes the organizational and institutional context of the project. It presents
-the host organization, the existing system and its shortcomings, the proposed solution, and the
-Scrum-based development methodology followed throughout the project lifecycle.
+This chapter establishes the organizational and institutional context of the project.
+It presents the host organization, identifies the shortcomings of the existing warehouse
+management system, and outlines the functional and non-functional requirements of the
+proposed solution. These elements serve as the foundation for the design and development
+of the platform presented in the subsequent chapters.
 \end{infobox}
 
 % ─────────────────────────────────────────────────────────────
@@ -45,8 +47,8 @@ The faculty's core missions are:
 
 The institution hosts dozens of departments, research laboratories, pharmacies, dental clinics,
 and administrative services spread across multiple buildings. Resource management at this scale
-is handled by the \textbf{Magasin} (warehouse service), operating in close collaboration with
-the Service \'{E}conomique. Currently, the Magasin relies on a partial IT system that covers
+is handled by the \textbf{Warehouse} (warehouse service), operating in close collaboration with
+the Service \'{E}conomique. Currently, the Warehouse relies on a partial IT system that covers
 consumable acquisition and basic stock tracking. However, several critical processes remain
 entirely manual: inventory management, order processing, resource allocation, and global flow
 monitoring. This hybrid approach creates concrete operational limitations in terms of efficiency,
@@ -121,6 +123,7 @@ The present project --- the FMPDF intelligent warehouse platform --- falls direc
 \textit{Health Data Engineering and Analytics} axis of the HAIM Center, demonstrating how
 structured data management and AI-assisted querying can be applied to institutional operational data.
 
+\clearpage
 % ─────────────────────────────────────────────────────────────
 \section{Organizational Structure}
 \label{sec:org-structure}
@@ -142,8 +145,8 @@ directorates and service units reporting beneath them.
 \end{figure}
 
 % CHANGE 1: replaced bullet list with two sentences
-Two units sit at the operational core of this project: the Service Financier, which initiates
-procurement flows upstream by managing contracts and purchase orders, and the Gestionnaire Magasin,
+Two units sit at the operational core of this project: the Financial Service, which initiates
+procurement flows upstream by managing contracts and purchase orders, and the Warehouse Manager,
 who receives physical deliveries and manages stock downstream. Together they form the backbone
 that the FMPDF platform is designed to serve.
 
@@ -170,7 +173,7 @@ digital record and a separate paper reality --- with no reconciliation mechanism
 The following pain points reflect this hybrid dysfunction:
 
 \begin{enumerate}
-  \item \textbf{Fragmented data sources}: The gestionnaire was solely responsible for
+  \item \textbf{Fragmented data sources}: The warehouse manager was solely responsible for
         maintaining stock records across multiple disconnected Excel files, one per resource
         category or department. With no centralized database, keeping these files consistent
         required constant manual effort, and any interruption --- an absence, a heavy reception
@@ -180,7 +183,7 @@ The following pain points reflect this hybrid dysfunction:
 
   \item \textbf{Manual procurement processing}: Every procurement document received from a
         supplier required full manual re-entry into the warehouse system by the
-        gestionnaire. A single procurement batch could contain dozens of article lines, each
+        warehouse manager. A single procurement batch could contain dozens of article lines, each
         requiring individual data entry with no extraction automation or staging validation.
         Beyond the time cost, this process introduced systematic transcription errors: article
         designations entered inconsistently across documents, quantities rounded incorrectly,
@@ -189,38 +192,38 @@ The following pain points reflect this hybrid dysfunction:
 
   \item \textbf{No centralized catalog}: No structured resource catalog existed; the same
         physical article could appear under three or four different designations depending on
-        which document or spreadsheet recorded it. When the gestionnaire received a new
+        which document or spreadsheet recorded it. When the warehouse manager received a new
         delivery, there was no way to determine whether an article already existed in the
         system under a different name, leading to systematic duplicate entries. Cross-service
         reporting and consumption analysis were therefore impossible --- there was no common
         reference to aggregate quantities across departments.
 
   \item \textbf{Absence of traceability}: Once a resource left the warehouse with a
-        handwritten d\'{e}charge, there was no digital record of which service held it, in
+        handwritten discharge, there was no digital record of which service held it, in
         what condition, or since when. Returning a physical item required locating the original
-        paper d\'{e}charge --- a document frequently misplaced or lost --- with no alternative
-        audit path available. At any given moment, the gestionnaire couldn't answer a simple
+        paper discharge --- a document frequently misplaced or lost --- with no alternative
+        audit path available. At any given moment, the warehouse manager couldn't answer a simple
         question: where is asset~X, and who is responsible for it?
 
   \item \textbf{Slow and manual reporting}: Generating a stock report or a procurement
-        bilan required the gestionnaire to manually cross-reference paper files, Excel
+        bilan required the warehouse manager to manually cross-reference paper files, Excel
         spreadsheets, and physical warehouse counts --- a process that could take several days.
         Reports were therefore produced infrequently, always reflected a past state rather than
         the current reality, and were subject to the same transcription errors as the source
         documents. Decision-makers had no access to real-time stock visibility and could not
         anticipate shortages or procurement deadlines with any reliability.
 
-  \item \textbf{Paper-based delivery receipts}: \textit{D\'{e}charges} were produced
-        entirely by hand, requiring the gestionnaire to manually write the article designation,
-        quantity, service, and date for every delivery. Reconciling a signed d\'{e}charge with
+  \item \textbf{Paper-based delivery receipts}: \textit{Discharges} were produced
+        entirely by hand, requiring the warehouse manager to manually write the article designation,
+        quantity, service, and date for every delivery. Reconciling a signed discharge with
         the original demand record meant physically locating both documents and comparing them
         manually --- a process that routinely identified discrepancies with no efficient
-        resolution path. Unsigned, lost, or illegible d\'{e}charges left deliveries legally
+        resolution path. Unsigned, lost, or illegible discharges left deliveries legally
         unconfirmed, creating accountability gaps that were impossible to resolve after the
         fact.
 
   \item \textbf{No alerting mechanism}: There was no automated mechanism to notify the
-        gestionnaire when stock levels fell below a minimum threshold or when a procurement
+        warehouse manager when stock levels fell below a minimum threshold or when a procurement
         contract deadline was approaching. Stock-outs were discovered reactively --- only when
         a service head submitted a demand that could not be fulfilled --- rather than
         proactively through preventive monitoring. Similarly, financial penalties on late
@@ -253,22 +256,41 @@ environment make a digital solution both feasible and necessary.
 
 The 5W method (\textit{What, Why, Who, When, Where}) helps frame the problem precisely:
 
-\begin{description}
-  \item[\textbf{What}] A warehouse and resource management platform that automates procurement
-    ingestion, stock tracking, demand processing, delivery, and reporting for a public educational
-    institution.
-  \item[\textbf{Why}] To eliminate manual data re-entry, provide real-time stock visibility,
-    ensure traceability of every resource movement, and reduce the time required to produce
-    procurement and consumption reports.
-  \item[\textbf{Who}] Four categories of users: the system administrator, the warehouse manager
-    (\textit{gestionnaire}), service heads (\textit{chefs de service}), and the financial service.
-  \item[\textbf{When}] During the full lifecycle of institutional resources: from procurement
-    contract creation, through delivery reception, demand processing, and delivery, to end-of-life
-    decommissioning.
-  \item[\textbf{Where}] Within the physical and administrative boundaries of the Faculty of
-    Medicine, Pharmacy, and Dental Medicine of F\`{e}s, covering multiple buildings and dozens of
-    departments.
-\end{description}
+\begin{table}[H]
+\centering
+\caption{5W analysis of the warehouse management problem}
+\label{tab:5w}
+\begin{tabular}{|L{2cm}|L{11cm}|}
+\hline
+\textbf{Question} & \textbf{Answer} \\
+\hline
+\textbf{What} &
+  A warehouse and resource management platform that automates procurement ingestion,
+  stock tracking, demand processing, delivery, and reporting for a public educational
+  institution. \\
+\hline
+\textbf{Why} &
+  To eliminate manual data re-entry, provide real-time stock visibility, ensure
+  traceability of every resource movement, and reduce the time required to produce
+  procurement and consumption reports. \\
+\hline
+\textbf{Who} &
+  Four categories of users: the system administrator, the warehouse manager
+  (Warehouse Manager), service heads (Department Heads), and the financial service
+  (Financial Service). \\
+\hline
+\textbf{When} &
+  During the full lifecycle of institutional resources: from procurement contract
+  creation, through delivery reception, demand processing, and delivery, to
+  end-of-life decommissioning. \\
+\hline
+\textbf{Where} &
+  Within the physical and administrative boundaries of the Faculty of Medicine,
+  Pharmacy, and Dental Medicine of F\`{e}s, covering multiple buildings and
+  dozens of departments. \\
+\hline
+\end{tabular}
+\end{table}
 
 % ─────────────────────────────────────────────────────────────
 \section{Proposed Solution}
@@ -281,13 +303,13 @@ shortcoming through six integrated components:
 
 The platform is structured around the four operational phases of the FMPDF warehouse lifecycle,
 each of which was previously handled through manual or incomplete processes.
-\textbf{Phase~1 (Entr\'{e}es)} is addressed by the automated ETL import pipeline, which ingests
-March\'{e}, Bon de Commande, and donation documents without manual re-entry.
-\textbf{Phase~2 (Sorties)} is addressed by the digital demand workflow, replacing oral and
+\textbf{Phase~1 (Entries)} is addressed by the automated ETL import pipeline, which ingests
+Public Contract, Purchase Order, and donation documents without manual re-entry.
+\textbf{Phase~2 (Resource Distribution)} is addressed by the digital demand workflow, replacing oral and
 paper-based requests with a structured, traceable submission and validation process.
-\textbf{Phase~3 (Suivis)} is addressed by real-time stock tracking, inventory instance
+\textbf{Phase~3 (Tracking)} is addressed by real-time stock tracking, inventory instance
 management, and an immutable movement ledger.
-\textbf{Phase~4 (Statistiques)} is addressed by automated reporting endpoints and a live KPI
+\textbf{Phase~4 (Reporting)} is addressed by automated reporting endpoints and a live KPI
 dashboard, replacing manual cross-referencing with instant analytics.
 
 A single web-based application replaces all paper forms and disconnected spreadsheets, giving
@@ -297,14 +319,14 @@ what their institutional role permits.
 
 At the core of the platform is a multi-stage Extract-Transform-Load pipeline that ingests
 procurement documents in PDF format, parses them using rule-based extractors, and
-routes the extracted items through a human-in-the-loop staging zone where the Gestionnaire
+routes the extracted items through a human-in-the-loop staging zone where the Warehouse Manager
 reviews and classifies each line before it is committed to the production catalog. This
 eliminates the manual re-entry that was the single largest source of errors in the previous
 workflow.
 
 Long-running operations --- document parsing, PDF generation, and notification dispatch ---
 are offloaded to dedicated Celery workers, keeping every HTTP response under 500\,ms regardless
-of document size. This architecture means the Service Financi\`{e}re can upload a large
+of document size. This architecture means the Financial Service can upload a large
 procurement file and continue working immediately while extraction proceeds in the background.
 
 Every write operation is permanently recorded in an append-only \textit{JournalAudit} table,
@@ -317,7 +339,7 @@ stock snapshots, movement histories, and periodic procurement reports. Queries t
 took days of spreadsheet cross-referencing are available in under a second.
 
 Finally, a proof-of-concept natural language query interface powered by a locally hosted
-large language model (Ollama + Mistral 7B) allows the Gestionnaire to ask questions about
+large language model (Ollama + Mistral 7B) allows the Warehouse Manager to ask questions about
 live warehouse data in plain French, without writing SQL. This component demonstrates the
 data engineering maturity axis of the HAIM Center and serves as the foundation for future
 AI-driven analytics.
@@ -341,32 +363,32 @@ the only actor with the authority to create, activate, or deactivate user accoun
 intentionally disabled), assign roles and services, manage the organizational hierarchy
 (services, buildings), manage beneficiary types and beneficiaries, consult read-only supplier
 records, and search the complete system audit trail --- they cannot submit demands, generate
-d\'{e}charges, or upload procurement documents.
+discharges, or upload procurement documents.
 
 \medskip
 
-\textbf{The Gestionnaire Magasin} is the warehouse manager and the primary operational user of
+\textbf{The Warehouse Manager} is the warehouse manager and the primary operational user of
 the platform, responsible for the physical reception, storage, and distribution of all
 institutional resources. Their daily work previously required manual stock counts, handwritten
 delivery receipts, and hours of Excel reconciliation with no traceability. They are the only
-actor who can validate service demands, generate d\'{e}charges, and commit imported procurement
+actor who can validate service demands, generate discharges, and commit imported procurement
 items to the production catalog --- they cannot create procurement contracts.
 
 \medskip
 
-\textbf{The Chef de Service} represents the heads of the internal departments, laboratories,
+\textbf{The Department Head} represents the heads of the internal departments, laboratories,
 and clinical services of FMPDF and its affiliated CHU de F\`{e}s. They hold the institutional
 authority to request resources on behalf of their service and are responsible for managing their
-department's personnel (\textit{b\'{e}n\'{e}ficiaires}). They are the only actor who physically
-signs the printed d\'{e}charge and submits material return requests --- they have read-only
+department's personnel (\textit{recipients}). They are the only actor who physically
+signs the printed discharge and submits material return requests --- they have read-only
 access restricted to their own service data.
 
 \medskip
 
-\textbf{The Service Financi\`{e}re} manages the institution's procurement budget, contracts
-(\textit{march\'{e}s}), and purchase orders (\textit{bons de commande}). Their work involves
+\textbf{The Financial Service} manages the institution's procurement budget, contracts
+(\textit{public contracts}), and purchase orders (\textit{purchase orders}). Their work involves
 processing large volumes of supplier documents that previously required full manual re-entry
-into the warehouse system. They share with the Gestionnaire Magasin the ability to upload procurement documents and
+into the warehouse system. They share with the Warehouse Manager the ability to upload procurement documents and
 trigger the ETL import pipeline.
 
 
@@ -382,287 +404,136 @@ trigger the ETL import pipeline.
 \hline
 \textbf{Module} & \textbf{Description} & \textbf{Phase} \\
 \hline
-Import pipeline  & PDF/Excel procurement document ingestion, extraction, staging, and validation & Entr\'{e}es \\
+Import pipeline  & PDF/Excel procurement document ingestion, extraction, staging, and validation & Entries (\textit{Entries}) \\
 \hline
-Stock management & Consumable quantity tracking, alert thresholds, instance lifecycle management & Entr\'{e}es / Suivis \\
+Stock management & Consumable quantity tracking, alert thresholds, instance lifecycle management & Entries / Tracking (\textit{Entries / Tracking}) \\
 \hline
-Demand workflow  & Service demand submission, gestionnaire validation, quantity allocation & Sorties \\
+Demand workflow  & Service demand submission, warehouse manager validation, quantity allocation & Outputs \\
 \hline
-D\'{e}charges    & Delivery receipt generation, PDF output, signature recording, delivery tracking & Sorties \\
+Discharges    & Delivery receipt generation, PDF output, signature recording, delivery tracking & Outputs \\
 \hline
-Notifications    & In-app event alerts, stock threshold notifications, deadline warnings & Suivis \\
+Notifications    & In-app event alerts, stock threshold notifications, deadline warnings & Tracking \\
 \hline
-Reporting        & KPI dashboard, stock snapshots, periodic reports, annual procurement bilan & Statistiques \\
+Reporting        & KPI dashboard, stock snapshots, periodic reports, annual procurement bilan & Analytics \\
 \hline
-AI assistant (POC) & Natural language interface to warehouse data via local LLM & Statistiques \\
+AI assistant (POC) & Natural language interface to warehouse data via local LLM & Analytics \\
 \hline
 \end{tabular}
 \end{table}
 
 % ─────────────────────────────────────────────────────────────
-\section{Project Methodology}
-\label{sec:methodology}
+\section{System Requirements}
+\label{sec:requirements}
 % ─────────────────────────────────────────────────────────────
 
-\subsection{Chronological Description of Development Sprints}
+The following requirements were derived from the analysis of the existing system's shortcomings
+(Section~\ref{sec:problem}) and the institutional needs of the FMPDF warehouse service. They
+are organized into functional requirements --- what the system must do --- and non-functional
+requirements --- how the system must behave.
 
-The project was developed using the \textbf{Scrum} agile
-framework~\cite{schwaber2020scrum}, organized into six
-sprints covering the period from February to July 2026.
-Scrum was chosen for its ability to accommodate evolving
-requirements and its emphasis on incremental delivery and
-continuous feedback. Each sprint began with a planning
-session to select and refine backlog items, and ended
-with a review of the delivered increment.
-Figure~\ref{fig:gantt} illustrates the full sprint
-timeline across the development period.
+\subsection{Functional Requirements}
 
-\begin{figure}[H]
-\centering
-\vspace{0.3cm}
-\setlength{\extrarowheight}{4pt}
-\setlength{\tabcolsep}{6pt}
-\small
-\begin{center}
-\begin{tabular}{|l|c|c|c|c|c|c|}
-\hline
-\rowcolor{uemfblue!15}
-\textbf{Sprint} &
-\textbf{Feb} &
-\textbf{Mar} &
-\textbf{Apr} &
-\textbf{May} &
-\textbf{Jun} &
-\textbf{Jul} \\
-\hline
+Functional requirements describe the specific capabilities the platform must provide to each actor.
 
-S1: Context \& Infrastructure &
-\cellcolor{uemfblue} & & & & & \\
-\hline
+\subsubsection*{Phase 1 --- Procurement Ingestion (\textit{Entries})}
 
-S2: Procurement \& Pipeline & &
-\cellcolor{uemfblue} & & & & \\
-\hline
+\begin{itemize}
+  \item The system must allow the Financial Service to create and manage procurement
+    contracts (public contracts), purchase orders (purchase orders), and donation records.
+  \item The system must automatically extract article lines from uploaded PDF and Excel
+    procurement documents without manual re-entry.
+  \item The system must provide a human validation stage where the Warehouse Manager reviews,
+    classifies, and corrects extracted data before committing it to the catalog.
+  \item The system must detect and prevent duplicate resource entries by matching extracted
+    designations against the existing catalog.
+  \item The system must track procurement contract deadlines and alert relevant actors before
+    financial penalties apply.
+\end{itemize}
 
-S3: Catalog \& Stock Engine & &
-\cellcolor{uemfblue} &
-\cellcolor{uemfblue} & & & \\
-\hline
+\subsubsection*{Phase 2 --- Resource Distribution}
 
-S4: Demand \& D\'{e}charge & & &
-\cellcolor{uemfblue} &
-\cellcolor{uemfblue} & & \\
-\hline
+\begin{itemize}
+  \item The system must allow Department Heads to submit resource demands with a justification
+    and urgency level.
+  \item The system must allow the Warehouse Manager to validate demands fully or partially, put them
+    on hold pending incoming stock, or refuse them with a written justification.
+  \item The system must automatically generate a delivery receipt (discharge) PDF upon demand
+    validation, adapted to the type of resource delivered (consumable or inventory asset).
+  \item The system must support recording the physical signature of the Department Head on the
+    paper discharge, formally closing the delivery cycle.
+\end{itemize}
 
-S5: Notifications \& Audit & & & &
-\cellcolor{uemfblue} & & \\
-\hline
+\subsubsection*{Phase 3 --- Tracking and Returns}
 
-S6: Reporting, AI POC \& Deployment & & & & &
-\cellcolor{uemfteal!70} &
-\cellcolor{uemfteal!70} \\
-\hline
+\begin{itemize}
+  \item The system must track consumables by aggregate quantity and inventory assets individually
+    by serial number (\textit{INV-YYYY-XXXX}).
+  \item The system must maintain an immutable ledger of all stock movements (entries, exits,
+    returns, transfers, decommissionings).
+  \item The system must allow Department Heads to submit material return requests with a reason
+    (breakdown, non-use, damage).
+  \item The system must allow the Warehouse Manager to process returns with a decision (restock,
+    repair, reassign, or permanently decommission), each requiring a written justification
+    communicated back to the chef.
+  \item The system must automatically notify the Warehouse Manager when a consumable stock level
+    falls below its configured minimum threshold.
+\end{itemize}
 
-\end{tabular}
-\end{center}
+\subsubsection*{Phase 4 --- Reporting and Analytics}
 
-\vspace{0.4cm}
-\noindent\hspace{2cm}
-\begin{tabular}{@{}llll@{}}
-\cellcolor{uemfblue}\hspace{0.8cm} &
-\hspace{0.2cm}\textbf{Completed sprint} &
-\hspace{1cm}
-\cellcolor{uemfteal!70}\hspace{0.8cm} &
-\hspace{0.2cm}\textbf{In progress}
-\end{tabular}
+\begin{itemize}
+  \item The system must provide a real-time dashboard with key performance indicators: pending
+    demands, stock alerts, active signatures, and recent movements.
+  \item The system must provide point-in-time stock snapshots, periodic movement time-series,
+    and annual procurement bilans.
+  \item The system must provide a natural language query interface (proof of concept) allowing
+    the Warehouse Manager to query warehouse data without writing SQL.
+\end{itemize}
 
-\vspace{0.3cm}
-\caption{Scrum sprint Gantt chart (February -- July 2026)}
-\label{fig:gantt}
-\end{figure}
+\subsection{Non-Functional Requirements}
 
-\textbf{Sprint 1 (February 2026) ---}
-\textit{Context analysis, infrastructure setup, authentication, and RBAC.}
+\begin{description}
 
-Context analysis was conducted first --- the FMPDF warehouse workflow was studied across its
-four phases and requirements were formalized into a product backlog --- then the technical
-backbone was built: six Docker containers configured with a shared bridge network and named
-volumes. JWT authentication was implemented with httpOnly refresh token cookies and the four
-RBAC roles were enforced through custom DRF permission classes. This sprint delivered a fully
-containerized, authenticated, and role-secured platform skeleton.
+  \item[\textbf{Security}]
+    All API endpoints must be protected by JWT authentication with role-based access control.
+    Each actor must only access data and actions permitted by their institutional role. Access
+    tokens must expire and be refreshed transparently. Logout must invalidate the refresh token.
 
-\medskip
-\textbf{Sprint 2 (March 2026) ---}
-\textit{Procurement models and import pipeline (extraction + staging).}
+  \item[\textbf{Traceability}]
+    Every write operation on the platform must be permanently recorded in an append-only audit
+    trail attributing the action to a specific authenticated user with their IP address,
+    timestamp, and before/after state. Audit records must never be deletable through the
+    application interface.
 
-The procurement domain models were designed (MarcheBC, MarcheEtape, ImportExcelBC, StagingItem, and LotArticle)
-covering the three procurement types. \textbf{MarcheEtape} auto-creates 10 ordered workflow steps on each
-MarcheBC creation, tracking the procurement process from contract signature to payment.
-The ETL import pipeline was built with asynchronous PDF/Excel extraction via the Celery \textit{ocr} queue.
-The deterministic rule-based \textbf{Extractor} parser was implemented to map raw extraction output to structured
-article lines, with a staging zone quarantine isolating extracted data pending gestionnaire
-validation. This sprint delivered a working import pipeline from document upload to populated
-\textbf{StagingItem} records awaiting human review.
+  \item[\textbf{Performance}]
+    All HTTP responses must remain under 500\,ms regardless of document size. Long-running
+    operations (document parsing, PDF generation, notification dispatch) must be processed
+    asynchronously in background workers, allowing users to continue working immediately
+    after initiating them.
 
-\medskip
-\textbf{Sprint 3 (March--April 2026) ---}
-\textit{Resource catalog, stock engine, and inventory instance management.}
+  \item[\textbf{Data Integrity}]
+    Critical business rules must be enforced at both the application layer and the database
+    layer. Stock quantities must never go negative. Sequential reference numbers
+    (DEM-YYYY-XXXX, DCH-YYYY-XXXX) must be collision-free under concurrent requests. All
+    multi-step operations must be atomic.
 
-The three-level resource taxonomy (TypeArticle $\rightarrow$ Cat\'{e}gorie $\rightarrow$
-Sous-cat\'{e}gorie $\rightarrow$ Ressource) was implemented with soft-delete support,
-enforcing the consumable/bien\_inventaire split at both application and database layers. The
-\textbf{MouvementStock} immutable event ledger was built as the single source of truth for all
-stock changes, with \textbf{InstanceRessource} records carrying auto-generated
-\textit{INV-YYYY-XXXX} serial numbers for inventory assets. This sprint delivered a complete,
-type-safe resource catalog with a fully operational stock and inventory engine.
+  \item[\textbf{Reliability and Availability}]
+    The platform must be deployable as a reproducible containerized environment with
+    deterministic startup ordering. Failed background tasks must retry automatically with
+    exponential backoff. The system must remain functional if background workers are
+    temporarily unavailable.
 
-\medskip
-\textbf{Sprint 4 (April--May 2026) ---}
-\textit{Demand workflow, d\'{e}charge generation, and signature.}
+  \item[\textbf{Maintainability}]
+    The codebase must be organized into independent functional modules, each responsible for
+    a single domain. The API must be self-documenting via an auto-generated OpenAPI schema.
+    Deleted records must be soft-deleted to preserve historical data integrity.
 
-The demand workflow was implemented end-to-end: \textbf{Demande} and \textbf{LigneDemande}
-models with race-condition-safe DEM-YYYY-XXXX numbering via \textit{select\_for\_update()},
-gestionnaire validation, and a Celery \textit{pdf} task generating institutional
-d\'{e}charge PDFs via \textit{reportlab}. At demand validation, \textit{quantite\_disponible} is decremented immediately and
-\textbf{InstanceRessource} statut is set to \textit{en\_service} (Option~A: stock committed at
-validation, not at signature). A \textit{post\_save} signal on \textbf{SignatureDecharge}
-then releases the \textit{quantite\_reservee} reservation and notifies the chef de service
-when the physical signature is recorded. This sprint delivered a fully operational
-demand-to-delivery workflow with automated PDF generation and signal-driven delivery
-confirmation.
+  \item[\textbf{Usability}]
+    The interface must be role-specific: each actor sees only the pages and actions relevant
+    to their role. The platform must send in-app notifications at every key domain event so
+    no actor needs to manually poll for status updates.
 
-\medskip
-\textbf{Sprint 5 (May 2026) ---}
-\textit{Notifications, audit trail, returns, and deadline alerts.}
-
-The in-app notification system was built with a deduplication guard covering all domain
-events, the \textbf{AuditMiddleware} was implemented for non-blocking append-only audit
-logging with full user attribution, and the \textbf{RetourMateriel} workflow was added for
-material returns. Celery Beat periodic tasks were configured for automated stock alert checks
-and procurement deadline monitoring with three severity levels (info, warning, critique). This
-sprint delivered a fully traceable and auditable platform with automated real-time alerting.
-
-\medskip
-\textbf{Sprint 6 (June--July 2026) ---}
-\textit{Reporting, dashboard, AI assistant POC, testing, and deployment hardening.}
-
-The first part of this sprint delivered the analytics layer and the project's primary AI
-contribution: read-only aggregation endpoints were built for dashboard KPIs, stock snapshots,
-and procurement reports, consumed by a React dashboard with Recharts visualizations, and the
-AI conversational assistant proof-of-concept was implemented as a \textbf{chat} Django
-application with an intent parser and Ollama + Mistral 7B running entirely on-premises. The
-second part of the sprint, currently in progress, covers comprehensive testing (API tests,
-pipeline integration tests, frontend validation) and deployment hardening (composite database
-indexes and ORM query optimization). This sprint will deliver a complete, tested, and production-ready platform by
-end of July 2026.
-
-\subsection{Collaboration and Development Tools}
-
-\vspace{0.3cm}
-\noindent\textbf{\large Development Tools}
-\vspace{0.2cm}
-\hrule
-\vspace{0.3cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/Django_REST_Framework.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Django + DRF} --- Backend framework and REST API layer. Used to build all ViewSets, serializers, signals, and the ETL pipeline orchestration.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/React.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{React + Vite} --- Frontend SPA framework. Used to build all role-based pages, the staging classification interface, and the dashboard visualizations.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/PostgreSQL.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{PostgreSQL} --- Primary relational database. Hosts all 32 models across 8 applications with composite indexes for high-traffic queries.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/Redis.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Celery + Redis} --- Asynchronous distributed task processing. Used for PDF extraction, d\'{e}charge generation, and notification dispatch across three named queues.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/Docker.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Docker + Docker Compose} --- Containerization and deployment. Six-container orchestration with shared volumes for the full development and production environment.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm, width=1.5cm, keepaspectratio]{figures/Ollama.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Ollama + Mistral} --- Local LLM inference engine. Used for the AI conversational assistant POC, running Mistral 7B entirely on-premises.
-\end{minipage}
-
-\vspace{0.5cm}
-\noindent\textbf{\large Collaboration Tools}
-\vspace{0.2cm}
-\hrule
-\vspace{0.3cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/github.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Git + GitHub} --- Version control, repository hosting, and sprint backlog management via GitHub Projects. Used for feature branches, pull requests, and tracking progress across all six Scrum sprints.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/vs_code.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Visual Studio Code} --- Primary IDE throughout the project, used with GitHub Copilot Chat for AI-assisted development and scaffolding.
-\end{minipage}
-
-\vspace{0.4cm}
+\end{description}
 
 % ─────────────────────────────────────────────────────────────
 \section{Chapter Summary}
@@ -673,9 +544,5 @@ This chapter established the institutional context of the project. The FMPDF ---
 inaugurated by HM King Mohammed\,VI, and home to the HAIM Center for Health AI research --- faces
 genuine operational complexity that makes digital warehouse management a strategic priority.
 The SWOT and 5W analyses confirmed the critical shortcomings of the existing paper-based system.
-The proposed solution, a full-stack data engineering platform aligned with the HAIM Center's
-health data analytics axis, was presented alongside the Scrum-based development methodology with
-six sprints from February to July 2026.
-
-The following chapter provides a deep analysis of the system's data architecture, ETL pipeline
-design, and database model.
+The functional and non-functional requirements derived from this analysis define the scope and
+quality criteria of the platform presented in the following chapters.
