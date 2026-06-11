@@ -1,26 +1,25 @@
 \babel@toc {english}{}\relax 
 \addvspace {10\p@ }
-\contentsline {table}{\numberline {1.1}{\ignorespaces Main platform modules}}{10}{table.caption.14}%
-\addvspace {10\p@ }
-\contentsline {table}{\numberline {2.1}{\ignorespaces Django application structure and model distribution}}{24}{table.caption.23}%
-\contentsline {table}{\numberline {2.2}{\ignorespaces The fundamental resource type split and its tracking implications}}{28}{table.caption.26}%
-\contentsline {table}{\numberline {2.3}{\ignorespaces Key database and application-layer integrity constraints}}{30}{table.caption.27}%
-\contentsline {table}{\numberline {2.4}{\ignorespaces Docker Compose service topology}}{31}{table.caption.28}%
-\addvspace {10\p@ }
-\contentsline {table}{\numberline {3.1}{\ignorespaces Django application responsibilities}}{33}{table.caption.30}%
-\contentsline {table}{\numberline {3.2}{\ignorespaces Celery named queues and their task assignments}}{38}{table.caption.31}%
-\contentsline {table}{\numberline {3.3}{\ignorespaces Celery Beat periodic tasks}}{38}{table.caption.32}%
-\contentsline {table}{\numberline {3.4}{\ignorespaces Stock movement types and their effects}}{39}{table.caption.33}%
-\contentsline {table}{\numberline {3.5}{\ignorespaces Main notification event types}}{42}{table.caption.34}%
-\addvspace {10\p@ }
-\contentsline {table}{\numberline {4.1}{\ignorespaces Docker named volumes}}{46}{table.caption.36}%
-\contentsline {table}{\numberline {4.2}{\ignorespaces Composite database indexes and their target queries}}{49}{table.caption.38}%
-\addvspace {10\p@ }
-\contentsline {table}{\numberline {5.1}{\ignorespaces Measured improvements compared to the previous system}}{52}{table.caption.39}%
-\contentsline {table}{\numberline {5.2}{\ignorespaces AI assistant design constraints and their implementation}}{58}{table.caption.41}%
-\contentsline {table}{\numberline {5.3}{\ignorespaces Data engineering concept coverage in FMPDF}}{61}{table.caption.43}%
+\contentsline {table}{\numberline {1.1}{\ignorespaces 5W analysis of the warehouse management problem}}{7}{table.caption.14}%
+\contentsline {table}{\numberline {1.2}{\ignorespaces Main platform modules}}{10}{table.caption.15}%
 \addvspace {10\p@ }
 \addvspace {10\p@ }
-\contentsline {table}{\numberline {B.1}{\ignorespaces Key API endpoints}}{69}{table.B.1}%
+\contentsline {table}{\numberline {3.1}{\ignorespaces Django application structure and model distribution}}{32}{table.caption.25}%
+\contentsline {table}{\numberline {3.2}{\ignorespaces The fundamental resource type split and its tracking implications}}{36}{table.caption.28}%
+\contentsline {table}{\numberline {3.3}{\ignorespaces Key database and application-layer integrity constraints}}{38}{table.caption.29}%
+\contentsline {table}{\numberline {3.4}{\ignorespaces Docker Compose service topology}}{39}{table.caption.30}%
 \addvspace {10\p@ }
-\contentsline {table}{\numberline {C.1}{\ignorespaces Core database models by application}}{70}{table.C.1}%
+\contentsline {table}{\numberline {4.1}{\ignorespaces Django application responsibilities}}{44}{table.caption.33}%
+\contentsline {table}{\numberline {4.2}{\ignorespaces Celery named queues and their task assignments}}{51}{table.caption.34}%
+\contentsline {table}{\numberline {4.3}{\ignorespaces Celery Beat periodic tasks}}{51}{table.caption.35}%
+\contentsline {table}{\numberline {4.4}{\ignorespaces Stock movement types and their effects}}{52}{table.caption.36}%
+\contentsline {table}{\numberline {4.5}{\ignorespaces Main notification event types}}{55}{table.caption.37}%
+\contentsline {table}{\numberline {4.6}{\ignorespaces Intermediate instance state applied by \textit {receptionner}}}{60}{table.caption.41}%
+\contentsline {table}{\numberline {4.7}{\ignorespaces Decision outcomes and inventory effects}}{60}{table.caption.42}%
+\contentsline {table}{\numberline {4.8}{\ignorespaces Deadline alert thresholds by acquisition type}}{62}{table.caption.44}%
+\contentsline {table}{\numberline {4.9}{\ignorespaces Reporting API endpoints}}{63}{table.caption.45}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {B.1}{\ignorespaces Key API endpoints}}{73}{table.B.1}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {C.1}{\ignorespaces Core database models by application}}{74}{table.C.1}%
