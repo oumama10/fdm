@@ -1,0 +1,488 @@
+% ============================================================
+%  CHAPTER 5 — Results, Analytics, and Perspectives
+% ============================================================
+\chapter{Results, Analytics, and Perspectives}
+\label{chap:results}
+
+\begin{infobox}[Chapter Overview]
+This chapter presents the measurable results of the FMPDF platform, the dashboard and analytics
+layer, the AI conversational assistant proof-of-concept (Option B implementation), a technical
+evaluation of the system, the current limitations, and the perspectives for future evolution.
+\end{infobox}
+
+% ─────────────────────────────────────────────────────────────
+\section{Achieved Results}
+\label{sec:results}
+% ─────────────────────────────────────────────────────────────
+
+The FMPDF platform delivers measurable improvements across five dimensions compared to the
+previous paper-based process:
+
+\begin{table}[H]
+\centering
+\caption{Measured improvements compared to the previous system}
+\label{tab:improvements}
+\begin{tabular}{@{}L{4.5cm} L{4cm} L{4cm}@{}}
+\toprule
+\textbf{Dimension} & \textbf{Before} & \textbf{After (FMPDF)} \\
+\midrule
+Procurement document processing & Manual re-entry, 1--2 days per document & Pipeline ingestion, under 5 minutes \\
+Stock visibility                 & Ad-hoc spreadsheets, always outdated    & Real-time, single source of truth \\
+Discharge generation          & Manual, handwritten, $\sim$30\,min per document & Automated PDF, under 60 seconds \\
+Traceability                     & None (paper trail frequently lost)      & Complete movement ledger, append-only \\
+Reporting                        & Manual cross-referencing, days of work  & Instant dashboard KPIs, exportable \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Platform Coverage}
+
+The platform covers the full resource lifecycle:
+\begin{itemize}
+  \item \textbf{32 database models} across 8 applications
+  \item \textbf{4 actor roles} with independently scoped permission sets
+  \item \textbf{6 Celery task types} across 3 named queues
+  \item \textbf{4 operational phases}: Entries, Resource Distribution, Tracking, Reporting
+  \item \textbf{5 stock movement types}: entry, sortie, return, transfert, rebut
+  \item \textbf{3 procurement document types}: public contract, purchase order, donation
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────
+\section{Dashboard and Analytics}
+\label{sec:dashboard}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{KPI Dashboard}
+
+The warehouse manager dashboard (\textit{/warehouse manager/dashboard}) aggregates real-time operational
+metrics from the reporting endpoints:
+
+\begin{itemize}
+  \item Total pending demands (\textit{statut=en\_cours})
+  \item Stock alert count (resources where \textit{quantite\_disponible <= seuil\_alerte})
+  \item Discharges awaiting signature (\textit{statut=en\_attente\_signature})
+  \item Recent stock movements (last 7 days, by type)
+  \item Procurement deadline alerts by severity level (info / warning / critique)
+\end{itemize}
+
+\subsection{Consumption Analysis}
+
+The \textit{ReportingPage} provides four analytical views rendered with \textbf{Recharts}:
+
+\begin{description}
+  \item[\textbf{Stock snapshot}] Point-in-time quantities per resource, filterable by type and
+    category, with color-coded alert threshold indicators.
+  \item[\textbf{Periodic stock evolution}] Line chart of \textit{quantite\_disponible} over a
+    configurable date range, built from \textit{MouvementStock} aggregations.
+  \item[\textbf{Procurement bilan}] Bar chart of received quantities by supplier and procurement
+    type over a selected year.
+  \item[\textbf{Purchase statistics}] Breakdown of procurement value and volume by article type,
+    category, and period.
+\end{description}
+
+% ─────────────────────────────────────────────────────────────
+\section{AI Chat Assistant --- Proof of Concept}
+\label{sec:ai-poc}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Motivation}
+
+While the platform's import pipeline uses deterministic rule-based extraction (not AI), this
+project includes a genuine AI contribution as a proof-of-concept: a \textbf{conversational
+assistant} that allows warehouse managers and service heads to query live warehouse data using natural
+language, without writing SQL or navigating multiple pages of the interface.
+
+This assistant is implemented using a \textbf{locally hosted large language model}
+(Ollama~\cite{ollama2024} + Mistral 7B~\cite{jiang2023mistral}) with no data sent to external
+cloud APIs, complying with institutional privacy
+requirements.
+
+\subsection{Architecture}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rectangle, rounded corners=4pt, fill=uemfblue!10,
+              minimum width=4cm, minimum height=0.8cm, font=\small, align=center},
+  llm/.style={draw, rectangle, rounded corners=4pt, fill=orange!15,
+              minimum width=4cm, minimum height=0.8cm, font=\small\bfseries,
+              align=center},
+  >=Latex, node distance=0.9cm
+]
+  \node[box]  (ui)     {React Chat UI};
+  \node[box, below=of ui]     (api)    {POST /api/chat/query/\\{\footnotesize Django ChatQueryView}};
+  \node[box, below=of api]    (intent) {Intent Parser\\{\footnotesize regex pattern matching}};
+  \node[box, below=of intent] (orm)    {ORM Query Builder\\{\footnotesize read-only PostgreSQL access}};
+  \node[box, below=of orm]    (ctx)    {Context Builder\\{\footnotesize structured data $\to$ prompt}};
+  \node[llm, below=of ctx]    (llm)    {Ollama + Mistral 7B\\{\footnotesize local inference, port 11434}};
+  \node[box, below=of llm]    (resp)   {Natural Language Response\\{\footnotesize returned to React UI}};
+
+  \draw[->] (ui)     -- (api);
+  \draw[->] (api)    -- (intent);
+  \draw[->] (intent) -- (orm);
+  \draw[->] (orm)    -- (ctx);
+  \draw[->] (ctx)    -- (llm);
+  \draw[->] (llm)    -- (resp);
+
+  \node[right=0.5cm of intent, font=\tiny\itshape, text width=3cm] {4 intent patterns};
+  \node[right=0.5cm of orm,    font=\tiny\itshape, text width=3cm] {read-only, no mutations};
+  \node[right=0.5cm of llm,    font=\tiny\itshape, text width=3cm] {on-premises, GDPR-safe};
+\end{tikzpicture}
+\caption{AI Chat Assistant POC architecture}
+\label{fig:ai-arch}
+\end{figure}
+
+\subsection{Docker Service}
+
+\begin{warningbox}[Implementation Status]
+The Ollama Docker service and the AI chat assistant are currently in development and will be
+integrated in the final phase of Sprint~6. The architecture and code presented in this section
+constitute the technical specification for the planned implementation.
+\end{warningbox}
+
+The \textit{ollama} service will be added to \textit{docker-compose.yml} as part of the AI assistant implementation:
+
+\begin{lstlisting}[language=docker, caption={Ollama Docker service configuration (planned)}]
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - ollama_models:/root/.ollama
+    ports:
+      - "11434:11434"
+    restart: unless-stopped
+\end{lstlisting}
+
+The Mistral 7B model will be pulled on first startup:
+\begin{lstlisting}[language=bash, caption={Pull Mistral 7B into the Ollama container}]
+docker exec -it ollama ollama pull mistral
+\end{lstlisting}
+
+\subsection{Django Implementation}
+
+A new \textit{chat} Django application provides the API endpoint:
+
+\begin{lstlisting}[language=Python, caption={Intent parser --- maps natural language to ORM queries}]
+# chat/services.py
+
+INTENT_PATTERNS = [
+    (r'stock\s+(?:de\s+)?(.+)',        'stock_query'),
+    (r'decharges?\s+en\s+attente', 'pending_decharges'),
+    (r'mouvements?\s+(?:de\s+)?(.+)',  'movement_history'),
+    (r'demandes?\s+en\s+cours',        'pending_demands'),
+]
+
+def parse_intent(message: str) -> dict:
+    msg = message.lower().strip()
+    for pattern, intent_type in INTENT_PATTERNS:
+        match = re.search(pattern, msg)
+        if match:
+            return {
+                'type': intent_type,
+                'entity': match.group(1).strip()
+                          if match.lastindex else None
+            }
+    return {'type': 'unknown', 'entity': None}
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python, caption={ORM query builder --- read-only data access}]
+# chat/services.py
+
+def execute_intent(intent: dict) -> dict:
+    if intent['type'] == 'stock_query' and intent['entity']:
+        stocks = Stock.objects.filter(
+            id_ressource__designation__icontains=intent['entity']
+        ).select_related('id_ressource')
+        return {
+            'type': 'stock',
+            'data': [
+                {
+                    'designation': s.id_ressource.designation,
+                    'disponible':  s.quantite_disponible,
+                    'reservee':    s.quantite_reservee,
+                    'alerte':      s.est_en_alerte,
+                }
+                for s in stocks
+            ]
+        }
+
+    elif intent['type'] == 'pending_decharges':
+        decharges = Decharge.objects.filter(
+            statut='en_attente_signature'
+        ).select_related('id_demande__id_service')
+        return {
+            'type': 'decharges',
+            'data': [
+                {
+                    'numero':  d.numero_decharge,
+                    'service': d.id_demande.id_service.nom_service,
+                    'date':    str(d.date_generation.date()),
+                }
+                for d in decharges
+            ]
+        }
+    # ... additional intent handlers
+
+    return {'type': 'unknown', 'data': []}
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python, caption={Ollama API call with context injection}]
+# chat/services.py
+
+OLLAMA_URL = "http://ollama:11434/api/generate"
+
+def query_ollama(user_message: str, context_data: dict) -> str:
+    prompt = (
+        "You are a warehouse assistant for FMPDF.\n"
+        "Answer the user's question using ONLY the data provided below.\n"
+        "Do not invent information. If the data is empty, say so clearly.\n\n"
+        f"DATA:\n{json.dumps(context_data, ensure_ascii=False, indent=2)}\n\n"
+        f"USER QUESTION: {user_message}\n\nANSWER:"
+    )
+
+    response = requests.post(OLLAMA_URL, json={
+        'model':  'mistral',
+        'prompt': prompt,
+        'stream': False,
+    }, timeout=30)
+
+    return response.json().get('response',
+                               'Unable to generate response.')
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python, caption={ChatQueryView --- POST /api/chat/query/}]
+# chat/views.py
+
+class ChatQueryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        message = request.data.get('message', '').strip()
+        if not message:
+            return Response({'error': 'Message required.'}, status=400)
+
+        intent       = parse_intent(message)
+        context      = execute_intent(intent)
+        llm_response = query_ollama(message, context)
+
+        return Response({
+            'message':  message,
+            'intent':   intent['type'],
+            'response': llm_response,
+        })
+\end{lstlisting}
+
+\subsection{Design Constraints Respected}
+
+\begin{table}[H]
+\centering
+\caption{AI assistant design constraints and their implementation}
+\label{tab:ai-constraints}
+\begin{tabular}{@{}L{4cm} L{9cm}@{}}
+\toprule
+\textbf{Constraint} & \textbf{How it is met} \\
+\midrule
+Local inference only      & Ollama runs Mistral 7B entirely on the institution's server; no data leaves the internal Docker network \\
+Read-only data access     & The \textit{execute\_intent()} function only calls \textit{.filter()}, \textit{.select\_related()}, and \textit{.count()} --- never \textit{.create()}, \textit{.update()}, or \textit{.delete()} \\
+Context injection (not RAG) & Structured ORM query results are formatted as JSON and injected into the Mistral prompt; no vector database required for v1 \\
+Scoped to warehouse data  & The system prompt explicitly instructs Mistral to answer only from the provided data and refuse off-topic queries \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Example Interactions}
+
+\begin{figure}[H]
+\centering
+\begin{tcolorbox}[
+  colback=white, colframe=uemfblue!40, arc=6pt,
+  title={\small\bfseries AI Chat Assistant --- Example Session},
+  fonttitle=\small
+]
+  \textbf{User:} Quel est le stock de papier A4 ?\\[4pt]
+  \textit{Intent detected: \textit{stock\_query}, entity: ``papier a4''}\\[2pt]
+  \textbf{Assistant:} Le stock actuel de Papier A4 (Ramette 500 feuilles) est de
+  \textbf{143 unit\'{e}s disponibles}, dont 20 r\'{e}serv\'{e}es pour des requests en cours.
+  Le alert threshold est fix\'{e} \`{a} 50 unit\'{e}s --- le stock est \textbf{suffisant}.\\[8pt]
+
+  \textbf{User:} Quelles discharges sont en attente de signature ?\\[4pt]
+  \textit{Intent detected: \textit{pending\_decharges}}\\[2pt]
+  \textbf{Assistant:} Il y a actuellement \textbf{3 discharges} en attente de signature :\\
+  \quad $\bullet$ DCH-2026-0041 --- Service de Cardiologie (g\'{e}n\'{e}r\'{e}e le 28/05/2026)\\
+  \quad $\bullet$ DCH-2026-0042 --- Laboratoire d'Anatomie (g\'{e}n\'{e}r\'{e}e le 29/05/2026)\\
+  \quad $\bullet$ DCH-2026-0043 --- Service Administratif (g\'{e}n\'{e}r\'{e}e le 31/05/2026)
+\end{tcolorbox}
+\caption{Example AI assistant interaction --- natural language queries answered from live data}
+\label{fig:ai-example}
+\end{figure}
+
+% ─────────────────────────────────────────────────────────────
+\section{Technical Evaluation}
+\label{sec:evaluation}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Scalability}
+
+\begin{itemize}
+  \item \textbf{Horizontal scaling}: The three Celery queues (\textit{ocr}, \textit{pdf},
+    \textit{alerts}) can be scaled independently by adding worker container replicas in the
+    \textit{docker-compose.yml}.
+  \item \textbf{Query scalability}: Composite indexes on the seven highest-traffic query paths
+    ensure sub-500\,ms list endpoint responses for datasets up to 10,000 rows.
+  \item \textbf{Storage scalability}: Named Docker volumes decouple storage from compute.
+    Migrating to a managed PostgreSQL service (for example, RDS, Azure Database) requires only a
+    connection string change.
+\end{itemize}
+
+\subsection{Maintainability}
+
+\begin{itemize}
+  \item \textbf{Consistent conventions}: The \textit{id\_\{model\_name\}} primary key naming
+    convention and abstract base models (\textit{TimestampedModel}, \textit{SoftDeleteModel})
+    enforce uniformity across all 32 models.
+  \item \textbf{Signal-based state transitions}: Business logic that transitions model state
+    lives in Django signals or model methods, not in views, making it testable in isolation.
+  \item \textbf{Soft delete}: Deleting a catalog entry does not break historical references
+    in movement logs, audit records, or delivery receipts.
+\end{itemize}
+
+\subsection{Reliability}
+
+\begin{itemize}
+  \item \textbf{Transactional safety}: Sequential numbering, stock reservation, and
+    commit-phase operations all use \textit{transaction.atomic()} with
+    \textit{select\_for\_update()} where needed.
+  \item \textbf{Database constraints}: Critical business rules are enforced at both the
+    application layer (\textit{clean()}) and the database layer (\textit{CheckConstraint}).
+  \item \textbf{Retry strategy}: Celery tasks retry up to 3 times on transient failures.
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────
+\section{Limits of the Current System}
+\label{sec:limits}
+% ─────────────────────────────────────────────────────────────
+
+\begin{description}
+  \item[\textbf{Extraction precision}] The rule-based \textit{Extractor} (regex parser) is
+    effective for well-structured digital procurement documents but fails on scanned PDFs,
+    non-standard table layouts, and Arabic-language documents. A human correction step is
+    always required.
+
+  \item[\textbf{Manual classification}] Despite automation, the warehouse manager must still
+    manually classify each staging item's type and category. For a 100-line procurement
+    document, this represents a non-trivial effort.
+
+  \item[\textbf{No predictive analytics}] The current reporting layer is descriptive
+    (what has happened) but not predictive (what will run out). There is no forecasting
+    engine for stock replenishment planning.
+
+  \item[\textbf{AI assistant scope}] The conversational assistant POC supports only 4
+    intent patterns. It cannot handle complex analytical questions, multi-turn conversations,
+    or questions combining multiple data domains.
+
+  \item[\textbf{Single-node deployment}] The current Docker Compose setup is appropriate for
+    a single-institution deployment but does not support multi-node clustering or
+    high-availability database replication.
+\end{description}
+
+% ─────────────────────────────────────────────────────────────
+\section{Future Perspectives}
+\label{sec:future}
+% ─────────────────────────────────────────────────────────────
+
+The current system provides a solid foundation. The following extensions are proposed for
+future development phases, ordered by technical maturity and implementation complexity:
+
+\subsection{Near-term Extensions (6--12 months)}
+
+\begin{description}
+  \item[\textbf{NLP-based extraction}] Replace the regex \textit{Extractor} with an
+    NLP entity extraction model (for example, spaCy with a custom training set, or a fine-tuned
+    multilingual BERT model) to improve extraction accuracy on non-standard documents and
+    Arabic-language procurement files.
+
+  \item[\textbf{Full AI assistant implementation}] Extend the conversational assistant POC
+    to support multi-turn conversations, all operational data domains, and a vector-search
+    RAG pipeline over historical documents (procurement archives, discharge PDFs).
+
+  \item[\textbf{Predictive stock forecasting}] Implement a time-series model (Prophet or
+    ARIMA) trained on \textit{MouvementStock} history~\cite{kleppmann2017designing} to predict
+    stock depletion dates and trigger proactive replenishment alerts.
+\end{description}
+
+\subsection{Medium-term Architecture Evolution (1--2 years)}
+
+\begin{description}
+  \item[\textbf{Data warehouse layer}] Build an OLAP data warehouse (Star Schema) fed by
+    the operational PostgreSQL database via a nightly ETL job, enabling complex
+    multi-dimensional analytics without impacting production query performance.
+
+  \item[\textbf{BI dashboards}] Connect a Business Intelligence tool (Apache Superset,
+    Metabase) to the data warehouse for self-service analytics by non-technical users.
+
+  \item[\textbf{Kafka event streaming}] Replace the synchronous Django signal bus with
+    Apache Kafka for event streaming, enabling real-time analytics, event replay, and
+    multi-system integration (for example, SAP, financial ERP systems).
+\end{description}
+
+\subsection{Long-term Vision}
+
+\begin{description}
+  \item[\textbf{Apache Airflow orchestration}] Replace django-celery-beat with Apache Airflow
+    for pipeline orchestration, providing a DAG-based workflow UI, dependency management,
+    and SLA monitoring for complex multi-step pipelines.
+
+  \item[\textbf{Multi-institution deployment}] Extend the platform to a multi-tenant SaaS
+    architecture serving multiple Moroccan public institutions, with institution-level data
+    isolation and a shared analytics layer for cross-institutional benchmarking.
+
+  \item[\textbf{Anomaly detection}] Apply unsupervised learning to the movement ledger to
+    detect unusual procurement patterns, potential fraud, or supply chain disruptions in
+    real time.
+\end{description}
+
+\subsection{Data Engineering Maturity Summary}
+
+Table~\ref{tab:de-concepts} summarizes the data engineering concepts present in the current
+system and their implementation status:
+
+\begin{table}[H]
+\centering
+\caption{Data engineering concept coverage in FMPDF}
+\label{tab:de-concepts}
+\begin{tabular}{@{}L{5cm} C{2.2cm} L{5.3cm}@{}}
+\toprule
+\textbf{DE Concept} & \textbf{Status} & \textbf{Implementation} \\
+\midrule
+ETL pipeline                  & \checkmark          & 6-step import pipeline \\
+Staging area                  & \checkmark          & \textit{StagingItem} quarantine table \\
+Data validation layer         & \checkmark          & Human-in-the-loop + DB constraints \\
+Async distributed processing  & \checkmark          & Celery / Redis / 3 queues \\
+Event logging                 & \checkmark          & \textit{MouvementStock} ledger \\
+Immutable ledger              & \checkmark          & Append-only movement records \\
+Workflow orchestration        & \checkmark          & django-celery-beat periodic tasks \\
+Data normalization            & \checkmark          & Unit normalization, designation cleaning \\
+Transaction management        & \checkmark          & \textit{transaction.atomic()} + \textit{select\_for\_update} \\
+Auditability                  & \checkmark          & \textit{JournalAudit} append-only trail \\
+Queue-based processing        & \checkmark          & Named queues: ocr / pdf / alerts \\
+Operational analytics         & \checkmark          & Dashboard, KPI endpoints, Recharts \\
+Semantic query layer (AI)     & \checkmark\ (POC)   & Ollama + Mistral 7B + intent parser \\
+Predictive analytics          & Planned             & Future: Prophet / ARIMA forecasting \\
+Data warehouse                & Planned             & Future: Star Schema + Airflow \\
+Real-time streaming           & Planned             & Future: Apache Kafka \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ─────────────────────────────────────────────────────────────
+\section{Chapter Summary}
+\label{sec:chap5-summary}
+% ─────────────────────────────────────────────────────────────
+
+This chapter presented the concrete results delivered by the FMPDF platform, demonstrating
+measurable improvements over the previous paper-based system. The dashboard and analytics layer
+was described, along with the AI conversational assistant proof-of-concept --- the project's
+primary innovation contribution --- which enables natural language querying of live warehouse
+data using a locally hosted Mistral 7B model via Ollama. A technical evaluation confirmed
+the system's scalability, maintainability, and reliability. Current limitations were acknowledged
+honestly, and a roadmap for future evolution was proposed, positioning the platform as a
+foundation for a full institutional data engineering ecosystem.

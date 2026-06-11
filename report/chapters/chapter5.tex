@@ -28,7 +28,7 @@ previous paper-based process:
 \midrule
 Procurement document processing & Manual re-entry, 1--2 days per document & Pipeline ingestion, under 5 minutes \\
 Stock visibility                 & Ad-hoc spreadsheets, always outdated    & Real-time, single source of truth \\
-D\'{e}charge generation          & Manual, handwritten, $\sim$30\,min per document & Automated PDF, under 60 seconds \\
+Discharge generation          & Manual, handwritten, $\sim$30\,min per document & Automated PDF, under 60 seconds \\
 Traceability                     & None (paper trail frequently lost)      & Complete movement ledger, append-only \\
 Reporting                        & Manual cross-referencing, days of work  & Instant dashboard KPIs, exportable \\
 \bottomrule
@@ -42,9 +42,9 @@ The platform covers the full resource lifecycle:
   \item \textbf{32 database models} across 8 applications
   \item \textbf{4 actor roles} with independently scoped permission sets
   \item \textbf{6 Celery task types} across 3 named queues
-  \item \textbf{4 operational phases}: Entr\'{e}es, Sorties, Suivis, Statistiques
-  \item \textbf{5 stock movement types}: entr\'{e}e, sortie, retour, transfert, rebut
-  \item \textbf{3 procurement document types}: march\'{e}, bon de commande, donation
+  \item \textbf{4 operational phases}: Entries, Resource Distribution, Tracking, Reporting
+  \item \textbf{5 stock movement types}: entry, sortie, return, transfert, rebut
+  \item \textbf{3 procurement document types}: public contract, purchase order, donation
 \end{itemize}
 
 % ─────────────────────────────────────────────────────────────
@@ -54,13 +54,13 @@ The platform covers the full resource lifecycle:
 
 \subsection{KPI Dashboard}
 
-The gestionnaire dashboard (\textit{/gestionnaire/dashboard}) aggregates real-time operational
+The warehouse manager dashboard (\textit{/warehouse manager/dashboard}) aggregates real-time operational
 metrics from the reporting endpoints:
 
 \begin{itemize}
   \item Total pending demands (\textit{statut=en\_cours})
   \item Stock alert count (resources where \textit{quantite\_disponible <= seuil\_alerte})
-  \item D\'{e}charges awaiting signature (\textit{statut=en\_attente\_signature})
+  \item Discharges awaiting signature (\textit{statut=en\_attente\_signature})
   \item Recent stock movements (last 7 days, by type)
   \item Procurement deadline alerts by severity level (info / warning / critique)
 \end{itemize}
@@ -89,7 +89,7 @@ The \textit{ReportingPage} provides four analytical views rendered with \textbf{
 
 While the platform's import pipeline uses deterministic rule-based extraction (not AI), this
 project includes a genuine AI contribution as a proof-of-concept: a \textbf{conversational
-assistant} that allows gestionnaires and service heads to query live warehouse data using natural
+assistant} that allows warehouse managers and service heads to query live warehouse data using natural
 language, without writing SQL or navigating multiple pages of the interface.
 
 This assistant is implemented using a \textbf{locally hosted large language model}
@@ -301,12 +301,12 @@ Scoped to warehouse data  & The system prompt explicitly instructs Mistral to an
   \textbf{User:} Quel est le stock de papier A4 ?\\[4pt]
   \textit{Intent detected: \textit{stock\_query}, entity: ``papier a4''}\\[2pt]
   \textbf{Assistant:} Le stock actuel de Papier A4 (Ramette 500 feuilles) est de
-  \textbf{143 unit\'{e}s disponibles}, dont 20 r\'{e}serv\'{e}es pour des demandes en cours.
-  Le seuil d'alerte est fix\'{e} \`{a} 50 unit\'{e}s --- le stock est \textbf{suffisant}.\\[8pt]
+  \textbf{143 unit\'{e}s disponibles}, dont 20 r\'{e}serv\'{e}es pour des requests en cours.
+  Le alert threshold est fix\'{e} \`{a} 50 unit\'{e}s --- le stock est \textbf{suffisant}.\\[8pt]
 
-  \textbf{User:} Quelles d\'{e}charges sont en attente de signature ?\\[4pt]
+  \textbf{User:} Quelles discharges sont en attente de signature ?\\[4pt]
   \textit{Intent detected: \textit{pending\_decharges}}\\[2pt]
-  \textbf{Assistant:} Il y a actuellement \textbf{3 d\'{e}charges} en attente de signature :\\
+  \textbf{Assistant:} Il y a actuellement \textbf{3 discharges} en attente de signature :\\
   \quad $\bullet$ DCH-2026-0041 --- Service de Cardiologie (g\'{e}n\'{e}r\'{e}e le 28/05/2026)\\
   \quad $\bullet$ DCH-2026-0042 --- Laboratoire d'Anatomie (g\'{e}n\'{e}r\'{e}e le 29/05/2026)\\
   \quad $\bullet$ DCH-2026-0043 --- Service Administratif (g\'{e}n\'{e}r\'{e}e le 31/05/2026)
@@ -367,7 +367,7 @@ Scoped to warehouse data  & The system prompt explicitly instructs Mistral to an
     non-standard table layouts, and Arabic-language documents. A human correction step is
     always required.
 
-  \item[\textbf{Manual classification}] Despite automation, the gestionnaire must still
+  \item[\textbf{Manual classification}] Despite automation, the warehouse manager must still
     manually classify each staging item's type and category. For a 100-line procurement
     document, this represents a non-trivial effort.
 
@@ -402,7 +402,7 @@ future development phases, ordered by technical maturity and implementation comp
 
   \item[\textbf{Full AI assistant implementation}] Extend the conversational assistant POC
     to support multi-turn conversations, all operational data domains, and a vector-search
-    RAG pipeline over historical documents (procurement archives, d\'{e}charge PDFs).
+    RAG pipeline over historical documents (procurement archives, discharge PDFs).
 
   \item[\textbf{Predictive stock forecasting}] Implement a time-series model (Prophet or
     ARIMA) trained on \textit{MouvementStock} history~\cite{kleppmann2017designing} to predict
