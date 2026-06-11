@@ -1,0 +1,125 @@
+@startuml UCD_global_1
+title FMPDF — Cas d'Utilisation (Partie 1 : Entrées · Sorties · Suivi)
+
+skinparam usecase {
+  BackgroundColor #F0F9FF
+  BorderColor     #2563EB
+  ArrowColor      #1E40AF
+}
+skinparam actor {
+  BackgroundColor #EFF6FF
+  BorderColor     #2563EB
+}
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam ranksep 50
+skinparam nodesep 30
+skinparam padding 8
+skinparam defaultFontSize 9
+left to right direction
+
+actor "Gestionnaire\nMagasin" as GM
+actor "Chef de\nService"      as CS
+actor "Service\nFinancière"   as SF
+
+rectangle "Entrées — Acquisition" #FEF9FF {
+  usecase "Créer marché / BC / Don manuellement"             as UC_M1
+  usecase "Importer PDF / Excel (OCR)"                       as UC_M2
+  usecase "Envoyer import au gestionnaire"                   as UC_M2b
+  usecase "Classifier un article staging (Modifier/Classer)" as UC_M3
+  usecase "Confirmer réception marché"                       as UC_M7
+  usecase "Consulter marchés / BC / Dons"                    as UC_M8
+  usecase "Consulter détail d'un marché"                     as UC_M9
+  usecase "Consulter lots d'articles livrés"                 as UC_M10
+  usecase "Consulter étapes d'un marché"                     as UC_M11
+  usecase "Refuser un marché"                                as UC_M12
+  usecase "Avancer une étape de marché"                      as UC_M13
+}
+
+rectangle "Sorties — Demandes & Décharges" #F0FFF4 {
+  usecase "Soumettre une demande"                  as UC_D1
+  usecase "Consulter ses demandes"                 as UC_D2
+  usecase "Valider / traiter une demande"          as UC_D3
+  usecase "Refuser une demande"                    as UC_D4
+  usecase "Générer une décharge"                   as UC_D5
+  usecase "Télécharger PDF décharge"               as UC_D6
+  usecase "Consulter types de décharges"           as UC_D7
+  usecase "Marquer décharge signée (confirmer)"    as UC_D11
+  usecase "Consulter détail signature"             as UC_D12
+  usecase "Régénérer PDF décharge"                 as UC_D13
+  usecase "Mettre demande en instance"             as UC_D14
+  usecase "Gérer bénéficiaires du service"         as UC_D15
+}
+
+rectangle "Suivi — Stock & Retours" #FFFBEB {
+  usecase "Consulter stocks consommables"          as UC_S1
+  usecase "Définir seuil d'alerte stock"           as UC_S2
+  usecase "Consulter inventaire biens"             as UC_S3
+  usecase "Consulter mouvements de stock"          as UC_S4
+  usecase "Consulter résumé du stock"              as UC_S5
+  usecase "Gérer catégories / sous-catégories"     as UC_S6
+  usecase "Gérer ressources"                       as UC_S7
+  usecase "Créer un retour de matériel"            as UC_R1
+  usecase "Consulter retours"                      as UC_R2
+  usecase "Réceptionner un retour"                 as UC_R3
+  usecase "Appliquer décision de retour"           as UC_R4
+}
+
+' Gestionnaire
+GM --> UC_M1
+GM --> UC_M2
+GM --> UC_M3
+GM --> UC_M7
+GM --> UC_M8
+GM --> UC_M9
+GM --> UC_M10
+GM --> UC_M11
+GM --> UC_M12
+GM --> UC_M13
+GM --> UC_D3
+GM --> UC_D4
+GM --> UC_D5
+GM --> UC_D6
+GM --> UC_D7
+GM --> UC_D11
+GM --> UC_D12
+GM --> UC_D13
+GM --> UC_D14
+GM --> UC_S1
+GM --> UC_S2
+GM --> UC_S3
+GM --> UC_S4
+GM --> UC_S5
+GM --> UC_S6
+GM --> UC_S7
+GM --> UC_R2
+GM --> UC_R3
+GM --> UC_R4
+
+' Chef de Service
+CS --> UC_D1
+CS --> UC_D2
+CS --> UC_D6
+CS --> UC_D12
+CS --> UC_D15
+CS --> UC_S3
+CS --> UC_R1
+CS --> UC_R2
+
+' Service Financière
+SF --> UC_M1
+SF --> UC_M2
+SF --> UC_M2b
+SF --> UC_M8
+SF --> UC_M9
+SF --> UC_M10
+SF --> UC_M11
+
+' Include / Extend
+UC_M2  ..> UC_M2b : <<inclut>>
+UC_M2b ..> UC_M3  : <<inclut>>
+UC_M3  ..> UC_M7  : <<étend>>
+UC_D3  ..> UC_D5  : <<inclut>>
+UC_D5  ..> UC_D6  : <<inclut>>
+
+@enduml

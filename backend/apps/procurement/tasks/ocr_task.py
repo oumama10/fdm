@@ -7,6 +7,9 @@ from django.db import transaction
 
 from config.celery import app
 from apps.procurement.services.extractor import Extractor
+from apps.procurement.services.normalizer import normalize_designation
+from apps.procurement.services.type_suggester import suggest_type
+from apps.resources.models import normalize_unite_mesure
 
 logger = logging.getLogger(__name__)
 
@@ -113,17 +116,20 @@ def extract_excel_items(self, import_id: int, retry_enabled: bool = True) -> Non
 
                 quantity = Extractor._coerce_int(item.get("quantite", item.get("quantity", 1)), default=1)
 
+                norm_desig = normalize_designation(designation)
+                norm_unite = normalize_unite_mesure(str(item.get("unite") or "U"))
+                suggested_type = suggest_type(norm_desig)
                 staging_items.append(
                     StagingItem(
                         id_import=import_obj,
                         designation_brute=designation[:500],
                         description=description[:4000],
-                        designation_normalisee=designation.lower()[:255],
+                        designation_normalisee=norm_desig,
                         quantite=quantity,
-                        unite=str(item.get("unite") or "U"),
+                        unite=norm_unite,
                         prix_unitaire_ht=item.get("prix_unitaire_ht"),
                         prix_total_ht=item.get("prix_total_ht"),
-                        type_detecte="",
+                        type_detecte=suggested_type,
                         statut="en_attente",
                     )
                 )

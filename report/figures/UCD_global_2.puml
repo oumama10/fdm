@@ -1,0 +1,99 @@
+@startuml UCD_global_2
+title FMPDF — Cas d'Utilisation (Partie 2 : Reporting · Notifications · Administration · IA)
+
+skinparam usecase {
+  BackgroundColor #F0F9FF
+  BorderColor     #2563EB
+  ArrowColor      #1E40AF
+}
+skinparam actor {
+  BackgroundColor #EFF6FF
+  BorderColor     #2563EB
+}
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam ranksep 50
+skinparam nodesep 30
+skinparam padding 8
+skinparam defaultFontSize 9
+left to right direction
+
+actor "Gestionnaire\nMagasin" as GM
+actor "Chef de\nService"      as CS
+actor "Service\nFinancière"   as SF
+actor "Administrateur"        as AD
+
+rectangle "Statistiques & Reporting" #F0F9FF {
+  usecase "Tableau de bord global"                 as UC_REP1
+  usecase "Rapport stock instantané"               as UC_REP2
+  usecase "Rapport stock périodique"               as UC_REP3
+  usecase "Bilan annuel des achats"                as UC_REP4
+  usecase "Statistiques des achats"                as UC_REP5
+  usecase "Résumé synthétique (dashboard-summary)" as UC_REP6
+}
+
+rectangle "Notifications & Alertes" #F8FAFC {
+  usecase "Consulter notifications"                as UC_N1
+  usecase "Nombre de non-lues"                     as UC_N2
+  usecase "Marquer lue / tout lire"                as UC_N3
+  usecase "Consulter alertes délai marché"         as UC_N4
+  usecase "Acquitter une alerte délai"             as UC_N5
+}
+
+rectangle "Administration" #FFF1F2 {
+  usecase "Gérer utilisateurs"                     as UC_A1
+  usecase "Gérer services"                         as UC_A2
+  usecase "Gérer bâtiments / établissements"       as UC_A5
+  usecase "Gérer types de bénéficiaire"            as UC_A6
+}
+
+rectangle "Assistant IA (POC)" #F0FFF4 {
+  usecase "Interroger les données en langage naturel" as UC_AI1
+  usecase "Consulter stock via chat"                  as UC_AI2
+  usecase "Consulter décharges en attente via chat"   as UC_AI3
+  usecase "Consulter demandes en cours via chat"      as UC_AI4
+}
+
+note bottom of UC_AI1
+  Fonctionnalité en cours d'implémentation
+  (Sprint 6 — Ollama + Mistral 7B)
+end note
+
+' Gestionnaire
+GM --> UC_REP1
+GM --> UC_REP2
+GM --> UC_REP3
+GM --> UC_REP4
+GM --> UC_REP5
+GM --> UC_REP6
+GM --> UC_N1
+GM --> UC_N2
+GM --> UC_N3
+GM --> UC_N4
+GM --> UC_N5
+GM --> UC_A2
+GM --> UC_A5
+GM --> UC_AI1
+GM --> UC_AI2
+GM --> UC_AI3
+GM --> UC_AI4
+
+' Chef de Service
+CS --> UC_N1
+CS --> UC_N2
+CS --> UC_N3
+
+' Service Financière
+SF --> UC_N1
+SF --> UC_N2
+SF --> UC_N3
+SF --> UC_N4
+SF --> UC_N5
+
+' Administrateur
+AD --> UC_A1
+AD --> UC_A2
+AD --> UC_A5
+AD --> UC_A6
+
+@enduml

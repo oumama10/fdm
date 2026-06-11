@@ -1,0 +1,53 @@
+@startuml UCD_gestionnaire_3
+title FMPDF — Gestionnaire Magasin : Cas d'Utilisation (Partie 3 : Reporting · Notifications)
+
+skinparam usecase {
+  BackgroundColor #F0F9FF
+  BorderColor     #2563EB
+  ArrowColor      #1E40AF
+}
+skinparam actor {
+  BackgroundColor #EFF6FF
+  BorderColor     #2563EB
+}
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam ranksep 45
+skinparam nodesep 28
+skinparam padding 7
+skinparam defaultFontSize 9
+left to right direction
+
+actor "Gestionnaire\nMagasin" as GM
+
+rectangle "Statistiques & Reporting" #F0F9FF {
+  usecase "Tableau de bord global"                 as UC_REP1
+  usecase "Rapport stock instantané"               as UC_REP2
+  usecase "Rapport stock périodique"               as UC_REP3
+  usecase "Bilan annuel des achats"                as UC_REP4
+  usecase "Statistiques des achats"                as UC_REP5
+  usecase "Résumé synthétique (dashboard-summary)" as UC_REP6
+}
+
+rectangle "Notifications & Alertes" #F8FAFC {
+  usecase "Consulter notifications"                as UC_N1
+  usecase "Nombre de non-lues"                     as UC_N2
+  usecase "Marquer lue / tout lire"                as UC_N3
+  usecase "Consulter alertes délai marché"         as UC_N4
+  usecase "Acquitter une alerte délai"             as UC_N5
+}
+
+' Associations
+GM --> UC_REP1
+GM --> UC_REP2
+GM --> UC_REP3
+GM --> UC_REP4
+GM --> UC_REP5
+GM --> UC_REP6
+GM --> UC_N1
+GM --> UC_N2
+GM --> UC_N3
+GM --> UC_N4
+GM --> UC_N5
+
+@enduml

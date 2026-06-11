@@ -1,0 +1,58 @@
+' Generated from UCD_FMPDF.puml
+' Actor: Service Financière
+' For FMPDF PFE Report — Chapter 2
+
+@startuml UCD_Financiere
+title FMPDF — Service Financière : Cas d'Utilisation
+
+skinparam usecase {
+  BackgroundColor #F0F9FF
+  BorderColor     #2563EB
+  ArrowColor      #1E40AF
+}
+skinparam actor {
+  BackgroundColor #EFF6FF
+  BorderColor     #2563EB
+}
+skinparam packageStyle rectangle
+skinparam linetype ortho
+left to right direction
+
+actor "Service\nFinancière" as SF
+
+rectangle "Entrées — Acquisition" #FEF9FF {
+  usecase "Créer marché / BC / Don manuellement" as UC_M1
+  usecase "Importer PDF / Excel (OCR)"            as UC_M2
+  usecase "Envoyer import au gestionnaire"        as UC_M2b
+  usecase "Consulter marchés / BC / Dons"         as UC_M8
+  usecase "Consulter détail d'un marché"          as UC_M9
+  usecase "Consulter lots d'articles livrés"      as UC_M10
+  usecase "Consulter étapes d'un marché"          as UC_M11
+}
+
+rectangle "Notifications & Alertes" #F8FAFC {
+  usecase "Consulter notifications"        as UC_N1
+  usecase "Nombre de non-lues"             as UC_N2
+  usecase "Marquer lue / tout lire"        as UC_N3
+  usecase "Consulter alertes délai marché" as UC_N4
+  usecase "Acquitter une alerte délai"     as UC_N5
+}
+
+' ── Associations ──────────────────────────────────────
+SF --> UC_M1
+SF --> UC_M2
+SF --> UC_M2b
+SF --> UC_M8
+SF --> UC_M9
+SF --> UC_M10
+SF --> UC_M11
+SF --> UC_N1
+SF --> UC_N2
+SF --> UC_N3
+SF --> UC_N4
+SF --> UC_N5
+
+' ── Include / Extend ──────────────────────────────────
+UC_M2 ..> UC_M2b : <<inclut>>
+
+@enduml

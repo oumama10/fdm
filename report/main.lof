@@ -7,16 +7,23 @@
 \contentsline {figure}{\numberline {1.4}{\ignorespaces SWOT analysis of the existing warehouse management system}}{7}{figure.caption.13}%
 \contentsline {figure}{\numberline {1.5}{\ignorespaces Scrum sprint Gantt chart (February -- July 2026)}}{10}{figure.caption.15}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {2.1}{\ignorespaces Simplified use case diagram --- FMPDF Platform}}{16}{figure.caption.17}%
-\contentsline {figure}{\numberline {2.2}{\ignorespaces ETL data flow --- horizontal swimlane view across four actor lanes}}{16}{figure.caption.18}%
-\contentsline {figure}{\numberline {2.3}{\ignorespaces Full entity relationship diagram --- all 7 application domains (30 models)}}{21}{figure.caption.20}%
+\contentsline {figure}{\numberline {2.1}{\ignorespaces Use case diagram --- Admin}}{15}{figure.caption.16}%
+\contentsline {figure}{\numberline {2.2}{\ignorespaces Use case diagram --- Gestionnaire Magasin (Part 1: Procurement \& Outputs)}}{16}{figure.caption.17}%
+\contentsline {figure}{\numberline {2.3}{\ignorespaces Use case diagram --- Gestionnaire Magasin (Part 2: Stock, Returns, Structure \& AI)}}{17}{figure.caption.18}%
+\contentsline {figure}{\numberline {2.4}{\ignorespaces Use case diagram --- Gestionnaire Magasin (Part 3: Reporting \& Notifications)}}{18}{figure.caption.19}%
+\contentsline {figure}{\numberline {2.5}{\ignorespaces Use case diagram --- Chef de Service}}{19}{figure.caption.20}%
+\contentsline {figure}{\numberline {2.6}{\ignorespaces Use case diagram --- Service Financi\`{e}re}}{20}{figure.caption.21}%
+\contentsline {figure}{\numberline {2.7}{\ignorespaces ETL import pipeline --- sequential activity diagram with actor swimlanes}}{22}{figure.caption.22}%
+\contentsline {figure}{\numberline {2.8}{\ignorespaces Core entity relationship diagram --- main domains and key associations}}{26}{figure.caption.24}%
+\contentsline {figure}{\numberline {2.9}{\ignorespaces Complete entity relationship diagram --- all 32 models across 8 applications}}{27}{figure.caption.25}%
+\contentsline {figure}{\numberline {2.10}{\ignorespaces Inter-layer communication diagram --- runtime data flows between platform components}}{32}{figure.caption.29}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {3.1}{\ignorespaces D\'{e}charge status state machine}}{34}{figure.caption.29}%
+\contentsline {figure}{\numberline {3.1}{\ignorespaces D\'{e}charge status state machine}}{43}{figure.caption.35}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {4.1}{\ignorespaces Docker Compose service startup dependency graph}}{37}{figure.caption.31}%
+\contentsline {figure}{\numberline {4.1}{\ignorespaces Docker Compose service startup dependency graph}}{46}{figure.caption.37}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {5.1}{\ignorespaces AI Chat Assistant POC architecture}}{45}{figure.caption.34}%
-\contentsline {figure}{\numberline {5.2}{\ignorespaces Example AI assistant interaction --- natural language queries answered from live data}}{49}{figure.caption.36}%
+\contentsline {figure}{\numberline {5.1}{\ignorespaces AI Chat Assistant POC architecture}}{54}{figure.caption.40}%
+\contentsline {figure}{\numberline {5.2}{\ignorespaces Example AI assistant interaction --- natural language queries answered from live data}}{58}{figure.caption.42}%
 \addvspace {10\p@ }
 \addvspace {10\p@ }
 \addvspace {10\p@ }

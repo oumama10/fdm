@@ -29,6 +29,9 @@ def extract_pdf_items(self, import_id: int, retry_enabled: bool = True) -> None:
 
     from apps.procurement.models import ImportExcelBC, StagingItem
     from apps.procurement.services.extractor import Extractor
+    from apps.procurement.services.normalizer import normalize_designation
+    from apps.procurement.services.type_suggester import suggest_type
+    from apps.resources.models import normalize_unite_mesure
 
     try:
         import_obj = ImportExcelBC.objects.get(pk=import_id)
@@ -93,16 +96,20 @@ def extract_pdf_items(self, import_id: int, retry_enabled: bool = True) -> None:
 
             quantite = max(1, min(int(ligne.get("quantite") or 1), 1_000_000))
 
+            norm_desig = normalize_designation(designation)
+            norm_unite = normalize_unite_mesure(str(ligne.get("unite") or "U"))
+            suggested_type = suggest_type(norm_desig)
             staging_items.append(
                 StagingItem(
                     id_import=import_obj,
                     designation_brute=designation,
                     description=description,
-                    designation_normalisee=designation[:255],
+                    designation_normalisee=norm_desig,
                     quantite=quantite,
-                    unite=str(ligne.get("unite") or "U"),
+                    unite=norm_unite,
                     prix_unitaire_ht=ligne.get("prix_unitaire_ht"),
                     prix_total_ht=ligne.get("prix_total_ht"),
+                    type_detecte=suggested_type,
                     statut="en_attente",
                 )
             )

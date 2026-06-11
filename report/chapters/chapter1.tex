@@ -307,7 +307,7 @@ are offloaded to dedicated Celery workers, keeping every HTTP response under 500
 of document size. This architecture means the Service Financi\`{e}re can upload a large
 procurement file and continue working immediately while extraction proceeds in the background.
 
-Every write operation is permanently recorded in an append-only \texttt{JournalAudit} table,
+Every write operation is permanently recorded in an append-only \textit{JournalAudit} table,
 attributing each change to a specific authenticated user with their IP address and timestamp.
 This immutable trail provides the non-repudiation and regulatory traceability that the
 paper-based system could never guarantee.
@@ -382,7 +382,7 @@ trigger the ETL import pipeline.
 \hline
 \textbf{Module} & \textbf{Description} & \textbf{Phase} \\
 \hline
-Import pipeline  & PDF procurement document ingestion, extraction, staging, and validation & Entr\'{e}es \\
+Import pipeline  & PDF/Excel procurement document ingestion, extraction, staging, and validation & Entr\'{e}es \\
 \hline
 Stock management & Consumable quantity tracking, alert thresholds, instance lifecycle management & Entr\'{e}es / Suivis \\
 \hline
@@ -404,10 +404,10 @@ AI assistant (POC) & Natural language interface to warehouse data via local LLM 
 \label{sec:methodology}
 % ─────────────────────────────────────────────────────────────
 
-\subsection{Scrum Agile Framework}
+\subsection{Chronological Description of Development Sprints}
 
 The project was developed using the \textbf{Scrum} agile
-framework~\cite{hochreiter1997scrum}, organized into six
+framework~\cite{schwaber2020scrum}, organized into six
 sprints covering the period from February to July 2026.
 Scrum was chosen for its ability to accommodate evolving
 requirements and its emphasis on incremental delivery and
@@ -419,181 +419,250 @@ timeline across the development period.
 
 \begin{figure}[H]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{ganttchart}[
-  hgrid,
-  vgrid={*{1}{draw=gray!35, dotted}},
-  canvas/.style={draw=gray!40},
-  title/.style={fill=uemfblue!15, draw=none},
-  title label font=\normalsize\bfseries\color{uemfblue},
-  bar label font=\normalsize,
-  bar/.style={fill=uemfblue!75, draw=uemfblue!60, rounded corners=2pt},
-  bar incomplete/.style={fill=uemfblue!30},
-  bar height=0.55,
-  x unit=1.5cm,
-  y unit title=0.7cm,
-  y unit chart=0.78cm,
-  milestone/.style={fill=uemfteal, draw=uemfteal},
-]{1}{12}
-  \gantttitle{Feb}{2}
-  \gantttitle{Mar}{2}
-  \gantttitle{Apr}{2}
-  \gantttitle{May}{2}
-  \gantttitle{Jun}{2}
-  \gantttitle{Jul}{2} \\
-  \ganttbar{Sprint 1: Infrastructure \& Auth}{1}{2} \\
-  \ganttbar{Sprint 2: Procurement Import}{3}{4} \\
-  \ganttbar{Sprint 3: Stock Engine}{3}{6} \\
-  \ganttbar{Sprint 4: Demand \& D\'{e}charge}{5}{8} \\
-  \ganttbar{Sprint 5: Notifications \& Audit}{7}{8} \\
-  \ganttbar{Sprint 6: Reporting, AI, Deploy}{9}{12} \\
-\end{ganttchart}%
-}
+\vspace{0.3cm}
+\setlength{\extrarowheight}{4pt}
+\setlength{\tabcolsep}{6pt}
+\small
+\begin{center}
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\rowcolor{uemfblue!15}
+\textbf{Sprint} &
+\textbf{Feb} &
+\textbf{Mar} &
+\textbf{Apr} &
+\textbf{May} &
+\textbf{Jun} &
+\textbf{Jul} \\
+\hline
+
+S1: Context \& Infrastructure &
+\cellcolor{uemfblue} & & & & & \\
+\hline
+
+S2: Procurement \& Pipeline & &
+\cellcolor{uemfblue} & & & & \\
+\hline
+
+S3: Catalog \& Stock Engine & &
+\cellcolor{uemfblue} &
+\cellcolor{uemfblue} & & & \\
+\hline
+
+S4: Demand \& D\'{e}charge & & &
+\cellcolor{uemfblue} &
+\cellcolor{uemfblue} & & \\
+\hline
+
+S5: Notifications \& Audit & & & &
+\cellcolor{uemfblue} & & \\
+\hline
+
+S6: Reporting, AI POC \& Deployment & & & & &
+\cellcolor{uemfteal!70} &
+\cellcolor{uemfteal!70} \\
+\hline
+
+\end{tabular}
+\end{center}
+
+\vspace{0.4cm}
+\noindent\hspace{2cm}
+\begin{tabular}{@{}llll@{}}
+\cellcolor{uemfblue}\hspace{0.8cm} &
+\hspace{0.2cm}\textbf{Completed sprint} &
+\hspace{1cm}
+\cellcolor{uemfteal!70}\hspace{0.8cm} &
+\hspace{0.2cm}\textbf{In progress}
+\end{tabular}
+
+\vspace{0.3cm}
 \caption{Scrum sprint Gantt chart (February -- July 2026)}
 \label{fig:gantt}
 \end{figure}
 
-\subsection{Chronological Description of Development Sprints}
-
 \textbf{Sprint 1 (February 2026) ---}
 \textit{Context analysis, infrastructure setup, authentication, and RBAC.}
 
-Sprint 1 began with a thorough context analysis before any line of code was written. The
-existing FMPDF warehouse workflow was studied across its four operational phases
-(Entr\'{e}es, Sorties, Suivis, Statistiques), the pain points of the hybrid manual/digital
-system were documented through direct observation and discussion with the warehouse staff,
-and the functional and technical requirements were formalized into a prioritized product
-backlog. With the institutional context established and requirements validated, implementation
-of the technical backbone began: six Docker containers were configured (PostgreSQL 15,
-Redis 7, Django backend, React frontend, Celery worker, Celery Beat) with a shared bridge
-network and named volumes for data persistence across container restarts. JWT authentication
-was implemented using SimpleJWT with httpOnly refresh token cookies and in-memory access
-tokens to prevent XSS theft, and the four RBAC roles (Admin, Gestionnaire Magasin, Chef de
-Service, Service Financi\`{e}re) were enforced through custom DRF permission classes at the
-API layer. This sprint delivered a fully containerized, authenticated, and role-secured
-platform skeleton ready for feature development.
+Context analysis was conducted first --- the FMPDF warehouse workflow was studied across its
+four phases and requirements were formalized into a product backlog --- then the technical
+backbone was built: six Docker containers configured with a shared bridge network and named
+volumes. JWT authentication was implemented with httpOnly refresh token cookies and the four
+RBAC roles were enforced through custom DRF permission classes. This sprint delivered a fully
+containerized, authenticated, and role-secured platform skeleton.
 
 \medskip
 \textbf{Sprint 2 (March 2026) ---}
 \textit{Procurement models and import pipeline (extraction + staging).}
 
-This sprint introduced the platform's most technically significant component: the ETL import
-pipeline. The procurement domain models were designed --- MarcheBC, MarcheEtape,
-ImportExcelBC, StagingItem, and LotArticle --- covering the three procurement types
-(march\'{e}, bon de commande, donation). The Celery \texttt{ocr} queue was configured to
-handle asynchronous PDF extraction using \texttt{pdfplumber}, with the deterministic
-rule-based \texttt{AIExtractor} parser mapping raw extracted text to structured article lines
-without any machine learning involvement. The staging zone quarantine pattern was implemented,
-isolating extracted data from the production catalog pending gestionnaire validation and
-classification. This sprint delivered a working import pipeline from PDF upload through to
-populated \texttt{StagingItem} records awaiting human review.
+The procurement domain models were designed (MarcheBC, MarcheEtape, ImportExcelBC, StagingItem, and LotArticle)
+covering the three procurement types. \textbf{MarcheEtape} auto-creates 10 ordered workflow steps on each
+MarcheBC creation, tracking the procurement process from contract signature to payment.
+The ETL import pipeline was built with asynchronous PDF/Excel extraction via the Celery \textit{ocr} queue.
+The deterministic rule-based \textbf{Extractor} parser was implemented to map raw extraction output to structured
+article lines, with a staging zone quarantine isolating extracted data pending gestionnaire
+validation. This sprint delivered a working import pipeline from document upload to populated
+\textbf{StagingItem} records awaiting human review.
 
 \medskip
 \textbf{Sprint 3 (March--April 2026) ---}
 \textit{Resource catalog, stock engine, and inventory instance management.}
 
-With the procurement pipeline operational, this sprint built the catalog and stock layer that
-procurement data commits into. The three-level taxonomy (TypeArticle $\rightarrow$
-Cat\'{e}gorie $\rightarrow$ Sous-cat\'{e}gorie $\rightarrow$ Ressource) was implemented with
-soft-delete support via the \texttt{SoftDeleteModel} abstract base model, preserving
-historical references without physically removing records. The fundamental resource type split
-was enforced at both the application and database layers: consumables tracked via aggregate
-\texttt{Stock} records with \texttt{CheckConstraint} database-level validation, and inventory
-assets tracked individually via \texttt{InstanceRessource} records with auto-generated
-\texttt{INV-YYYY-XXXX} serial numbers. The \texttt{MouvementStock} immutable event ledger was
-implemented as the single source of truth for all stock changes, enabling full quantity
-reconstruction from the movement history alone. This sprint delivered a complete, type-safe
-resource catalog with a fully operational stock and inventory engine.
+The three-level resource taxonomy (TypeArticle $\rightarrow$ Cat\'{e}gorie $\rightarrow$
+Sous-cat\'{e}gorie $\rightarrow$ Ressource) was implemented with soft-delete support,
+enforcing the consumable/bien\_inventaire split at both application and database layers. The
+\textbf{MouvementStock} immutable event ledger was built as the single source of truth for all
+stock changes, with \textbf{InstanceRessource} records carrying auto-generated
+\textit{INV-YYYY-XXXX} serial numbers for inventory assets. This sprint delivered a complete,
+type-safe resource catalog with a fully operational stock and inventory engine.
 
 \medskip
 \textbf{Sprint 4 (April--May 2026) ---}
 \textit{Demand workflow, d\'{e}charge generation, and signature.}
 
-This sprint implemented the complete Sorties phase from service demand submission through to
-physical delivery confirmation. The \texttt{Demande} and \texttt{LigneDemande} models were
-built with auto-generated DEM-YYYY-XXXX sequential numbering using
-\texttt{select\_for\_update()} inside \texttt{transaction.atomic()} to prevent duplicate
-reference numbers under concurrent requests. The d\'{e}charge generation workflow was
-implemented end-to-end: the gestionnaire validates a demand, a Celery \texttt{pdf} queue task
-generates a \texttt{reportlab} PDF filling the institutional d\'{e}charge template, the chef
-de service physically signs the printed document and returns it to the gestionnaire, and the
-gestionnaire records the signature in the platform --- a \texttt{post\_save} signal then
-automatically decrements stock reservations, updates \texttt{InstanceRessource} statut to
-\texttt{en\_service}, and notifies the chef de service. This sprint delivered a fully
-operational demand-to-delivery workflow with automated PDF generation and signal-driven stock
-reconciliation.
+The demand workflow was implemented end-to-end: \textbf{Demande} and \textbf{LigneDemande}
+models with race-condition-safe DEM-YYYY-XXXX numbering via \textit{select\_for\_update()},
+gestionnaire validation, and a Celery \textit{pdf} task generating institutional
+d\'{e}charge PDFs via \textit{reportlab}. At demand validation, \textit{quantite\_disponible} is decremented immediately and
+\textbf{InstanceRessource} statut is set to \textit{en\_service} (Option~A: stock committed at
+validation, not at signature). A \textit{post\_save} signal on \textbf{SignatureDecharge}
+then releases the \textit{quantite\_reservee} reservation and notifies the chef de service
+when the physical signature is recorded. This sprint delivered a fully operational
+demand-to-delivery workflow with automated PDF generation and signal-driven delivery
+confirmation.
 
 \medskip
 \textbf{Sprint 5 (May 2026) ---}
 \textit{Notifications, audit trail, returns, and deadline alerts.}
 
-This sprint focused on operational reliability and institutional traceability. The in-app
-notification system was built with a deduplication guard preventing duplicate alerts within a
-configurable time window, covering all domain events including \texttt{DEMANDE\_SOUMISE},
-\texttt{DECHARGE\_GENEREE}, and \texttt{ALERTE\_STOCK}. The \texttt{AuditMiddleware} was
-implemented to intercept every HTTP write request and write to the append-only
-\texttt{JournalAudit} table in a non-blocking daemon thread, recording the authenticated user,
-their IP address, and a structured diff of the changed data. The \texttt{RetourMateriel}
-workflow was added covering \texttt{panne} and \texttt{inutilise} return motifs, with each
-return traceable back to its original d\'{e}charge delivery line. Celery Beat periodic tasks
-were configured for automated stock alert checks and procurement deadline monitoring with three
-severity levels (info, warning, critique). This sprint delivered a fully traceable and
-auditable platform with automated real-time alerting.
+The in-app notification system was built with a deduplication guard covering all domain
+events, the \textbf{AuditMiddleware} was implemented for non-blocking append-only audit
+logging with full user attribution, and the \textbf{RetourMateriel} workflow was added for
+material returns. Celery Beat periodic tasks were configured for automated stock alert checks
+and procurement deadline monitoring with three severity levels (info, warning, critique). This
+sprint delivered a fully traceable and auditable platform with automated real-time alerting.
 
 \medskip
 \textbf{Sprint 6 (June--July 2026) ---}
-\textit{Reporting, dashboard, AI assistant POC, and deployment hardening.}
+\textit{Reporting, dashboard, AI assistant POC, testing, and deployment hardening.}
 
-The final sprint delivered the analytics layer and the project's primary AI contribution.
-Read-only aggregation endpoints were built for dashboard KPIs, stock snapshots, periodic
-movement reports, and annual procurement bilans, consumed by a React dashboard with Recharts
-visualizations. The AI conversational assistant proof-of-concept was implemented as a new
-\texttt{chat} Django application: an intent parser maps natural language questions in French to
-ORM read-only queries, structured results are injected as context into a Mistral 7B prompt via
-Ollama running entirely on the institution's own server, ensuring no institutional data leaves
-the faculty's infrastructure. Deployment hardening covered composite database indexes on all
-high-traffic query paths, \texttt{select\_related} and \texttt{prefetch\_related} optimizations
-across all list endpoints, and \texttt{restart: unless-stopped} policies on all Docker
-containers. This sprint delivered a complete, production-ready platform with real-time analytics
-and a working AI assistant proof-of-concept.
+The first part of this sprint delivered the analytics layer and the project's primary AI
+contribution: read-only aggregation endpoints were built for dashboard KPIs, stock snapshots,
+and procurement reports, consumed by a React dashboard with Recharts visualizations, and the
+AI conversational assistant proof-of-concept was implemented as a \textbf{chat} Django
+application with an intent parser and Ollama + Mistral 7B running entirely on-premises. The
+second part of the sprint, currently in progress, covers comprehensive testing (API tests,
+pipeline integration tests, frontend validation) and deployment hardening (composite database
+indexes and ORM query optimization). This sprint will deliver a complete, tested, and production-ready platform by
+end of July 2026.
 
 \subsection{Collaboration and Development Tools}
 
-\begin{table}[H]
-\centering
-\caption{Development and collaboration tools}
-\label{tab:tools}
-\begin{tabular}{@{}L{3.5cm} L{9cm}@{}}
-\toprule
-\textbf{Tool} & \textbf{Usage} \\
-\midrule
-Git / GitHub     & Version control, feature branches, pull requests \\
-GitHub Projects  & Sprint backlog and task tracking board \\
-Docker / Compose~\cite{docker2024} & Local development environment and deployment \\
-Visual Studio Code & Primary IDE with GitHub Copilot Chat AI assistance \\
-Trello           & Higher-level roadmap and milestone tracking \\
-drf-spectacular  & Auto-generated OpenAPI 3 schema (Swagger UI) for API documentation \\
-\bottomrule
-\end{tabular}
-\end{table}
+\vspace{0.3cm}
+\noindent\textbf{\large Development Tools}
+\vspace{0.2cm}
+\hrule
+\vspace{0.3cm}
 
-\subsection{Development Workflow}
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/Django_REST_Framework.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Django + DRF} --- Backend framework and REST API layer. Used to build all ViewSets, serializers, signals, and the ETL pipeline orchestration.
+\end{minipage}
 
-Each sprint followed a consistent development cycle. Requirements were translated into Django
-backend models, serializers, and DRF viewsets~\cite{drfdocs2024}, then exposed as REST API endpoints.
-React~\cite{react2024} frontend components were developed in parallel, consuming the API via
-Axios with JWT authentication.
-Asynchronous features (document parsing, PDF generation, notifications) were implemented as
-Celery tasks dispatched to named queues.
+\par\vspace{0.4cm}
 
-AI-assisted development was used throughout the project: GitHub Copilot Chat in Visual Studio
-Code accelerated scaffolding and boilerplate generation, while human review and testing ensured
-correctness and alignment with specifications.
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/React.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{React + Vite} --- Frontend SPA framework. Used to build all role-based pages, the staging classification interface, and the dashboard visualizations.
+\end{minipage}
 
-The development methodology followed a structured \textbf{40-prompt workflow} (P-00 through P-40),
-where each prompt covered a specific feature area, from project scaffolding and Docker setup
-through to frontend polish and deployment hardening. This structured approach ensured consistent
-architecture decisions and systematic coverage of all platform requirements.
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/PostgreSQL.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{PostgreSQL} --- Primary relational database. Hosts all 32 models across 8 applications with composite indexes for high-traffic queries.
+\end{minipage}
+
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/Redis.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Celery + Redis} --- Asynchronous distributed task processing. Used for PDF extraction, d\'{e}charge generation, and notification dispatch across three named queues.
+\end{minipage}
+
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/Docker.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Docker + Docker Compose} --- Containerization and deployment. Six-container orchestration with shared volumes for the full development and production environment.
+\end{minipage}
+
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm, width=1.5cm, keepaspectratio]{figures/Ollama.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Ollama + Mistral} --- Local LLM inference engine. Used for the AI conversational assistant POC, running Mistral 7B entirely on-premises.
+\end{minipage}
+
+\vspace{0.5cm}
+\noindent\textbf{\large Collaboration Tools}
+\vspace{0.2cm}
+\hrule
+\vspace{0.3cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/github.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Git + GitHub} --- Version control, repository hosting, and sprint backlog management via GitHub Projects. Used for feature branches, pull requests, and tracking progress across all six Scrum sprints.
+\end{minipage}
+
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/vs_code.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Visual Studio Code} --- Primary IDE throughout the project, used with GitHub Copilot Chat for AI-assisted development and scaffolding.
+\end{minipage}
+
+\vspace{0.4cm}
 
 % ─────────────────────────────────────────────────────────────
 \section{Chapter Summary}
