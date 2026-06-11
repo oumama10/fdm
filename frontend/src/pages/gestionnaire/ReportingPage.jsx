@@ -14,6 +14,8 @@ import {
   YAxis,
   Tooltip,
   Legend,
+  RadialBarChart,
+  RadialBar,
 } from 'recharts';
 import {
   Activity,
@@ -24,15 +26,26 @@ import {
   Box,
   Boxes,
   Calendar,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  FileText,
   Gift,
   Package,
   ShoppingBag,
   TrendingUp,
+  XCircle,
+  Zap,
+  Timer,
+  Target,
+  Users,
+  Percent,
 } from 'lucide-react';
 
 import {
   getBilanAnnuel,
   getStatistiquesAchats,
+  getStatistiquesDemandes,
   getStockInstantane,
   getStockPeriodique,
 } from '../../api/reporting';
@@ -42,6 +55,7 @@ import { getLots, getMarches } from '../../api/procurement';
 const STALE_TIME = 30_000;
 
 const TABS = [
+  { key: 'demandes', label: 'Statistiques Demandes', accent: '#e85d04', soft: '#fff7ed' },
   { key: 'stock',  label: 'État du Stock',        accent: '#0C447C', soft: '#E6F1FB' },
   { key: 'bilan',  label: 'Bilan Annuel',          accent: '#7c3aed', soft: '#f5f3ff' },
   { key: 'achats', label: 'Statistiques Achats',   accent: '#0d9488', soft: '#f0fdfa' },
@@ -53,6 +67,22 @@ const STOCK_SUBTABS = [
 ];
 
 const PIE_COLORS = ['#0C447C', '#16a34a', '#f59e0b', '#7c3aed', '#ef4444'];
+const DEMANDE_STATUS_COLORS = {
+  en_cours: '#f59e0b',
+  traite: '#16a34a',
+  refuse: '#ef4444',
+  en_instance: '#6366f1',
+};
+const URGENCE_COLORS = {
+  normal: '#22c55e',
+  moyen: '#f59e0b',
+  urgent: '#ef4444',
+};
+const URGENCE_LABELS = {
+  normal: 'Normal',
+  moyen: 'Moyen',
+  urgent: 'Urgent',
+};
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 function pick(a, b, fallback = 0) { return a ?? b ?? fallback; }
@@ -71,10 +101,18 @@ function inDateRange(d, from, to) {
 function ChartTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 10, padding: '8px 12px', boxShadow: '0 4px 16px rgba(0,0,0,0.08)', minWidth: 120 }}>
-      {label && <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 5, fontWeight: 600 }}>{label}</div>}
+    <div style={{
+      background: 'rgba(255,255,255,0.95)',
+      backdropFilter: 'blur(12px)',
+      border: '1px solid rgba(0,0,0,0.06)',
+      borderRadius: 12,
+      padding: '10px 14px',
+      boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+      minWidth: 140,
+    }}>
+      {label && <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6, fontWeight: 600, letterSpacing: '0.02em' }}>{label}</div>}
       {payload.map((p) => (
-        <div key={p.dataKey} style={{ fontSize: 13, fontWeight: 600, color: p.color }}>
+        <div key={p.dataKey} style={{ fontSize: 13, fontWeight: 700, color: p.color, marginBottom: 2 }}>
           {p.name} : {fmt(p.value)}
         </div>
       ))}
@@ -85,15 +123,68 @@ function ChartTooltip({ active, payload, label }) {
 // ── sub-components ────────────────────────────────────────────────────────────
 function KpiCard({ label, value, icon: Icon, accent, soft, unit }) {
   return (
-    <div style={{ border: '1px solid', borderRadius: 14, padding: '14px 16px', borderColor: `${accent}22`, background: soft }}>
+    <div style={{
+      border: '1px solid',
+      borderRadius: 16,
+      padding: '16px 18px',
+      borderColor: `${accent}20`,
+      background: `linear-gradient(135deg, ${soft} 0%, #ffffff 100%)`,
+      transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+      cursor: 'default',
+    }}
+    onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = `0 8px 24px ${accent}18`; }}
+    onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{ width: 40, height: 40, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: `${accent}22` }}>
-          <Icon size={18} color={accent} strokeWidth={2} />
+        <div style={{
+          width: 42, height: 42, borderRadius: 12,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+          background: `linear-gradient(135deg, ${accent}20 0%, ${accent}10 100%)`,
+        }}>
+          <Icon size={19} color={accent} strokeWidth={2.2} />
         </div>
         <div>
-          <div style={{ fontSize: 11, color: '#475569', marginBottom: 2 }}>{label}</div>
-          <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1, color: accent }}>{fmt(value)}</div>
-          {unit && <div style={{ fontSize: 11, color: accent, opacity: 0.7, fontWeight: 500, marginTop: 1 }}>{unit}</div>}
+          <div style={{ fontSize: 11, color: '#64748b', marginBottom: 3, fontWeight: 500, letterSpacing: '0.03em' }}>{label}</div>
+          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1, color: accent, fontFeatureSettings: '"tnum"' }}>{fmt(value)}</div>
+          {unit && <div style={{ fontSize: 10, color: accent, opacity: 0.6, fontWeight: 600, marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{unit}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GlowKpiCard({ label, value, icon: Icon, gradient, unit, suffix }) {
+  return (
+    <div style={{
+      borderRadius: 18,
+      padding: '20px 22px',
+      background: gradient,
+      color: '#fff',
+      position: 'relative',
+      overflow: 'hidden',
+      transition: 'transform 0.25s ease, box-shadow 0.25s ease',
+      cursor: 'default',
+    }}
+    onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-3px) scale(1.01)'; e.currentTarget.style.boxShadow = '0 12px 40px rgba(0,0,0,0.2)'; }}
+    onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0) scale(1)'; e.currentTarget.style.boxShadow = 'none'; }}
+    >
+      <div style={{ position: 'absolute', top: -12, right: -12, width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.08)' }} />
+      <div style={{ position: 'absolute', bottom: -20, left: -10, width: 60, height: 60, borderRadius: '50%', background: 'rgba(255,255,255,0.05)' }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, position: 'relative', zIndex: 1 }}>
+        <div style={{
+          width: 46, height: 46, borderRadius: 14,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+          background: 'rgba(255,255,255,0.18)',
+          backdropFilter: 'blur(8px)',
+        }}>
+          <Icon size={22} color="#fff" strokeWidth={2} />
+        </div>
+        <div>
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)', marginBottom: 4, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}>{label}</div>
+          <div style={{ fontSize: 28, fontWeight: 900, lineHeight: 1, fontFeatureSettings: '"tnum"' }}>
+            {typeof value === 'number' ? fmt(value) : value}{suffix && <span style={{ fontSize: 16, fontWeight: 600, marginLeft: 2, opacity: 0.85 }}>{suffix}</span>}
+          </div>
+          {unit && <div style={{ fontSize: 10, opacity: 0.7, fontWeight: 600, marginTop: 3 }}>{unit}</div>}
         </div>
       </div>
     </div>
@@ -102,14 +193,26 @@ function KpiCard({ label, value, icon: Icon, accent, soft, unit }) {
 
 function SectionShell({ title, children, action }) {
   return (
-    <div style={{ border: '1px solid #e5e7eb', borderRadius: 14, background: '#fff', overflow: 'hidden' }}>
+    <div style={{
+      border: '1px solid rgba(0,0,0,0.06)',
+      borderRadius: 16,
+      background: '#fff',
+      overflow: 'hidden',
+      boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+      transition: 'box-shadow 0.2s ease',
+    }}>
       {title && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid #e5e7eb', background: '#f8fafc' }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>{title}</span>
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '14px 18px',
+          borderBottom: '1px solid rgba(0,0,0,0.06)',
+          background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+        }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', letterSpacing: '0.01em' }}>{title}</span>
           {action}
         </div>
       )}
-      <div style={{ padding: 16 }}>{children}</div>
+      <div style={{ padding: 18 }}>{children}</div>
     </div>
   );
 }
@@ -129,7 +232,10 @@ function TableShell({ columns, rows, empty = 'Aucune donnée.' }) {
           {rows.length === 0
             ? <tr><td colSpan={columns.length} style={emptyCellStyle}>{empty}</td></tr>
             : rows.map((row, i) => (
-              <tr key={i} style={row._rowStyle || bodyRowStyle}>
+              <tr key={i} style={row._rowStyle || bodyRowStyle}
+                onMouseEnter={(e) => { e.currentTarget.style.background = '#f8fafc'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = row._rowStyle?.background || 'transparent'; }}
+              >
                 {columns.map((c) => (
                   <td key={c.key} style={tdStyle}>{row[c.key]}</td>
                 ))}
@@ -164,11 +270,26 @@ function FieldLabel({ label, children }) {
   );
 }
 
+function ProgressBar({ value, max, color, height = 8 }) {
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+  return (
+    <div style={{ width: '100%', height, borderRadius: height, background: '#f1f5f9', overflow: 'hidden' }}>
+      <div style={{
+        width: `${pct}%`,
+        height: '100%',
+        borderRadius: height,
+        background: `linear-gradient(90deg, ${color}, ${color}cc)`,
+        transition: 'width 0.8s cubic-bezier(0.4, 0, 0.2, 1)',
+      }} />
+    </div>
+  );
+}
+
 // ── main page ─────────────────────────────────────────────────────────────────
 export default function ReportingPage() {
   const currentYear = new Date().getFullYear();
 
-  const [mainTab, setMainTab] = useState('stock');
+  const [mainTab, setMainTab] = useState('demandes');
   const [stockSubTab, setStockSubTab] = useState('instantane');
 
   const [periodicForm, setPeriodicForm] = useState({ id_ressource: '', date_debut: '', date_fin: '', unite: 'mois' });
@@ -177,6 +298,11 @@ export default function ReportingPage() {
   const [selectedYear, setSelectedYear] = useState(currentYear);
 
   const [achatsFilters, setAchatsFilters] = useState({ date_debut: '', date_fin: '', type_acquisition: '', entite: '' });
+
+  // ── Demandes filters ──────────────────────────────────────────────────────
+  const [demandesYear, setDemandesYear] = useState(currentYear);
+  const [demandesService, setDemandesService] = useState('');
+  const [demandesUrgence, setDemandesUrgence] = useState('');
 
   // ── queries ────────────────────────────────────────────────────────────────
   const stockInstantaneQuery = useQuery({
@@ -223,6 +349,18 @@ export default function ReportingPage() {
     queryKey: ['procurement', 'lots', 'reporting'],
     queryFn: () => getLots(),
     enabled: mainTab === 'achats',
+    staleTime: STALE_TIME,
+  });
+
+  // ── Demandes query ────────────────────────────────────────────────────────
+  const demandesStatsQuery = useQuery({
+    queryKey: ['reporting', 'statistiques-demandes', demandesYear, demandesService, demandesUrgence],
+    queryFn: () => getStatistiquesDemandes({
+      annee: demandesYear,
+      ...(demandesService ? { service: demandesService } : {}),
+      ...(demandesUrgence ? { urgence: demandesUrgence } : {}),
+    }),
+    enabled: mainTab === 'demandes',
     staleTime: STALE_TIME,
   });
 
@@ -333,6 +471,28 @@ export default function ReportingPage() {
     return { topArticles, topFournisseurs };
   }, [marchesQuery.data?.data, lotsQuery.data?.data, achatsFilters.date_debut, achatsFilters.date_fin, achatsFilters.type_acquisition]);
 
+  // ── Demandes derived data ─────────────────────────────────────────────────
+  const demandesData = demandesStatsQuery.data?.data || {};
+  const demandesKpis = demandesData.kpis || {};
+  const demandesEvolution = demandesData.evolution_mensuelle || demandesData.evolutionMensuelle || [];
+  const demandesStatut = demandesData.repartition_statut || demandesData.repartitionStatut || [];
+  const demandesUrgenceData = demandesData.repartition_urgence || demandesData.repartitionUrgence || [];
+  const demandesParService = demandesData.par_service || demandesData.parService || [];
+  const demandesTopRessources = demandesData.top_ressources || demandesData.topRessources || [];
+  const demandesServicesList = demandesData.services || [];
+
+  const statutPieData = demandesStatut.map((s) => ({
+    name: s.label,
+    value: s.count,
+    statut: s.statut,
+  })).filter((d) => d.value > 0);
+
+  const urgencePieData = demandesUrgenceData.map((u) => ({
+    name: URGENCE_LABELS[u.urgence] || u.urgence,
+    value: u.count,
+    urgence: u.urgence,
+  })).filter((d) => d.value > 0);
+
   const ressources = ressourcesQuery.data?.data || [];
   const activeTab = TABS.find((t) => t.key === mainTab);
 
@@ -346,12 +506,264 @@ export default function ReportingPage() {
           return (
             <button key={tab.key} type="button"
               onClick={() => setMainTab(tab.key)}
-              style={{ ...tabBtnStyle, ...(active ? { borderColor: tab.accent, background: tab.soft, color: tab.accent } : {}) }}>
+              style={{
+                ...tabBtnStyle,
+                ...(active ? {
+                  borderColor: tab.accent,
+                  background: `linear-gradient(135deg, ${tab.soft} 0%, #fff 100%)`,
+                  color: tab.accent,
+                  boxShadow: `0 2px 12px ${tab.accent}20`,
+                } : {}),
+              }}>
               {tab.label}
             </button>
           );
         })}
       </div>
+
+      {/* ══════════════════════ STATISTIQUES DEMANDES ═══════════════════════ */}
+      {mainTab === 'demandes' && (
+        <div style={contentGrid}>
+          {/* ── Filters ──────────────────────────────────────────────────── */}
+          <SectionShell title="Filtres">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+              <FieldLabel label="Année">
+                <input type="number" style={{ ...inputStyle, width: 110 }}
+                  value={demandesYear}
+                  onChange={(e) => setDemandesYear(Number(e.target.value || currentYear))} />
+              </FieldLabel>
+              <FieldLabel label="Service">
+                <select style={{ ...inputStyle, minWidth: 200 }}
+                  value={demandesService}
+                  onChange={(e) => setDemandesService(e.target.value)}>
+                  <option value="">Tous les services</option>
+                  {demandesServicesList.map((s) => (
+                    <option key={s.idService ?? s.id_service} value={s.idService ?? s.id_service}>
+                      {s.nomService ?? s.nom_service}
+                    </option>
+                  ))}
+                </select>
+              </FieldLabel>
+              <FieldLabel label="Urgence">
+                <select style={inputStyle} value={demandesUrgence}
+                  onChange={(e) => setDemandesUrgence(e.target.value)}>
+                  <option value="">Toutes</option>
+                  <option value="normal">Normal</option>
+                  <option value="moyen">Moyen</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </FieldLabel>
+              {(demandesService || demandesUrgence) && (
+                <button type="button"
+                  style={{ ...primaryBtnStyle, background: '#f1f5f9', color: '#334155', border: '1px solid #dbe4ee' }}
+                  onClick={() => { setDemandesService(''); setDemandesUrgence(''); }}>
+                  Réinitialiser
+                </button>
+              )}
+            </div>
+          </SectionShell>
+
+          {/* ── Hero KPIs (gradient cards) ────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 14 }}>
+            <GlowKpiCard
+              label="Total Demandes"
+              value={demandesKpis.total || 0}
+              icon={ClipboardList}
+              gradient="linear-gradient(135deg, #e85d04 0%, #f97316 50%, #fb923c 100%)"
+              unit={`Année ${demandesData.annee || demandesYear}`}
+            />
+            <GlowKpiCard
+              label="Taux Traitement"
+              value={demandesKpis.taux_traitement ?? demandesKpis.tauxTraitement ?? 0}
+              icon={CheckCircle2}
+              gradient="linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%)"
+              suffix="%"
+            />
+            <GlowKpiCard
+              label="Taux Satisfaction"
+              value={demandesKpis.taux_satisfaction ?? demandesKpis.tauxSatisfaction ?? 0}
+              icon={Target}
+              gradient="linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #818cf8 100%)"
+              suffix="%"
+            />
+            <GlowKpiCard
+              label="Délai Moyen"
+              value={demandesKpis.delai_moyen ?? demandesKpis.delaiMoyen ?? '—'}
+              icon={Timer}
+              gradient="linear-gradient(135deg, #7c3aed 0%, #8b5cf6 50%, #a78bfa 100%)"
+              suffix={demandesKpis.delai_moyen != null ? 'j' : ''}
+            />
+          </div>
+
+          {/* ── Secondary KPIs ───────────────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 12 }}>
+            <KpiCard label="En cours" value={demandesKpis.en_cours ?? demandesKpis.enCours ?? 0} icon={Clock} accent="#f59e0b" soft="#fffbeb" unit="en attente" />
+            <KpiCard label="Traitées" value={demandesKpis.traite ?? 0} icon={CheckCircle2} accent="#16a34a" soft="#f0fdf4" unit="validées" />
+            <KpiCard label="Refusées" value={demandesKpis.refuse ?? 0} icon={XCircle} accent="#ef4444" soft="#fef2f2" unit="refusées" />
+            <KpiCard label="Qté Demandée" value={demandesKpis.total_demandee ?? demandesKpis.totalDemandee ?? 0} icon={Package} accent="#0C447C" soft="#E6F1FB" unit="unités" />
+            <KpiCard label="Qté Accordée" value={demandesKpis.total_accordee ?? demandesKpis.totalAccordee ?? 0} icon={Gift} accent="#0d9488" soft="#f0fdfa" unit="unités" />
+          </div>
+
+          {/* ── Evolution mensuelle + Répartition par statut ──────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
+            <SectionShell title={`Évolution mensuelle — ${demandesData.annee || demandesYear}`}>
+              {demandesEvolution.length === 0
+                ? <div style={emptyChartStyle}>Aucune demande pour cette année.</div>
+                : (
+                  <div style={{ width: '100%', height: 300 }}>
+                    <ResponsiveContainer>
+                      <AreaChart data={demandesEvolution} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+                        <defs>
+                          <linearGradient id="gTotal" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#e85d04" stopOpacity={0.2} />
+                            <stop offset="95%" stopColor="#e85d04" stopOpacity={0} />
+                          </linearGradient>
+                          <linearGradient id="gTraite" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#16a34a" stopOpacity={0.15} />
+                            <stop offset="95%" stopColor="#16a34a" stopOpacity={0} />
+                          </linearGradient>
+                          <linearGradient id="gRefuse" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#ef4444" stopOpacity={0.15} />
+                            <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                        <XAxis dataKey="mois" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                        <Tooltip content={<ChartTooltip />} />
+                        <Legend wrapperStyle={{ fontSize: 12 }} />
+                        <Area type="monotone" dataKey="total" name="Total" stroke="#e85d04" strokeWidth={2.5} fill="url(#gTotal)" />
+                        <Area type="monotone" dataKey="traite" name="Traitées" stroke="#16a34a" strokeWidth={2} fill="url(#gTraite)" />
+                        <Area type="monotone" dataKey="refuse" name="Refusées" stroke="#ef4444" strokeWidth={2} fill="url(#gRefuse)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+            </SectionShell>
+
+            <SectionShell title="Répartition par statut">
+              {statutPieData.length === 0
+                ? <div style={emptyChartStyle}>Aucune donnée.</div>
+                : (
+                  <div style={{ width: '100%', height: 300 }}>
+                    <ResponsiveContainer>
+                      <PieChart>
+                        <Pie data={statutPieData} dataKey="value" nameKey="name"
+                          cx="50%" cy="45%" outerRadius={85} innerRadius={45}
+                          paddingAngle={4} cornerRadius={4}>
+                          {statutPieData.map((entry) => (
+                            <Cell key={entry.statut} fill={DEMANDE_STATUS_COLORS[entry.statut] || '#94a3b8'} />
+                          ))}
+                        </Pie>
+                        <Tooltip content={<ChartTooltip />} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+            </SectionShell>
+          </div>
+
+          {/* ── Urgence distribution + Top Ressources ────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 14 }}>
+            <SectionShell title="Répartition par urgence">
+              {urgencePieData.length === 0
+                ? <div style={emptyChartStyle}>Aucune donnée.</div>
+                : (
+                  <div style={{ display: 'grid', gap: 14, padding: '8px 0' }}>
+                    {urgencePieData.map((u) => {
+                      const total = demandesKpis.total || 1;
+                      const pct = Math.round((u.value / total) * 100);
+                      const color = URGENCE_COLORS[u.urgence] || '#94a3b8';
+                      return (
+                        <div key={u.urgence}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <div style={{ width: 10, height: 10, borderRadius: 3, background: color }} />
+                              <span style={{ fontSize: 13, fontWeight: 600, color: '#334155' }}>{u.name}</span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <span style={{ fontSize: 14, fontWeight: 800, color }}>{u.value}</span>
+                              <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>({pct}%)</span>
+                            </div>
+                          </div>
+                          <ProgressBar value={u.value} max={total} color={color} height={10} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+            </SectionShell>
+
+            <SectionShell title="Top 10 — Ressources les plus demandées">
+              <TableShell
+                empty="Aucune ressource demandée."
+                columns={[
+                  { key: 'rang', label: '#', width: 36 },
+                  { key: 'designation', label: 'Ressource' },
+                  { key: 'demandee', label: 'Qté Demandée', width: 120 },
+                  { key: 'accordee', label: 'Qté Accordée', width: 120 },
+                  { key: 'taux', label: 'Satisfaction', width: 110 },
+                ]}
+                rows={demandesTopRessources.map((row, i) => {
+                  const dem = Number(row.total_demandee_res ?? row.totalDemandeeRes ?? 0);
+                  const acc = Number(row.total_accordee_res ?? row.totalAccordeeRes ?? 0);
+                  const taux = dem > 0 ? Math.round((acc / dem) * 100) : 0;
+                  return {
+                    rang: <span style={{ color: '#94a3b8', fontSize: 12, fontWeight: 700 }}>{i + 1}</span>,
+                    designation: row.designation,
+                    demandee: <span style={{ fontWeight: 700, color: '#e85d04' }}>{fmt(dem)}</span>,
+                    accordee: <span style={{ fontWeight: 700, color: '#16a34a' }}>{fmt(acc)}</span>,
+                    taux: (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <ProgressBar value={taux} max={100} color={taux >= 80 ? '#16a34a' : taux >= 50 ? '#f59e0b' : '#ef4444'} height={6} />
+                        <span style={{ fontSize: 12, fontWeight: 700, color: taux >= 80 ? '#16a34a' : taux >= 50 ? '#f59e0b' : '#ef4444', minWidth: 36 }}>{taux}%</span>
+                      </div>
+                    ),
+                  };
+                })}
+              />
+            </SectionShell>
+          </div>
+
+          {/* ── Par service breakdown ─────────────────────────────────────── */}
+          <SectionShell title="Demandes par service">
+            <TableShell
+              empty="Aucune donnée par service."
+              columns={[
+                { key: 'service', label: 'Service' },
+                { key: 'total', label: 'Total', width: 80 },
+                { key: 'traite', label: 'Traitées', width: 90 },
+                { key: 'refuse', label: 'Refusées', width: 90 },
+                { key: 'taux', label: 'Taux traitement', width: 160 },
+              ]}
+              rows={demandesParService.map((row) => {
+                const t = Number(row.total || 0);
+                const tr = Number(row.nb_traite ?? row.nbTraite ?? 0);
+                const ref = Number(row.nb_refuse ?? row.nbRefuse ?? 0);
+                const pct = t > 0 ? Math.round((tr / t) * 100) : 0;
+                return {
+                  service: <span style={{ fontWeight: 600 }}>{row.nom_service ?? row.nomService ?? '—'}</span>,
+                  total: <span style={{ fontWeight: 700, color: '#0f172a' }}>{fmt(t)}</span>,
+                  traite: <span style={{ fontWeight: 600, color: '#16a34a' }}>{fmt(tr)}</span>,
+                  refuse: <span style={{ fontWeight: 600, color: '#ef4444' }}>{fmt(ref)}</span>,
+                  taux: (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <ProgressBar value={pct} max={100} color={pct >= 80 ? '#16a34a' : pct >= 50 ? '#f59e0b' : '#ef4444'} height={8} />
+                      <span style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: pct >= 80 ? '#16a34a' : pct >= 50 ? '#f59e0b' : '#ef4444',
+                        minWidth: 36,
+                      }}>{pct}%</span>
+                    </div>
+                  ),
+                };
+              })}
+            />
+          </SectionShell>
+        </div>
+      )}
 
       {/* ══════════════════════ ÉTAT DU STOCK ══════════════════════════════ */}
       {mainTab === 'stock' && (
@@ -741,16 +1153,16 @@ export default function ReportingPage() {
 }
 
 // ── styles ────────────────────────────────────────────────────────────────────
-const pageStyle     = { display: 'grid', gap: 16 };
-const contentGrid   = { display: 'grid', gap: 14 };
+const pageStyle     = { display: 'grid', gap: 18 };
+const contentGrid   = { display: 'grid', gap: 16 };
 
 const tabsRowStyle    = { display: 'flex', gap: 8, flexWrap: 'wrap' };
 const tabBtnStyle     = {
   display: 'inline-flex', alignItems: 'center', gap: 7,
-  padding: '8px 14px', borderRadius: 11,
+  padding: '9px 16px', borderRadius: 12,
   border: '1px solid #dbe4ee', background: '#fff',
   color: '#475569', cursor: 'pointer', fontWeight: 600, fontSize: 13,
-  transition: 'all .15s',
+  transition: 'all .2s ease',
 };
 
 const subTabsRowStyle = { display: 'flex', gap: 8 };
@@ -761,23 +1173,26 @@ const subTabBtnStyle  = {
 };
 
 const primaryBtnStyle = {
-  padding: '8px 16px', borderRadius: 9, border: 'none',
-  background: '#0f172a', color: '#fff', cursor: 'pointer',
+  padding: '8px 16px', borderRadius: 10, border: 'none',
+  background: 'linear-gradient(135deg, #0f172a, #1e293b)',
+  color: '#fff', cursor: 'pointer',
   fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap',
+  transition: 'transform 0.15s ease',
 };
 
 const inputStyle = {
-  border: '1px solid #dbe4ee', borderRadius: 9,
-  padding: '7px 10px', fontSize: 13, background: '#fff', outline: 'none',
+  border: '1px solid #dbe4ee', borderRadius: 10,
+  padding: '8px 12px', fontSize: 13, background: '#fff', outline: 'none',
   color: '#0f172a',
+  transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
 };
 
 const tableStyle   = { width: '100%', borderCollapse: 'collapse' };
-const headRowStyle = { background: '#f8fafc', textAlign: 'left' };
-const bodyRowStyle = { borderTop: '1px solid #f1f5f9' };
-const thStyle      = { padding: '9px 12px', fontSize: 11, color: '#475569', fontWeight: 700, borderBottom: '1px solid #e5e7eb' };
-const tdStyle      = { padding: '9px 12px', fontSize: 13, color: '#0f172a' };
-const emptyCellStyle = { padding: 16, textAlign: 'center', color: '#94a3b8', fontSize: 13 };
-const emptyChartStyle = { display: 'flex', alignItems: 'center', justifyContent: 'center', height: 120, color: '#94a3b8', fontSize: 13 };
+const headRowStyle = { background: 'linear-gradient(135deg, #f8fafc, #f1f5f9)', textAlign: 'left' };
+const bodyRowStyle = { borderTop: '1px solid #f1f5f9', transition: 'background 0.15s ease' };
+const thStyle      = { padding: '10px 14px', fontSize: 11, color: '#475569', fontWeight: 700, borderBottom: '1px solid #e5e7eb', textTransform: 'uppercase', letterSpacing: '0.04em' };
+const tdStyle      = { padding: '10px 14px', fontSize: 13, color: '#0f172a' };
+const emptyCellStyle = { padding: 20, textAlign: 'center', color: '#94a3b8', fontSize: 13 };
+const emptyChartStyle = { display: 'flex', alignItems: 'center', justifyContent: 'center', height: 140, color: '#94a3b8', fontSize: 13 };
 
 const pillBase = { borderRadius: 999, padding: '2px 9px', fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center' };

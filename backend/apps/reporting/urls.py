@@ -5,6 +5,7 @@ from apps.reporting.views import (
     DashboardSummaryView,
     DashboardView,
     StatistiquesAchatsView,
+    StatistiquesDemandesView,
     StockInstantaneView,
     StockPeriodiqueView,
 )
@@ -20,4 +21,9 @@ urlpatterns = [
         StatistiquesAchatsView.as_view(),
         name="statistiques-achats",
     ),
-]
+    path(
+        "statistiques_demandes/",
+        StatistiquesDemandesView.as_view(),
+        name="statistiques-demandes",
+    ),
+]

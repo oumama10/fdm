@@ -5,3 +5,4 @@ export const getStockPeriodique = (params) => apiClient.get('/reporting/stock/pe
 export const getDashboard = () => apiClient.get('/reporting/dashboard/');
 export const getBilanAnnuel = (annee) => apiClient.get(`/reporting/bilan_annuel/?annee=${annee}`);
 export const getStatistiquesAchats = (params) => apiClient.get('/reporting/statistiques_achats/', { params });
+export const getStatistiquesDemandes = (params) => apiClient.get('/reporting/statistiques_demandes/', { params });

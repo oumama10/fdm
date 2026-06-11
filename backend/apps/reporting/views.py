@@ -633,3 +633,177 @@ class DashboardSummaryView(APIView):
                 "imports_en_revision_count": imports_en_revision_count,
             }
         )
+
+
+class StatistiquesDemandesView(APIView):
+    """GET /api/reporting/statistiques_demandes/?annee=&service=&urgence="""
+
+    permission_classes = [IsGestionnaireOrAdmin]
+
+    def get(self, request):
+        from apps.users.models import Service  # noqa: PLC0415
+
+        annee = request.query_params.get("annee")
+        service_id = request.query_params.get("service")
+        urgence = request.query_params.get("urgence")
+
+        try:
+            annee = int(annee) if annee else timezone.now().year
+        except ValueError:
+            return Response({"error": "annee doit être un entier."}, status=400)
+
+        qs = Demande.objects.filter(date_demande__year=annee)
+        if service_id:
+            qs = qs.filter(id_service_id=service_id)
+        if urgence:
+            qs = qs.filter(urgence=urgence)
+
+        # ── KPIs ────────────────────────────────────────────────────────────
+        total = qs.count()
+        en_cours = qs.filter(statut="en_cours").count()
+        traite = qs.filter(statut="traite").count()
+        refuse = qs.filter(statut="refuse").count()
+        en_instance = qs.filter(statut="en_instance").count()
+
+        taux_traitement = round((traite / total) * 100) if total > 0 else 0
+        taux_refus = round((refuse / total) * 100) if total > 0 else 0
+
+        # ── Lignes agrégées ─────────────────────────────────────────────────
+        lignes_qs = LigneDemande.objects.filter(id_demande__in=qs)
+        total_demandee = lignes_qs.aggregate(t=Sum("quantite_demandee"))["t"] or 0
+        total_accordee = lignes_qs.aggregate(t=Sum("quantite_accordee"))["t"] or 0
+        total_livree = lignes_qs.aggregate(t=Sum("quantite_livree"))["t"] or 0
+        taux_satisfaction = (
+            round((total_accordee / total_demandee) * 100)
+            if total_demandee > 0
+            else 0
+        )
+
+        # ── Evolution mensuelle ─────────────────────────────────────────────
+        monthly_all = list(
+            qs.annotate(mois=TruncMonth("date_demande"))
+            .values("mois")
+            .annotate(total=Count("id_demande"))
+            .order_by("mois")
+        )
+        monthly_traite = dict(
+            qs.filter(statut="traite")
+            .annotate(mois=TruncMonth("date_demande"))
+            .values("mois")
+            .annotate(total=Count("id_demande"))
+            .order_by("mois")
+            .values_list("mois", "total")
+        )
+        monthly_refuse = dict(
+            qs.filter(statut="refuse")
+            .annotate(mois=TruncMonth("date_demande"))
+            .values("mois")
+            .annotate(total=Count("id_demande"))
+            .order_by("mois")
+            .values_list("mois", "total")
+        )
+
+        evolution_mensuelle = [
+            {
+                "mois": row["mois"].strftime("%Y-%m") if row["mois"] else None,
+                "total": row["total"],
+                "traite": monthly_traite.get(row["mois"], 0),
+                "refuse": monthly_refuse.get(row["mois"], 0),
+            }
+            for row in monthly_all
+        ]
+
+        # ── Répartition par statut ──────────────────────────────────────────
+        repartition_statut = [
+            {"statut": "en_cours", "label": "En cours", "count": en_cours},
+            {"statut": "traite", "label": "Traitées", "count": traite},
+            {"statut": "refuse", "label": "Refusées", "count": refuse},
+            {"statut": "en_instance", "label": "En instance", "count": en_instance},
+        ]
+
+        # ── Répartition par urgence ─────────────────────────────────────────
+        repartition_urgence = list(
+            qs.values("urgence")
+            .annotate(count=Count("id_demande"))
+            .order_by("urgence")
+        )
+
+        # ── Par service ─────────────────────────────────────────────────────
+        par_service = list(
+            qs.values(
+                nom_service=F("id_service__nom_service"),
+            )
+            .annotate(
+                total=Count("id_demande"),
+                nb_traite=Count(
+                    "id_demande", filter=Q(statut="traite")
+                ),
+                nb_refuse=Count(
+                    "id_demande", filter=Q(statut="refuse")
+                ),
+            )
+            .order_by("-total")[:10]
+        )
+
+        # ── Top ressources demandées ────────────────────────────────────────
+        top_ressources = list(
+            lignes_qs.values(
+                designation=F("id_ressource__designation"),
+            )
+            .annotate(
+                total_demandee_res=Sum("quantite_demandee"),
+                total_accordee_res=Sum("quantite_accordee"),
+            )
+            .order_by("-total_demandee_res")[:10]
+        )
+
+        # ── Délai moyen de traitement (jours) ──────────────────────────────
+        demandes_traitees = qs.filter(
+            statut__in=["traite", "refuse"],
+            date_validation__isnull=False,
+        )
+        delai_moyen = None
+        if demandes_traitees.exists():
+            from django.db.models import Avg, ExpressionWrapper, DurationField  # noqa: PLC0415
+
+            avg_delta = demandes_traitees.annotate(
+                delai=ExpressionWrapper(
+                    F("date_validation") - F("date_demande"),
+                    output_field=DurationField(),
+                )
+            ).aggregate(avg_delai=Avg("delai"))["avg_delai"]
+            if avg_delta:
+                delai_moyen = round(avg_delta.total_seconds() / 86400, 1)
+
+        # ── Services list for filter ────────────────────────────────────────
+        services = list(
+            Service.objects.filter(actif=True)
+            .values("id_service", "nom_service")
+            .order_by("nom_service")
+        )
+
+        return Response(
+            {
+                "annee": annee,
+                "kpis": {
+                    "total": total,
+                    "en_cours": en_cours,
+                    "traite": traite,
+                    "refuse": refuse,
+                    "en_instance": en_instance,
+                    "taux_traitement": taux_traitement,
+                    "taux_refus": taux_refus,
+                    "taux_satisfaction": taux_satisfaction,
+                    "total_demandee": total_demandee,
+                    "total_accordee": total_accordee,
+                    "total_livree": total_livree,
+                    "delai_moyen": delai_moyen,
+                },
+                "evolution_mensuelle": evolution_mensuelle,
+                "repartition_statut": repartition_statut,
+                "repartition_urgence": repartition_urgence,
+                "par_service": par_service,
+                "top_ressources": top_ressources,
+                "services": services,
+            }
+        )
