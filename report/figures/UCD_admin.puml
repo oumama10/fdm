@@ -1,0 +1,36 @@
+' Generated from UCD_FMPDF.puml
+' Actor: Administrateur
+' For FMPDF PFE Report — Chapter 2
+
+@startuml UCD_Admin
+title FMPDF — Administrateur : Cas d'Utilisation
+
+skinparam usecase {
+  BackgroundColor #F0F9FF
+  BorderColor     #2563EB
+  ArrowColor      #1E40AF
+}
+skinparam actor {
+  BackgroundColor #EFF6FF
+  BorderColor     #2563EB
+}
+skinparam packageStyle rectangle
+skinparam linetype ortho
+left to right direction
+
+actor "Administrateur" as AD
+
+rectangle "Administration" #FFF1F2 {
+  usecase "Gérer utilisateurs"               as UC_A1
+  usecase "Gérer services"                   as UC_A2
+  usecase "Gérer bâtiments / établissements" as UC_A5
+  usecase "Gérer types de bénéficiaire"      as UC_A6
+}
+
+' ── Associations ──────────────────────────────────────
+AD --> UC_A1
+AD --> UC_A2
+AD --> UC_A5
+AD --> UC_A6
+
+@enduml

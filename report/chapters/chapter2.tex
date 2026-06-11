@@ -7,7 +7,7 @@
 \begin{infobox}[Chapter Overview]
 This chapter is the core data engineering chapter of the report. It presents the complete
 functional analysis of the platform's business processes, the full data flow pipeline from
-document ingestion to analytics, the ETL architecture, the database design across 30 models,
+document ingestion to analytics, the ETL architecture, the database design across 32 models,
 and the data governance and integrity mechanisms that ensure consistency and auditability.
 \end{infobox}
 
@@ -18,79 +18,105 @@ and the data governance and integrity mechanisms that ensure consistency and aud
 
 \subsection{Main Business Processes}
 
-The FMPDF platform covers five main business processes that form the complete resource lifecycle
+The FMPDF platform covers six main business processes that form the complete resource lifecycle
 of the institution:
 
 \begin{enumerate}
-  \item \textbf{Procurement Ingestion (\textit{Entr\'{e}es})} --- Procurement documents (PDFs)
-    are uploaded, parsed, staged, reviewed, and committed to the catalog. This is
-    the platform's ETL pipeline and its most technically significant process.
 
-  \item \textbf{Stock Lifecycle} --- Consumables are tracked by aggregate quantity through
-    a \texttt{Stock} record per resource. Inventory assets are tracked individually through
-    \texttt{InstanceRessource} records with unique serial numbers.
+  \item \textbf{Procurement Ingestion (\textit{Entr\'{e}es})} --- Procurement documents
+    (PDFs and Excel files) are uploaded, parsed, staged, reviewed, and committed to the catalog.
+    This is the platform's ETL pipeline and its most technically significant process.
 
-  \item \textbf{Demand Workflow (\textit{Sorties})} --- Service heads submit resource demands.
-    The gestionnaire validates, allocates quantities, and generates a delivery receipt
-    (\textit{d\'{e}charge}) that triggers physical delivery and stock decrement.
+  \item \textbf{Stock Lifecycle} --- Consumables are tracked by aggregate quantity through a
+    \textbf{Stock} record per resource, with a configurable \textit{seuil\_alerte} threshold
+    that triggers in-app notifications when breached. Inventory assets are tracked individually
+    through \textbf{InstanceRessource} records with unique \textit{INV-YYYY-XXXX} serial numbers.
 
-  \item \textbf{Return Management} --- Returned assets are recorded with a reason and associated
-    back to their original delivery line. The gestionnaire processes each return with a decision
-    (restock, repair, decommission, etc.).
+  \item \textbf{Demand Workflow (\textit{Sorties})} --- Service heads submit resource demands;
+    the gestionnaire validates them, at which point stock is immediately decremented and
+    \textbf{InstanceRessource} statut is set to \textit{en\_service}. The gestionnaire then
+    generates a d\'{e}charge PDF, prints and physically delivers it to the chef de service for
+    signature. Once the chef signs the paper document, the gestionnaire records the signature in
+    the platform via the \textit{confirmer} action, which releases the \textit{quantite\_reservee}
+    reservation and transitions the d\'{e}charge to \textit{sign\'{e}e}.
+
+  \item \textbf{Return Management} --- Returned assets are recorded with a reason and linked back
+    to their original \textbf{LigneDecharge} delivery line via a direct FK on
+    \textbf{RetourMateriel}. The gestionnaire processes each return with a decision (restock,
+    repair, decommission, or reallocation).
+
+  \item \textbf{Alert and Notification Management} --- Procurement deadline proximity triggers
+    \textbf{AlerteDelai} records with three severity levels (info, warning, critique) via a
+    Celery Beat periodic task. Stock threshold breaches and domain events (demand submission,
+    d\'{e}charge generation, signature confirmation) generate in-app \textbf{Notification}
+    records dispatched through the \textit{alerts} Celery queue. All write operations are
+    permanently recorded in the append-only \textbf{JournalAudit} table.
 
   \item \textbf{Reporting and Analytics (\textit{Statistiques})} --- Read-only aggregation
-    views provide real-time KPIs, stock snapshots, consumption analysis, and procurement
-    statistics.
+    views in the \textit{reporting} app provide real-time KPIs, stock snapshots, consumption
+    analysis, and procurement statistics without impacting production query performance.
+
 \end{enumerate}
 
 \subsection{Use Case Diagram}
 
-Figure~\ref{fig:use-cases} summarizes the interactions between the four platform actors and the
-main system use cases.
+The following diagrams present the interactions between each actor and the
+platform, organized by role for clarity.
+
+\vspace{1cm}
 
 \begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  actor/.style={draw, rectangle, rounded corners=5pt, fill=uemfblue!10,
-                minimum width=2.8cm, minimum height=0.8cm, font=\small\bfseries,
-                text=uemfblue, line width=0.7pt},
-  usecase/.style={draw, ellipse, fill=uemfteal!10, draw=uemfteal,
-                  minimum width=3.5cm, minimum height=0.7cm,
-                  font=\small, align=center, line width=0.7pt},
-  >=Latex
-]
-  % System boundary
-  \draw[draw=uemfblue, thick, rounded corners=8pt, fill=gray!8]
-        (1.5,-5.5) rectangle (11.5,1.5);
-  \node[above, font=\small\bfseries\color{uemfblue}] at (6.5,1.5) {FMPDF Platform};
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.65\textwidth]{figures/ucd_admin.png}
+  \vspace{0.3cm}
+  \caption{Use case diagram --- Admin}
+  \label{fig:ucd_admin}
+\end{figure}
 
-  % Actors
-  \node[actor] (admin) at (-1.5,  0.5) {Admin};
-  \node[actor] (gest)  at (-1.5, -1.5) {Gestionnaire};
-  \node[actor] (chef)  at (-1.5, -3.5) {Chef de Service};
-  \node[actor] (fin)   at (13.5, -1.0) {Serv.\ Financi\`{e}re};
+\begin{figure}[p]
+  \centering
+  \vspace*{\fill}
+  \includegraphics[width=0.85\textwidth]{figures/UCD_gestionnaire_1.png}
+  \vspace*{\fill}
+  \caption{Use case diagram --- Gestionnaire Magasin (Part 1: Procurement \& Outputs)}
+  \label{fig:ucd_gestionnaire}
+\end{figure}
 
-  % Use cases
-  \node[usecase] (users)    at (4.5,  0.8) {Manage Users};
-  \node[usecase] (catalog)  at (4.5, -0.5) {Manage Catalog};
-  \node[usecase] (stock)    at (4.5, -1.8) {Manage Stock};
-  \node[usecase] (import)   at (8.5, -0.5) {Import Documents};
-  \node[usecase] (demand)   at (4.5, -3.2) {Submit Demand};
-  \node[usecase] (decharge) at (8.5, -3.2) {Generate D\'{e}charge};
-  \node[usecase] (report)   at (8.5, -1.8) {View Reports};
+\begin{figure}[p]
+  \centering
+  \vspace*{\fill}
+  \includegraphics[width=0.70\textwidth, height=0.75\textheight, keepaspectratio]{figures/UCD_gestionnaire_2.png}
+  \vspace*{\fill}
+  \caption{Use case diagram --- Gestionnaire Magasin (Part 2: Stock, Returns, Structure \& AI)}
+  \label{fig:ucd_gestionnaire_2}
+\end{figure}
 
-  % Actor connections
-  \draw[->] (admin) -- (users);
-  \draw[->] (gest)  -- (catalog);
-  \draw[->] (gest)  -- (stock);
-  \draw[->] (gest)  -- (decharge);
-  \draw[->] (chef)  -- (demand);
-  \draw[->] (fin)   -- (import);
-  \draw[->] (fin)   -- (report);
-  \draw[->] (gest)  -- (report);
-\end{tikzpicture}
-\caption{Simplified use case diagram --- FMPDF Platform}
-\label{fig:use-cases}
+\begin{figure}[p]
+  \centering
+  \vspace*{\fill}
+  \includegraphics[width=0.85\textwidth, height=0.75\textheight, keepaspectratio]{figures/UCD_gestionnaire_3.png}
+  \vspace*{\fill}
+  \caption{Use case diagram --- Gestionnaire Magasin (Part 3: Reporting \& Notifications)}
+  \label{fig:ucd_gestionnaire_3}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \vspace*{\fill}
+  \includegraphics[width=0.50\textwidth]{figures/ucd_chef.png}
+  \vspace*{\fill}
+  \caption{Use case diagram --- Chef de Service}
+  \label{fig:ucd_chef}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/ucd_financiere.png}
+  \vspace{0.3cm}
+  \caption{Use case diagram --- Service Financi\`{e}re}
+  \label{fig:ucd_financiere}
 \end{figure}
 
 % ─────────────────────────────────────────────────────────────
@@ -98,179 +124,59 @@ main system use cases.
 \label{sec:data-flow}
 % ─────────────────────────────────────────────────────────────
 
-The data flow through the platform is the foundation of its data engineering design. The complete
-pipeline is illustrated in Figure~\ref{fig:data-flow}.
+The data flow through the platform is the foundation of its data engineering design. The complete pipeline is illustrated as an activity diagram in Figure~\ref{fig:pipeline-stages}.
 
-% --- Horizontal swimlane ETL pipeline (4 lanes) ---
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  scale=0.86, transform shape,
-  >=Stealth,
-  lane/.style={font=\small\bfseries, rotate=90, align=center},
-  pbox/.style={draw, rectangle, rounded corners=4pt,
-               minimum width=2.6cm, minimum height=1.0cm,
-               font=\scriptsize, align=center, line width=0.7pt},
-  arr/.style={-Stealth, thick},
-  xarr/.style={-Stealth, dashed, thick, color=darkgray},
-]
-
-% ── Lane background bands ────────────────────────────────────
-\fill[orange!8]  (0,  0.3) rectangle (18, 3.1);
-\fill[blue!6]    (0, -2.7) rectangle (18, 0.3);
-\fill[green!8]   (0, -5.7) rectangle (18,-2.7);
-\fill[uemfteal!8](0, -8.7) rectangle (18,-5.7);
-
-% Lane borders
-\draw[gray!40] (0,  0.3) -- (18,  0.3);
-\draw[gray!40] (0, -2.7) -- (18, -2.7);
-\draw[gray!40] (0, -5.7) -- (18, -5.7);
-\draw[gray!40, thick] (0, 0.3) rectangle (18, 3.1);
-\draw[gray!40, thick] (0,-2.7) rectangle (18, 0.3);
-\draw[gray!40, thick] (0,-5.7) rectangle (18,-2.7);
-\draw[gray!40, thick] (0,-8.7) rectangle (18,-5.7);
-
-% Lane labels (left margin)
-\node[lane, color=orange!70!black]  at (-0.6,  1.7) {Serv.\ Financi\`{e}re};
-\node[lane, color=uemfblue]         at (-0.6, -1.2) {Celery / OCR};
-\node[lane, color=darkgray]         at (-0.6, -4.2) {Gestionnaire};
-\node[lane, color=uemfteal!80!black]at (-0.6, -7.2) {Database};
-
-% ══════════════════════════════════════════════════════════════
-% LANE 1 — Service Financière
-% ══════════════════════════════════════════════════════════════
-\node[pbox, fill=orange!20, draw=orange!70!black]
-      (upload) at (2, 1.7)
-      {Upload\\PDF};
-
-\node[pbox, fill=orange!10, draw=orange!50!black]
-      (post) at (6, 1.7)
-      {POST\\{\tiny\texttt{/api/procurement/imports/}}};
-
-\node[pbox, fill=orange!10, draw=orange!50!black]
-      (fin-review) at (10, 1.7)
-      {Review\\extracted header};
-
-\node[pbox, fill=orange!10, draw=orange!50!black]
-      (send-gest) at (14, 1.7)
-      {Send to\\Gestionnaire\\{\tiny statut $\to$ en\_revision}};
-
-% Lane 1 arrows
-\draw[arr, color=orange!70!black] (upload)    -- (post);
-\draw[arr, color=orange!70!black] (post)      -- (fin-review);
-\draw[arr, color=orange!70!black] (fin-review)-- (send-gest);
-
-% ══════════════════════════════════════════════════════════════
-% LANE 2 — Celery / OCR
-% ══════════════════════════════════════════════════════════════
-\node[pbox, fill=blue!10, draw=uemfblue]
-      (pdfplumber) at (6, -1.2)
-      {\texttt{pdfplumber}\\extraction};
-
-\node[pbox, fill=blue!10, draw=uemfblue]
-      (aiext) at (10, -1.2)
-      {AIExtractor\\{\tiny regex parser}};
-
-\node[pbox, fill=blue!15, draw=uemfblue!80]
-      (staging-create) at (14, -1.2)
-      {Create StagingItems\\{\tiny statut=en\_attente}};
-
-% Lane 2 arrows
-\draw[arr, color=uemfblue] (pdfplumber) -- (aiext);
-\draw[arr, color=uemfblue] (aiext)      -- (staging-create);
-
-% Cross-lane: POST → pdfplumber (Celery dispatch)
-\draw[xarr] (post.south) -- (pdfplumber.north)
-      node[midway, right, font=\tiny\itshape] {async dispatch};
-
-% ══════════════════════════════════════════════════════════════
-% LANE 3 — Gestionnaire
-% ══════════════════════════════════════════════════════════════
-\node[pbox, fill=green!10, draw=green!60!black]
-      (review) at (6, -4.2)
-      {Review\\StagingItems};
-
-\node[pbox, fill=green!10, draw=green!60!black]
-      (classify) at (10, -4.2)
-      {Classify type\\cat\'egorie, unit};
-
-\node[pbox, fill=green!15, draw=green!60!black]
-      (confirm) at (14, -4.2)
-      {Confirm\\Reception\\{\tiny statut $\to$ approuve}};
-
-% Lane 3 arrows
-\draw[arr, color=green!60!black] (review)   -- (classify);
-\draw[arr, color=green!60!black] (classify) -- (confirm);
-
-% Cross-lane: send-gest → review
-\draw[xarr] (send-gest.south) -- (review.north)
-      node[midway, right, font=\tiny\itshape] {notification};
-
-% ══════════════════════════════════════════════════════════════
-% LANE 4 — Database
-% ══════════════════════════════════════════════════════════════
-\node[pbox, fill=uemfteal!15, draw=uemfteal]
-      (db-stage) at (6, -7.2)
-      {\texttt{StagingItem}\\quarantine};
-
-\node[pbox, fill=uemfteal!15, draw=uemfteal]
-      (db-ressource) at (10, -7.2)
-      {\texttt{Ressource}\\+\texttt{LotArticle}};
-
-\node[pbox, fill=uemfteal!20, draw=uemfteal!80!black]
-      (db-stock) at (14, -7.2)
-      {\texttt{Stock}/\texttt{InstanceRessource}\\+\texttt{MouvementStock}\\{\tiny type=entree}};
-
-% Lane 4 arrows
-\draw[arr, color=uemfteal] (db-stage)    -- (db-ressource);
-\draw[arr, color=uemfteal] (db-ressource)-- (db-stock);
-
-% Cross-lane: staging-create → db-stage
-\draw[xarr] (staging-create.south) -- (db-stage.north);
-
-% Cross-lane: confirm → db-stock (commit)
-\draw[xarr] (confirm.south) -- (db-stock.north)
-      node[midway, right, font=\tiny\itshape] {atomic commit};
-
-\end{tikzpicture}
-\caption{ETL data flow --- horizontal swimlane view across four actor lanes}
-\label{fig:data-flow}
-\end{figure}
 
 \subsection{Pipeline Stages}
 
 \begin{description}
-  \item[\textbf{Ingestion}] A PDF procurement document is uploaded via the React
-    frontend. An \texttt{ImportExcelBC} record is created with
-    \texttt{statut\_import=brouillon} and a Celery extraction task is dispatched immediately.
+  \item[\textbf{Ingestion}] A procurement document (PDF or Excel file) is uploaded via the React
+    frontend. An \textit{ImportExcelBC} record is created with
+    \textit{statut\_import=en\_attente} and a Celery extraction task is dispatched immediately.
 
-  \item[\textbf{Extraction}] The Celery task uses \texttt{pdfplumber} to extract raw text and tables
-    from the uploaded PDF document. A deterministic rule-based
-    parser (the \texttt{AIExtractor}, which uses regex --- not machine learning) maps the raw
-    output to structured article lines: designation, quantity, unit price, total price, unit.
+  \item[\textbf{Extraction}] The Celery task extracts raw text from the uploaded document:
+    \textit{pdfplumber} handles PDF files, while \textit{openpyxl} handles Excel files (\textit{.xlsx}).
+    A deterministic rule-based parser (the \textit{Extractor}) maps the raw output to structured
+    article lines: designation, quantity, unit price, total price, unit.
 
-  \item[\textbf{Staging}] One \texttt{StagingItem} record is created per extracted row with
-    \texttt{statut=en\_attente}. This staging zone acts as a quarantine: noisy or ambiguous data
-    is isolated from the production catalog until a human has validated it.
+  \item[\textbf{Staging}] One \textit{StagingItem} record is created per extracted row with
+    \textit{statut=en\_attente}. Before creation, three automatic transformations are applied:
+    the designation is normalized, the unit string is mapped to a standard vocabulary, and a
+    keyword-based classifier pre-fills \textit{type\_detecte} where possible. The staging zone
+    then acts as a quarantine: pre-processed but unconfirmed data is isolated from the
+    production catalog until a human has validated it.
 
   \item[\textbf{Validation}] The gestionnaire reviews each staging row inline in the
-    \texttt{MarcheDetailPage}. They classify the article type, category, and sub-category using
-    cascading dropdowns. Rows can be approved, modified, or rejected.
+    \textit{MarcheDetailPage}. They classify the article type, category, and sub-category using
+    cascading dropdowns and link each row to a catalogue resource.
 
-  \item[\textbf{Transformation}] Article designations are normalized (lowercased, trimmed). Unit
-    of measure strings are mapped to the standard vocabulary via
-    \texttt{normalize\_unite\_mesure()}. Type, category, and sub-category are confirmed.
+  \item[\textbf{Transformation}] Three deterministic transformations run inside the Celery
+    extraction task before \textit{StagingItem} creation: \textit{normalize\_designation()}
+    cleans and capitalizes the raw designation; \textit{normalize\_unite\_mesure()} maps
+    supplier unit variants (``Pce'', ``rm'', ``bte'') to a standard six-value vocabulary; and
+    \textit{suggest\_type()} pre-fills \textit{type\_detecte} using a keyword classifier
+    covering French medical and university institution vocabulary. The gestionnaire confirms
+    or overrides these suggestions during the review step.
 
   \item[\textbf{Loading (Commit)}] Once all staging items are classified, the gestionnaire
-    confirms reception. For each approved item: a \texttt{Ressource} is created (or linked to an
-    existing one), stock is updated or an \texttt{InstanceRessource} is created, a
-    \texttt{LotArticle} is generated, and a
-    \texttt{MouvementStock(type=entree)} is recorded.
+    confirms reception. For each approved item: a \textit{Ressource} is created (or linked to an
+    existing one), stock is updated or an \textit{InstanceRessource} is created, a
+    \textit{LotArticle} is generated, and a
+    \textit{MouvementStock(type=entree)} is recorded.
 
-  \item[\textbf{Audit Logging}] The \texttt{AuditMiddleware} intercepts every HTTP write
-    request and writes a \texttt{JournalAudit} record asynchronously in a daemon thread,
+  \item[\textbf{Audit Logging}] The \textit{AuditMiddleware} intercepts every HTTP write
+    request and writes a \textit{JournalAudit} record asynchronously in a daemon thread,
     ensuring that the audit trail is both complete and non-blocking.
 \end{description}
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/Pipeline_Stages.png}
+  \vspace{0.3cm}
+  \caption{ETL import pipeline --- sequential activity diagram with actor swimlanes}
+  \label{fig:pipeline-stages}
+\end{figure}
 
 % ─────────────────────────────────────────────────────────────
 \section{ETL Pipeline Architecture}
@@ -282,44 +188,39 @@ ETL (Extract, Transform, Load) pattern with an additional human validation stage
 
 \subsection{Extract}
 
-Extraction is handled exclusively by \texttt{pdfplumber}, which opens the PDF document and extracts both structured tables (preferred) and raw text page by page.
+The pipeline supports two input formats: PDF files (parsed by \textit{pdfplumber}) and Excel files (parsed by \textit{openpyxl}). Format detection is based on the uploaded file extension, and the appropriate Celery task is dispatched accordingly.
 
 \begin{description}
-  \item[\textbf{PDF Extraction}] \texttt{pdfplumber}~\cite{pdfplumber2024} opens the uploaded
-    file and extracts both structured tables (preferred) and raw text page by page. This handles all
-    institutional procurement documents, which are digitally-generated PDFs from supplier systems.
+  \item[\textbf{PDF Extraction}] \textit{pdfplumber}~\cite{pdfplumber2024} opens the uploaded
+    PDF file and extracts both structured tables (preferred) and raw text page by page. This handles
+    digitally-generated procurement PDFs from supplier systems.
 
-  \item[\textbf{Rule-based Parser (\texttt{AIExtractor})}] The \texttt{AIExtractor} is a
-    deterministic parser using regular expressions. \textbf{It does not use any machine learning
-    or large language model.} Its name is historical. It is responsible for:
+  \item[\textbf{Excel Extraction}] \textit{openpyxl} opens the uploaded \textit{.xlsx} file in
+    read-only mode and iterates row by row, joining non-empty cell values into a single pipe-delimited
+    text string that is then fed to the same \textit{Extractor} parser.
+
+  \item[\textbf{Rule-based Parser (\textit{Extractor})}] The \textit{Extractor} is a
+    deterministic parser using regular expressions. It is responsible for:
     \begin{itemize}
       \item Detecting document title, reference, and supplier details
       \item Parsing article lines: designation, quantity, unit price, total price, unit
-      \item Normalizing units via a lookup dictionary
     \end{itemize}
 \end{description}
-
-\begin{warningbox}[Important Clarification on ``AIExtractor'']
-The component named \texttt{AIExtractor} in the import pipeline source code is \textbf{not} an
-artificial intelligence system. It is a deterministic, rule-based parser that relies exclusively
-on regular expressions. The name is a historical artifact of the codebase. All claims in this
-report about AI concern only the conversational assistant described in Chapter~5, which uses a
-genuine local LLM (Ollama + Mistral 7B).
-\end{warningbox}
 
 \subsection{Transform}
 
 The transformation stage covers three operations:
 
 \begin{itemize}
-  \item \textbf{Normalization} --- Designations are lowercased, trimmed, and stored as
-    \texttt{designation\_normalisee}. Unit strings are mapped to the standard vocabulary.
-  \item \textbf{Classification} --- The gestionnaire assigns \texttt{type\_detecte}
-    (\texttt{consommable} or \texttt{bien\_inventaire}), category, and sub-category to each
+  \item \textbf{Designation normalization} --- Raw designations are trimmed, leading and
+    trailing special characters are removed, repeated special characters are collapsed, and
+    the first letter is capitalized and the remainder is lowercased to produce a consistent
+    catalog format (\textit{normalize\_designation()} handles both PDF and Excel paths).
+    Model references or proper nouns preserved in supplier documents may be corrected
+    manually by the gestionnaire during the review step.
+  \item \textbf{Classification} --- The gestionnaire assigns \textit{type\_detecte}
+    (\textit{consommable} or \textit{bien\_inventaire}), category, and sub-category to each
     staging item.
-  \item \textbf{Enrichment} --- If an existing catalog entry matches the designation, the
-    staging item's \texttt{id\_ressource\_liee} field is set, pointing to the existing resource
-    rather than creating a duplicate.
 \end{itemize}
 
 \subsection{Load}
@@ -328,13 +229,18 @@ The loading stage (the ``commit'' operation) creates the following records for e
 staging item:
 
 \begin{itemize}
-  \item A new \texttt{Ressource} (or links to an existing one)
-  \item For consumables: a \texttt{Stock} record with the received quantity, or an increment
+  \item \textbf{Ressource resolution} --- \textit{\_find\_or\_create\_ressource()} first attempts
+    to match an existing catalog entry by designation; if none is found and the item is fully
+    classified, a new \textit{Ressource} is created. Unit normalization via
+    \textit{normalize\_unite\_mesure()} is also applied here as a safety net --- the primary
+    normalization already ran inside the Celery extraction task, but this ensures consistency
+    for any item that bypassed the task pipeline.
+  \item For consumables: a \textit{Stock} record with the received quantity, or an increment
     to an existing one
-  \item For inventory assets: one \texttt{InstanceRessource} per received unit, with an
-    auto-generated \texttt{INV-YYYY-XXXX} serial number
-  \item A \texttt{LotArticle} linking the procurement document to the resource
-  \item A \texttt{MouvementStock(type=entree)} for the immutable movement ledger
+  \item For inventory assets: one \textit{InstanceRessource} per received unit, with an
+    auto-generated \textit{INV-YYYY-XXXX} serial number
+  \item A \textit{LotArticle} linking the procurement document to the resource
+  \item A \textit{MouvementStock(type=entree)} for the immutable movement ledger
 \end{itemize}
 
 % ─────────────────────────────────────────────────────────────
@@ -344,26 +250,34 @@ staging item:
 
 \subsection{Conceptual Overview}
 
-The database schema is organized into seven Django applications~\cite{djangodocs2024}
-containing \textbf{30 concrete models} and 2 abstract base models. Table~\ref{tab:apps} summarizes the applications and their
+The database schema is organized into eight Django applications~\cite{djangodocs2024}
+containing \textbf{32 concrete models} and 2 abstract base models. Table~\ref{tab:apps} summarizes the applications and their
 model counts.
 
 \begin{table}[H]
 \centering
 \caption{Django application structure and model distribution}
 \label{tab:apps}
-\begin{tabular}{@{}L{3cm} L{4cm} L{6.5cm}@{}}
-\toprule
+\begin{tabular}{|L{3cm}|L{4cm}|L{6.5cm}|}
+\hline
 \textbf{Application} & \textbf{Models} & \textbf{Responsibility} \\
-\midrule
-\texttt{users}       & 9 models & Identity, RBAC, organizational hierarchy, suppliers \\
-\texttt{resources}   & 7 models & Catalog taxonomy, stock ledger, inventory instances, movement log \\
-\texttt{procurement} & 5 models & Purchase orders, import pipeline, staging, lots \\
-\texttt{requests}    & 2 models & Service demand lifecycle and line items \\
-\texttt{decharge}    & 3 models & Delivery note generation and signature workflow \\
-\texttt{returns}     & 1 model  & Material return processing \\
-\texttt{alerts}      & 3 models & Deadline alerts, in-app notifications, audit trail \\
-\bottomrule
+\hline
+users       & 11 models & Identity, RBAC (Role, Permission, RolePermission, TypeService), organizational hierarchy, suppliers \\
+\hline
+resources   & 7 models & Catalog taxonomy, stock ledger, inventory instances, movement log \\
+\hline
+procurement & 5 models & Purchase orders, import pipeline, staging, lots \\
+\hline
+requests    & 2 models & Service demand lifecycle and line items \\
+\hline
+decharge    & 3 models & Delivery note generation and signature workflow \\
+\hline
+returns     & 1 model  & Material return processing \\
+\hline
+alerts      & 3 models & Deadline alerts, in-app notifications, audit trail \\
+\hline
+reporting   & 0 models & Read-only aggregation views for dashboard KPIs, stock snapshots, procurement statistics, and consumption analytics \\
+\hline
 \end{tabular}
 \end{table}
 
@@ -372,276 +286,82 @@ model counts.
 Two abstract models provide consistent auditing fields across all concrete models:
 
 \begin{description}
-  \item[\texttt{TimestampedModel}] Adds \texttt{created\_at} (\texttt{auto\_now\_add}) and
-    \texttt{updated\_at} (\texttt{auto\_now}) to all inheriting models.
+  \item[\textit{TimestampedModel}] Adds \textit{created\_at} (\textit{auto\_now\_add}) and
+    \textit{updated\_at} (\textit{auto\_now}) to all inheriting models.
 
-  \item[\texttt{SoftDeleteModel}] Extends \texttt{TimestampedModel} with \texttt{actif}
-    (\texttt{BooleanField}, \texttt{db\_index}), \texttt{deleted\_at}, and
-    \texttt{deleted\_by}. The default manager (\texttt{ActiveManager}) filters
-    \texttt{actif=True} automatically, hiding deleted records from all standard queries without
+  \item[\textit{SoftDeleteModel}] Extends \textit{TimestampedModel} with \textit{actif}
+    (\textit{BooleanField}, \textit{db\_index}), \textit{deleted\_at}, and
+    \textit{deleted\_by}. The default manager (\textit{ActiveManager}) filters
+    \textit{actif=True} automatically, hiding deleted records from all standard queries without
     requiring table-level filtering.
 \end{description}
 
 \subsection{Key Design Decisions}
 
-\textbf{Why does \texttt{InstanceRessource} exist?}~\cite{fowler2003patterns}
+\textbf{Why does \textit{InstanceRessource} exist?}~\cite{fowler2003patterns}
 Physical inventory assets must be tracked individually --- they have unique serial numbers,
 physical locations, condition states, and a full lifecycle from acquisition to decommission. The
-\texttt{Ressource} table describes the \textit{model} of an item; \texttt{InstanceRessource}
+\textit{Ressource} table describes the \textit{model} of an item; \textit{InstanceRessource}
 describes a \textit{specific physical unit} of that model. This separation is the canonical
 asset-tracking pattern.
 
-\textbf{Why does \texttt{StagingItem} exist?}
+\textbf{Why does \textit{StagingItem} exist?}
 Procurement documents arrive from external suppliers with inconsistent formatting, terminology,
 and article classification. Rather than committing noisy data directly to the catalog, extracted
-rows are quarantined in \texttt{StagingItem}. A gestionnaire reviews and classifies each row
+rows are quarantined in \textit{StagingItem}. A gestionnaire reviews and classifies each row
 before it becomes part of the production catalog.
 
-\textbf{Why use \texttt{select\_for\_update()} for sequential numbering?}
-\texttt{Demande.numero} (DEM-YYYY-XXXX) and \texttt{Decharge.numero\_decharge} (DCH-YYYY-XXXX)
-are human-readable sequential identifiers. A simple \texttt{MAX(numero) + 1} approach would
-produce duplicates under concurrent writes. \texttt{select\_for\_update()} inside
-\texttt{transaction.atomic()} serializes the generation process in PostgreSQL.
+\textbf{Why use \textit{select\_for\_update()} for sequential numbering?}
+\textit{Demande.numero} (DEM-YYYY-XXXX) and \textit{Decharge.numero\_decharge} (DCH-YYYY-XXXX)
+are human-readable sequential identifiers. A simple \textit{MAX(numero) + 1} approach would
+produce duplicates under concurrent writes. \textit{select\_for\_update()} inside
+\textit{transaction.atomic()} serializes the generation process in PostgreSQL.
 
 \subsection{Core Entity Relationships}
 
-The relationships between the main entities across the resource and procurement domains are
-shown in Figure~\ref{fig:erd}.
+Figure~\ref{fig:erd_core} presents the core entity relationships across the main domains.
+The complete ERD covering all 32 models is provided in Figure~\ref{fig:erd_full}.
 
-% --- Full 7-domain ERD (landscape page) ---
 \begin{landscape}
 \begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  % Primary entity style
-  ent/.style={draw, rectangle, rounded corners=3pt,
-              minimum width=2.8cm, minimum height=0.65cm,
-              font=\scriptsize\bfseries, align=center,
-              line width=0.7pt},
-  % Weak / dependent entity style
-  wk/.style={ent, font=\scriptsize},
-  % Relationship arrow
-  rel/.style={-Stealth, thin},
-  % Cardinality label
-  card/.style={font=\tiny, inner sep=1pt},
-  node distance=1.1cm and 1.8cm,
-  >=Stealth,
-]
-
-% ══════════════════════════════════════════════════════════════
-%  DOMAIN 1 — USERS  (top-left)
-% ══════════════════════════════════════════════════════════════
-\node[ent, fill=purple!15, draw=purple!60!black, text=purple!70!black]
-      (role)       at ( 0, 14)  {Role};
-\node[ent, fill=purple!15, draw=purple!60!black, text=purple!70!black,
-      right=2.2cm of role]
-      (user)                    {Utilisateur};
-\node[ent, fill=purple!10, draw=purple!50!black, text=purple!70!black,
-      below=1.0cm of user]
-      (service)                 {Service};
-\node[ent, fill=purple!10, draw=purple!50!black, text=purple!70!black,
-      right=2.2cm of service]
-      (benef)                   {B\'{e}n\'{e}ficiaire};
-\node[wk,  fill=purple!6,  draw=purple!40!black, text=purple!70!black,
-      below=1.0cm of service]
-      (etab)                    {\'{E}tablissement};
-\node[wk,  fill=purple!6,  draw=purple!40!black, text=purple!70!black,
-      right=2.2cm of etab]
-      (bat)                     {B\^{a}timent};
-
-\draw[rel] (role)    -- (user)    node[card,above,midway] {1:N};
-\draw[rel] (user)    -- (service) node[card,right,midway] {N:1};
-\draw[rel] (service) -- (benef)   node[card,above,midway] {1:N};
-\draw[rel] (etab)    -- (bat)     node[card,above,midway] {1:N};
-\draw[rel] (bat)     -- (service) node[card,right,midway] {1:N};
-
-% ══════════════════════════════════════════════════════════════
-%  DOMAIN 2 — RESOURCES  (center)
-% ══════════════════════════════════════════════════════════════
-\node[ent, fill=uemfblue!15, draw=uemfblue, text=uemfblue]
-      (type)       at ( 9, 14)  {TypeArticle};
-\node[ent, fill=uemfblue!10, draw=uemfblue!80, text=uemfblue,
-      right=2.2cm of type]
-      (cat)                     {Cat\'{e}gorie};
-\node[ent, fill=uemfblue!10, draw=uemfblue!80, text=uemfblue,
-      right=2.2cm of cat]
-      (souscat)                 {SousCategorie};
-
-\node[ent, fill=uemfblue!20, draw=uemfblue, text=uemfblue,
-      below=1.4cm of cat]
-      (res)                     {Ressource};
-
-\node[wk,  fill=uemfblue!8,  draw=uemfblue!60, text=uemfblue,
-      below left=1.0cm and 0.6cm of res]
-      (stock)                   {Stock};
-\node[wk,  fill=uemfblue!8,  draw=uemfblue!60, text=uemfblue,
-      below=1.0cm of res]
-      (instance)                {InstanceRessource};
-\node[wk,  fill=uemfblue!8,  draw=uemfblue!60, text=uemfblue,
-      below right=1.0cm and 0.6cm of res]
-      (mouv)                    {MouvementStock};
-
-\draw[rel] (type)    -- (cat)      node[card,above,midway] {1:N};
-\draw[rel] (cat)     -- (souscat)  node[card,above,midway] {1:N};
-\draw[rel] (type)    -- (res)      node[card,right,midway] {1:N};
-\draw[rel] (souscat) -- (res)      node[card,right,midway] {N:1};
-\draw[rel] (res)     -- (stock)    node[card,left, midway] {1:1};
-\draw[rel] (res)     -- (instance) node[card,right,midway] {1:N};
-\draw[rel] (res)     -- (mouv)     node[card,right,midway] {1:N};
-\draw[rel] (service) -- (instance) node[card,above,midway] {1:N};
-
-% ══════════════════════════════════════════════════════════════
-%  DOMAIN 3 — PROCUREMENT  (top-right)
-% ══════════════════════════════════════════════════════════════
-\node[ent, fill=orange!20, draw=orange!70!black, text=orange!70!black]
-      (marche)     at (19, 14)  {MarcheBC};
-\node[wk,  fill=orange!10, draw=orange!60!black, text=orange!70!black,
-      below=1.0cm of marche]
-      (import)                  {ImportExcelBC};
-\node[wk,  fill=orange!10, draw=orange!60!black, text=orange!70!black,
-      below=1.0cm of import]
-      (staging)                 {StagingItem};
-\node[wk,  fill=orange!10, draw=orange!60!black, text=orange!70!black,
-      right=2.0cm of marche]
-      (etape)                   {MarcheEtape};
-\node[wk,  fill=orange!10, draw=orange!60!black, text=orange!70!black,
-      below=1.0cm of etape]
-      (lot)                     {LotArticle};
-
-\draw[rel] (marche) -- (import)  node[card,right,midway] {1:1};
-\draw[rel] (import) -- (staging) node[card,right,midway] {1:N};
-\draw[rel] (marche) -- (etape)   node[card,above,midway] {1:N};
-\draw[rel] (marche) -- (lot)     node[card,right,midway] {1:N};
-\draw[rel] (lot)    -- (res)     node[card,above,midway] {N:1};
-\draw[rel] (staging)-- (res)     node[card,above,midway,sloped] {N:1};
-
-% ══════════════════════════════════════════════════════════════
-%  DOMAIN 4 — REQUESTS  (bottom-left)
-% ══════════════════════════════════════════════════════════════
-\node[ent, fill=green!15, draw=green!60!black, text=green!60!black]
-      (demande)    at ( 2,  5)  {Demande};
-\node[wk,  fill=green!8,  draw=green!50!black, text=green!60!black,
-      right=2.0cm of demande]
-      (lgdem)                   {LigneDemande};
-
-\draw[rel] (demande) -- (lgdem)   node[card,above,midway] {1:N};
-\draw[rel] (lgdem)   -- (res)     node[card,above,midway,sloped] {N:1};
-\draw[rel] (user)    -- (demande) node[card,right,midway,sloped] {1:N};
-\draw[rel] (service) -- (demande) node[card,right,midway] {1:N};
-
-% ══════════════════════════════════════════════════════════════
-%  DOMAIN 5 — DECHARGE  (bottom-center)
-% ══════════════════════════════════════════════════════════════
-\node[ent, fill=uemfteal!20, draw=uemfteal, text=uemfteal!80!black]
-      (dech)       at ( 9,  5)  {Decharge};
-\node[wk,  fill=uemfteal!10, draw=uemfteal!80, text=uemfteal!80!black,
-      right=2.0cm of dech]
-      (lgdech)                  {LigneDecharge};
-\node[wk,  fill=uemfteal!10, draw=uemfteal!80, text=uemfteal!80!black,
-      below=1.0cm of dech]
-      (sign)                    {SignatureDecharge};
-
-\draw[rel] (demande) -- (dech)   node[card,above,midway] {1:1};
-\draw[rel] (dech)    -- (lgdech) node[card,above,midway] {1:N};
-\draw[rel] (dech)    -- (sign)   node[card,right,midway] {1:N};
-\draw[rel] (lgdech)  -- (res)    node[card,right,midway,sloped] {N:1};
-\draw[rel] (lgdech)  -- (instance) node[card,right,midway,sloped] {N:1};
-
-% ══════════════════════════════════════════════════════════════
-%  DOMAIN 6 — RETURNS  (bottom-right of center)
-% ══════════════════════════════════════════════════════════════
-\node[wk,  fill=red!10, draw=red!50!black, text=red!60!black]
-      (retour)     at (16,  5)  {RetourMateriel};
-
-\draw[rel] (lgdech) -- (retour)  node[card,above,midway,sloped] {1:N};
-\draw[rel] (retour) -- (instance)node[card,right,midway,sloped] {N:1};
-\draw[rel] (retour) -- (mouv)    node[card,right,midway,sloped] {1:N};
-
-% ══════════════════════════════════════════════════════════════
-%  DOMAIN 7 — ALERTS  (bottom-right)
-% ══════════════════════════════════════════════════════════════
-\node[wk,  fill=yellow!15, draw=yellow!60!black, text=yellow!50!black]
-      (notif)      at (20,  5)  {Notification};
-\node[wk,  fill=yellow!10, draw=yellow!50!black, text=yellow!50!black,
-      below=1.0cm of notif]
-      (audit)                   {JournalAudit};
-\node[wk,  fill=yellow!10, draw=yellow!50!black, text=yellow!50!black,
-      below=1.0cm of audit]
-      (alerte)                  {AlerteDelai};
-
-\draw[rel] (user)   -- (notif)  node[card,above,midway,sloped] {1:N};
-\draw[rel] (user)   -- (audit)  node[card,above,midway,sloped] {1:N};
-\draw[rel] (marche) -- (alerte) node[card,above,midway,sloped] {1:N};
-
-% ══════════════════════════════════════════════════════════════
-%  Domain background rectangles (drawn behind nodes)
-% ══════════════════════════════════════════════════════════════
-\begin{pgfonlayer}{background}
-  % Users
-  \fill[purple!4, rounded corners=8pt]
-        (-1.2,12.8) rectangle (6.8,15.2);
-  \node[font=\tiny\bfseries, color=purple!60!black] at (2.8,15.0)
-        {Users};
-
-  % Resources
-  \fill[uemfblue!4, rounded corners=8pt]
-        (7.8,10.8) rectangle (16.5,15.2);
-  \node[font=\tiny\bfseries, color=uemfblue] at (12.2,15.0)
-        {Resources};
-
-  % Procurement
-  \fill[orange!5, rounded corners=8pt]
-        (17.5,11.2) rectangle (24.0,15.2);
-  \node[font=\tiny\bfseries, color=orange!70!black] at (20.8,15.0)
-        {Procurement};
-
-  % Requests
-  \fill[green!4, rounded corners=8pt]
-        (0.8,3.8) rectangle (7.5,6.2);
-  \node[font=\tiny\bfseries, color=green!60!black] at (4.2,6.0)
-        {Requests};
-
-  % Decharge
-  \fill[uemfteal!4, rounded corners=8pt]
-        (7.8,3.0) rectangle (15.0,6.2);
-  \node[font=\tiny\bfseries, color=uemfteal!80!black] at (11.5,6.0)
-        {D\'{e}charge};
-
-  % Returns
-  \fill[red!4, rounded corners=8pt]
-        (14.8,3.8) rectangle (18.5,6.2);
-  \node[font=\tiny\bfseries, color=red!60!black] at (16.7,6.0)
-        {Returns};
-
-  % Alerts
-  \fill[yellow!8, rounded corners=8pt]
-        (18.8,3.0) rectangle (23.0,6.2);
-  \node[font=\tiny\bfseries, color=yellow!50!black] at (21.0,6.0)
-        {Alerts};
-\end{pgfonlayer}
-
-\end{tikzpicture}
-\caption{Full entity relationship diagram --- all 7 application domains (30 models)}
-\label{fig:erd}
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.95\linewidth]{figures/ERD_core.png}
+  \vspace{0.3cm}
+  \caption{Core entity relationship diagram --- main domains and key associations}
+  \label{fig:erd_core}
 \end{figure}
 \end{landscape}
+
+\begin{landscape}
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.95\linewidth]{figures/ERD_full.png}
+  \vspace{0.3cm}
+  \caption{Complete entity relationship diagram --- all 32 models across 8 applications}
+  \label{fig:erd_full}
+\end{figure}
+\end{landscape}
+
 
 \subsection{Resource Type Split}
 
 Every resource in the system is classified as one of two mutually exclusive types via
-\texttt{TypeArticle.nom\_categorie}:
+\textit{TypeArticle.nom\_categorie}:
 
 \begin{table}[H]
 \centering
 \caption{The fundamental resource type split and its tracking implications}
 \label{tab:resource-types}
-\begin{tabular}{@{}L{3.5cm} L{2.5cm} L{3.5cm} L{3.5cm}@{}}
-\toprule
+\begin{tabular}{|L{3.5cm}|L{2.5cm}|L{3.5cm}|L{3.5cm}|}
+\hline
 \textbf{Type} & \textbf{French term} & \textbf{Tracking model} & \textbf{Example items} \\
-\midrule
-\texttt{consommable}      & Consommable     & \texttt{Stock} (aggregate qty)        & Paper, ink cartridges, cleaning products \\
-\texttt{bien\_inventaire} & Bien Inventaire & \texttt{InstanceRessource} (per unit)  & Computers, projectors, lab equipment \\
-\bottomrule
+\hline
+\textit{consommable}      & Consommable     & \textit{Stock} (aggregate qty)        & Paper, ink cartridges, cleaning products \\
+\hline
+\textit{bien\_inventaire} & Bien Inventaire & \textit{InstanceRessource} (per unit)  & Computers, projectors, lab equipment \\
+\hline
 \end{tabular}
 \end{table}
 
@@ -655,64 +375,112 @@ Every resource in the system is classified as one of two mutually exclusive type
 The platform applies two complementary immutability patterns:
 
 \begin{itemize}
-  \item \textbf{Immutable movement ledger} --- \texttt{MouvementStock} records are never updated
+  \item \textbf{Immutable movement ledger} --- \textit{MouvementStock} records are never updated
     or deleted after creation~\cite{kleppmann2017designing}. Every stock change (entry, exit,
-    return, transfer, scrapping) produces a new ledger entry. Current stock quantities can always be reconstructed from the
-    ledger, making it the single source of truth for stock history.
+    return, transfer, scrapping) produces a new ledger entry. Current stock quantities can always
+    be reconstructed from the ledger, making it the single source of truth for stock history.
+    Each record also carries a \textit{source} generic foreign key that links the movement to its
+    originating business object (for example a \textit{Decharge} or a \textit{LotArticle}), making
+    every quantity change traceable to its business cause.
 
-  \item \textbf{Append-only audit trail} --- The \texttt{JournalAudit} table is populated by
-    the \texttt{AuditMiddleware} on every HTTP write request. No API endpoint exposes a
-    \texttt{DELETE} method on audit records. Old/new value diffs are stored as
-    \texttt{JSONField}, providing a complete diff history for every entity change.
+  \item \textbf{Structured audit trail} --- Every write operation in the platform
+    (\textit{POST}, \textit{PUT}, \textit{PATCH}, \textit{DELETE}) is automatically logged to the
+    append-only \textit{JournalAudit} table by the \textit{AuditMiddleware}. Each record captures
+    who performed the action (authenticated user and IP address), what was changed (HTTP method
+    and endpoint path), which specific record was affected (target model and primary key via
+    Django's \textit{ContentType} framework), and what changed (the complete before-state in
+    \textit{ancienne\_valeur} and the after-state in \textit{nouvelle\_valeur} as JSON). No
+    endpoint exposes a \textit{DELETE} method on audit records, making the trail permanently
+    append-only. The logging runs in a background daemon thread and adds no latency to the
+    request cycle.
 \end{itemize}
 
 \subsection{Transactional Safety}
 
-Sequential number generation for \texttt{Demande} (DEM-YYYY-XXXX) and \texttt{Decharge}
-(DCH-YYYY-XXXX) uses \texttt{select\_for\_update()} inside \texttt{transaction.atomic()} to
-prevent race conditions under concurrent requests:
+The platform auto-generates sequential reference numbers for two models:
+\textit{DEM-YYYY-XXXX} for demands and \textit{DCH-YYYY-XXXX} for d\'{e}charges.
+To prevent two concurrent requests from receiving the same number, both models use
+\textit{select\_for\_update()} inside \textit{transaction.atomic()} --- PostgreSQL locks
+the relevant rows while the number is calculated and the record is saved, making the
+entire operation indivisible.
 
 \begin{lstlisting}[language=Python, caption={Race-condition-safe sequential numbering}]
 with transaction.atomic():
-    last = Demande.objects.select_for_update() \
-           .filter(numero__startswith=f"DEM-{year}-") \
+    last = Demande.objects.select_for_update()\
+           .filter(numero__startswith=f"DEM-{year}-")\
            .order_by('-numero').first()
-    seq = int(last.numero.split('-')[-1]) + 1 if last else 1
+    seq = int(last.numero.split('-')[-1]) + 1 \
+          if last else 1
     self.numero = f"DEM-{year}-{seq:04d}"
+    super().save(*args, **kwargs)
 \end{lstlisting}
+
+The \textit{Decharge} model applies the same pattern with a \textit{DCH-} prefix.
 
 \subsection{Database Constraints}
 
-Critical business rules are enforced at two layers: the Django application layer (via
-\texttt{clean()} model methods) and the PostgreSQL database layer (via
-\texttt{CheckConstraint}). This double enforcement ensures integrity even when data enters the
-database through non-Django paths (e.g., direct SQL migrations or admin operations).
+Business rules in the platform are enforced at two levels simultaneously. The first is the
+Django application layer: every model defines a \textit{clean()} method that validates data
+before it is saved through the normal application flow. The second is the PostgreSQL database
+layer: \textit{CheckConstraint} rules are embedded directly in the database schema and fire on
+every INSERT or UPDATE, regardless of where the data comes from. This means that even if data
+enters through a migration script, a management command, or a direct admin operation,
+bypassing Django entirely, the database will still reject any value that violates a business
+rule.
 
+\begingroup
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.3}
 \begin{table}[H]
 \centering
+\small
 \caption{Key database and application-layer integrity constraints}
 \label{tab:constraints}
-\begin{tabular}{@{}L{4.5cm} L{8cm}@{}}
-\toprule
-\textbf{Constraint} & \textbf{Rule enforced} \\
-\midrule
-Stock qty non-negative          & \texttt{quantite\_disponible >= 0} \\
-Stock reservation bound         & \texttt{quantite\_reservee <= quantite\_disponible} \\
-LigneDecharge type consistency  & \texttt{bien\_inventaire} lines must have \texttt{id\_instance\_ressource}; consumable lines must not \\
-One Decharge per Demande        & \texttt{OneToOneField} on \texttt{Decharge.id\_demande} \\
-Unique inventory numbers        & \texttt{unique=True} on \texttt{InstanceRessource.numero\_inventaire} \\
-Stock on consumable only        & \texttt{clean()} raises \texttt{ValidationError} for \texttt{bien\_inventaire} resources \\
-\bottomrule
+\begin{tabular}{|>{\raggedright\arraybackslash}m{3.5cm}|>{\raggedright\arraybackslash}m{7.5cm}|>{\raggedright\arraybackslash}m{1.8cm}|}
+\hline
+\textbf{Constraint} & \textbf{Rule enforced} & \textbf{Layer} \\
+\hline
+Stock qty non-negative         & \texttt{quantite\_disponible >= 0}                                                                                         & DB            \\
+\hline
+Stock reservation bound        & \texttt{quantite\_reservee <= quantite\_disponible}                                                                        & DB            \\
+\hline
+\texttt{LigneDecharge} type consistency & \texttt{bien\_inventaire} lines must have \texttt{id\_instance\_ressource}; consumable lines must not                     & DB + App      \\
+\hline
+One \texttt{Decharge} per \texttt{Demande}       & \texttt{OneToOneField} on \texttt{Decharge.id\_demande}                                                                    & DB            \\
+\hline
+Unique \texttt{InstanceRessource} numbers       & \texttt{unique=True} on \texttt{InstanceRessource.numero\_inventaire}                                                      & DB            \\
+\hline
+Unique \texttt{Decharge} reference      & \texttt{unique=True} on \texttt{Decharge.numero\_decharge}                                                                 & DB            \\
+\hline
+\texttt{Stock} on consumable only       & \texttt{Stock.clean()} raises \texttt{ValidationError} if resource is \texttt{bien\_inventaire}                            & App           \\
+\hline
+\texttt{InstanceRessource} on bien inventaire only & \texttt{InstanceRessource.clean()} raises \texttt{ValidationError} if resource is \texttt{consommable}         & App           \\
+\hline
 \end{tabular}
 \end{table}
+\endgroup
 
 \subsection{Soft Delete}
 
-Six models (\texttt{Ressource}, \texttt{Categorie}, \texttt{SousCategorie}, \texttt{Service},
-\texttt{Beneficiaire}, \texttt{MarcheBC}) use soft delete via \texttt{SoftDeleteModel}.
-Deleting a record sets \texttt{actif=False} and \texttt{deleted\_at} rather than removing the
-row from the database. This preserves historical data referenced by movement logs, audit
-records, and delivery receipts, while hiding deleted records from the default query manager.
+When a record is deleted in most systems it disappears permanently from the database. The
+FMPDF platform uses a different approach called \textbf{soft delete}: instead of removing the
+row, the system simply marks it as inactive by setting \textit{actif=False} and recording the
+deletion timestamp (\textit{deleted\_at}) and the user who deleted it (\textit{deleted\_by}).
+The row remains in the database, invisible to normal queries but fully intact.
+
+Six models use this mechanism --- \textit{Ressource}, \textit{Categorie},
+\textit{SousCategorie}, \textit{Service}, \textit{Beneficiaire}, and \textit{MarcheBC} --- via
+the shared \textit{SoftDeleteModel} abstract base. This is important because these models are
+referenced by historical records such as movement logs, audit entries, and delivery receipts.
+Hard-deleting them would break those references; soft-deleting them hides them from the
+interface while keeping the history intact.
+
+Two managers control visibility. The default \textit{ActiveManager} automatically filters
+\textit{actif=True}, so deleted records never appear in normal queries. A second manager,
+\textit{all\_objects}, bypasses this filter and exposes all records including soft-deleted
+ones, used exclusively by admin and audit views. Finally, both single-record deletion
+(\textit{instance.delete()}) and bulk deletion (\textit{queryset.delete()}) are overridden to
+ensure no code path can accidentally perform a hard \texttt{DELETE}.
 
 % ─────────────────────────────────────────────────────────────
 \section{System Architecture}
@@ -721,41 +489,92 @@ records, and delivery receipts, while hiding deleted records from the default qu
 
 \subsection{Docker Compose Topology}
 
-The platform is deployed as six Docker containers~\cite{docker2024} on a shared bridge network:
+The platform is fully containerized using Docker Compose~\cite{docker2024}, isolating each
+service in its own container while sharing a common bridge network. This ensures reproducible
+deployments across development and production environments. The six containers are:
 
 \begin{table}[H]
 \centering
 \caption{Docker Compose service topology}
 \label{tab:docker}
-\begin{tabular}{@{}L{3cm} L{3.5cm} L{1.5cm} L{5.5cm}@{}}
-\toprule
+\begin{tabular}{|L{3cm}|L{3.5cm}|L{1.5cm}|L{5.5cm}|}
+\hline
 \textbf{Container} & \textbf{Image} & \textbf{Port} & \textbf{Role} \\
-\midrule
-\texttt{db}             & postgres:15-alpine   & 5432 & Primary relational store \\
-\texttt{redis}          & redis:7-alpine       & 6379 & Celery broker and result backend \\
-\texttt{backend}        & ./backend/Dockerfile & 8000 & Django API server \\
-\texttt{frontend}       & ./frontend/Dockerfile& 5173 & Vite dev server (React) \\
-\texttt{celery\_worker} & ./backend/Dockerfile & ---  & Async task worker (queues: ocr, pdf, alerts) \\
-\texttt{celery\_beat}   & ./backend/Dockerfile & ---  & Periodic task scheduler \\
-\bottomrule
+\hline
+\textit{db}             & postgres:15-alpine    & 5432 & Primary relational store \\
+\hline
+\textit{redis}          & redis:7-alpine        & 6379 & Celery broker and result backend \\
+\hline
+\textit{backend}        & ./backend/Dockerfile  & 8000 & Django API server \\
+\hline
+\textit{frontend}       & ./frontend/Dockerfile & 5173 & Vite dev server (React) \\
+\hline
+\textit{celery\_worker} & ./backend/Dockerfile  & ---  & Async task worker (queues: ocr, pdf, alerts) \\
+\hline
+\textit{celery\_beat}   & ./backend/Dockerfile  & ---  & Periodic task scheduler \\
+\hline
 \end{tabular}
 \end{table}
+
+Beyond the service list, three architectural decisions shape how the containers interact at runtime.
+
+First, \textit{backend}, \textit{celery\_worker}, and \textit{celery\_beat} all mount a shared
+named volume \textit{media\_data} at \textit{/app/media}. This is required for PDF generation:
+when a Celery worker generates a d\'{e}charge PDF it writes to this volume, and the Django
+backend can immediately serve it to the frontend without any inter-container file transfer.
+
+Second, \textit{celery\_beat} uses \textit{django\_celery\_beat.schedulers:DatabaseScheduler},
+which stores periodic task schedules in PostgreSQL rather than a static file. This means
+schedules can be created and modified at runtime through the Django admin without restarting
+any container.
+
+Third, the \textit{db} service exposes a \textit{pg\_isready} healthcheck, and both
+\textit{backend} and \textit{celery\_worker} declare \textit{condition: service\_healthy} on
+their \textit{db} dependency. The full startup chain is:
+\textit{db} (healthy) $\rightarrow$ \textit{redis} $\rightarrow$ \textit{backend}
+$\rightarrow$ \textit{celery\_worker} $\rightarrow$ \textit{celery\_beat}, preventing any
+worker from attempting a database connection before PostgreSQL is ready. This prevents a
+common failure mode where a worker tries to run database migrations or query models before
+PostgreSQL has finished initializing.
 
 \subsection{Inter-Layer Communication}
 
 \begin{itemize}
-  \item \textbf{Frontend $\rightarrow$ Backend}: Axios HTTP with JSON payloads to
-    \texttt{http://localhost:8000/api/}. All protected endpoints require
-    \texttt{Authorization: Bearer <access\_token>}.
-  \item \textbf{Backend $\rightarrow$ Database}: Django ORM over \texttt{psycopg2} to
+  \item \textbf{Frontend $\rightarrow$ Backend}:
+    The React frontend communicates with Django exclusively through a Vite proxy --- all
+    \textit{/api/} and \textit{/media/} requests are forwarded to \textit{http://localhost:8000}
+    so the frontend never hardcodes a backend address. Every protected request attaches
+    a JWT token via an Axios request interceptor. A response interceptor handles token expiry
+    silently: if a 401 is received, the client pauses all concurrent requests, obtains a
+    new token via \textit{/auth/refresh/}, retries the queued requests, and redirects
+    to login only if the refresh itself fails.
+
+  \item \textbf{Backend $\rightarrow$ Database}: Django ORM over \textit{psycopg2} to
     PostgreSQL 15.
-  \item \textbf{Backend $\rightarrow$ Redis}: Celery task dispatch via
-    \texttt{redis://redis:6379/0}.
+
+  \item \textbf{Backend $\rightarrow$ Redis}: Celery task dispatch uses
+    \textit{redis://redis:6379/0} as the broker. Task results are stored in a separate Redis
+    logical database at \textit{redis://redis:6379/1}, keeping broker traffic and result
+    storage isolated.
+
   \item \textbf{Celery Worker $\rightarrow$ Database}: Direct Django ORM access (same
-    codebase, separate process).
+    codebase, separate process). The \textit{/media} proxy also serves generated PDF files:
+    the worker writes décharge PDFs to the shared \textit{media\_data} volume, Django serves
+    them at \textit{/media/\ldots}, and Vite forwards the request transparently to the
+    frontend.
+
   \item \textbf{AuditMiddleware $\rightarrow$ Database}: Fire-and-forget daemon thread writing
-    to \texttt{JournalAudit} on every mutating HTTP request.
+    to \textit{JournalAudit} on every mutating HTTP request.
 \end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/Communication.png}
+  \vspace{0.3cm}
+  \caption{Inter-layer communication diagram --- runtime data flows between platform components}
+  \label{fig:communication}
+\end{figure}
 
 % ─────────────────────────────────────────────────────────────
 \section{Chapter Summary}
@@ -765,8 +584,8 @@ The platform is deployed as six Docker containers~\cite{docker2024} on a shared 
 This chapter presented the complete data engineering architecture of the FMPDF platform. The
 functional analysis identified five main business processes. The data flow analysis described
 the seven-stage pipeline from document upload to analytics. The ETL architecture was detailed
-with a clear distinction between rule-based extraction (the \texttt{AIExtractor}) and genuine AI
-features. The database design across 30 models in seven applications was presented, with key
+with a clear distinction between rule-based extraction (the \textit{Extractor}) and model-based
+normalization features. The database design across 32 models in eight applications was presented, with key
 design decisions explained. Data governance mechanisms --- immutability, append-only audit,
 transactional safety, and soft delete --- were described and justified.
 
