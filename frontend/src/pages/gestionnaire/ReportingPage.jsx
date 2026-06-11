@@ -40,6 +40,11 @@ import {
   Target,
   Users,
   Percent,
+  Truck,
+  Edit,
+  RotateCcw,
+  Wrench,
+  RefreshCw,
 } from 'lucide-react';
 
 import {
@@ -48,6 +53,8 @@ import {
   getStatistiquesDemandes,
   getStockInstantane,
   getStockPeriodique,
+  getStatistiquesDecharges,
+  getStatistiquesRetours,
 } from '../../api/reporting';
 import { getRessources } from '../../api/resources';
 import { getLots, getMarches } from '../../api/procurement';
@@ -56,6 +63,8 @@ const STALE_TIME = 30_000;
 
 const TABS = [
   { key: 'demandes', label: 'Statistiques Demandes', accent: '#e85d04', soft: '#fff7ed' },
+  { key: 'decharges', label: 'Décharges & Signatures', accent: '#6366f1', soft: '#eef2ff' },
+  { key: 'retours', label: 'Retours Matériel', accent: '#db2777', soft: '#fdf2f8' },
   { key: 'stock',  label: 'État du Stock',        accent: '#0C447C', soft: '#E6F1FB' },
   { key: 'bilan',  label: 'Bilan Annuel',          accent: '#7c3aed', soft: '#f5f3ff' },
   { key: 'achats', label: 'Statistiques Achats',   accent: '#0d9488', soft: '#f0fdfa' },
@@ -304,6 +313,14 @@ export default function ReportingPage() {
   const [demandesService, setDemandesService] = useState('');
   const [demandesUrgence, setDemandesUrgence] = useState('');
 
+  // ── Décharges filters ─────────────────────────────────────────────────────
+  const [dechargesYear, setDechargesYear] = useState(currentYear);
+  const [dechargesService, setDechargesService] = useState('');
+
+  // ── Retours filters ───────────────────────────────────────────────────────
+  const [retoursYear, setRetoursYear] = useState(currentYear);
+  const [retoursService, setRetoursService] = useState('');
+
   // ── queries ────────────────────────────────────────────────────────────────
   const stockInstantaneQuery = useQuery({
     queryKey: ['reporting', 'stock', 'instantane'],
@@ -361,6 +378,28 @@ export default function ReportingPage() {
       ...(demandesUrgence ? { urgence: demandesUrgence } : {}),
     }),
     enabled: mainTab === 'demandes',
+    staleTime: STALE_TIME,
+  });
+
+  // ── Décharges query ───────────────────────────────────────────────────────
+  const dechargesStatsQuery = useQuery({
+    queryKey: ['reporting', 'statistiques-decharges', dechargesYear, dechargesService],
+    queryFn: () => getStatistiquesDecharges({
+      annee: dechargesYear,
+      ...(dechargesService ? { service: dechargesService } : {}),
+    }),
+    enabled: mainTab === 'decharges',
+    staleTime: STALE_TIME,
+  });
+
+  // ── Retours query ─────────────────────────────────────────────────────────
+  const retoursStatsQuery = useQuery({
+    queryKey: ['reporting', 'statistiques-retours', retoursYear, retoursService],
+    queryFn: () => getStatistiquesRetours({
+      annee: retoursYear,
+      ...(retoursService ? { service: retoursService } : {}),
+    }),
+    enabled: mainTab === 'retours',
     staleTime: STALE_TIME,
   });
 
@@ -491,6 +530,91 @@ export default function ReportingPage() {
     name: URGENCE_LABELS[u.urgence] || u.urgence,
     value: u.count,
     urgence: u.urgence,
+  })).filter((d) => d.value > 0);
+
+  // ── Décharges derived data ────────────────────────────────────────────────
+  const dechargesData = dechargesStatsQuery.data?.data || {};
+  const dechargesKpis = dechargesData.kpis || {};
+  const dechargesEvolution = (dechargesData.evolutionMensuelle || dechargesData.evolution_mensuelle || []).map((m) => ({
+    mois: m.mois,
+    generee: Number(m.generee ?? 0),
+    en_attente_signature: Number(m.enAttenteSignature ?? m.en_attente_signature ?? 0),
+    signee: Number(m.signee ?? 0),
+    livree: Number(m.livree ?? 0),
+  }));
+  const dechargesDelaiEvolution = (dechargesData.delaiEvolution || dechargesData.delai_evolution || []).map((d) => ({
+    mois: d.mois,
+    delai: Number(d.delai ?? 0),
+  }));
+  const dechargesParService = (dechargesData.parService || dechargesData.par_service || []).map((s) => ({
+    nom_service: s.nomService ?? s.nom_service,
+    total: Number(s.total ?? 0),
+  }));
+  const dechargesRepartitionLignes = (dechargesData.repartitionLignes || dechargesData.repartition_lignes || []).map((l) => ({
+    type_ligne: l.typeLigne ?? l.type_ligne,
+    total: Number(l.total ?? l.quantiteTotale ?? l.quantite_totale ?? 0),
+  }));
+  const dechargesPipeline = dechargesData.pipeline || [];
+  const dechargesServicesList = dechargesData.services || [];
+
+  const dechargesTypePieData = dechargesRepartitionLignes.map((l) => ({
+    name: l.type_ligne === 'bien_inventaire' ? 'Biens Inventaire' : 'Consommables',
+    value: Number(l.total || 0),
+  })).filter((d) => d.value > 0);
+
+  // ── Retours derived data ──────────────────────────────────────────────────
+  const retoursData = retoursStatsQuery.data?.data || {};
+  const retoursKpis = retoursData.kpis || {};
+  const retoursEvolution = (retoursData.evolutionMensuelle || retoursData.evolution_mensuelle || []).map((r) => ({
+    mois: r.mois,
+    total: Number(r.total ?? 0),
+  }));
+  const retoursRepartitionMotif = (retoursData.repartitionMotif || retoursData.repartition_motif || []).map((m) => ({
+    motif_retour: m.motifRetour ?? m.motif_retour,
+    count: Number(m.count ?? 0),
+  }));
+  const retoursRepartitionDecision = (retoursData.repartitionDecision || retoursData.repartition_decision || []).map((d) => ({
+    decision: d.decision,
+    count: Number(d.count ?? 0),
+  }));
+  const retoursTopRessources = (retoursData.topRessources || retoursData.top_ressources || []).map((r) => ({
+    designation: r.designation,
+    total: Number(r.total ?? 0),
+  }));
+  const retoursServicesList = retoursData.services || [];
+
+  // Motif Labels Mapping
+  const MOTIF_LABELS = {
+    panne: 'Panne',
+    inutilise: 'Inutilisé',
+    endommage: 'Endommagé',
+    autre: 'Autre',
+  };
+  const motifPieData = retoursRepartitionMotif.map((m) => ({
+    name: MOTIF_LABELS[m.motif_retour] || m.motif_retour,
+    value: Number(m.count || 0),
+    motif: m.motif_retour,
+  })).filter((d) => d.value > 0);
+
+  // Decision Labels Mapping
+  const DECISION_LABELS = {
+    hors_service: 'Hors Service',
+    en_stock: 'Remis en Stock',
+    repare: 'Réparé',
+    debarras: 'Débarras',
+    reaffecte: 'Réaffecté',
+  };
+  const DECISION_COLORS = {
+    hors_service: '#ef4444',
+    en_stock: '#10b981',
+    repare: '#f59e0b',
+    debarras: '#6b7280',
+    reaffecte: '#3b82f6',
+  };
+  const decisionPieData = retoursRepartitionDecision.map((d) => ({
+    name: DECISION_LABELS[d.decision] || d.decision,
+    value: Number(d.count || 0),
+    decision: d.decision,
   })).filter((d) => d.value > 0);
 
   const ressources = ressourcesQuery.data?.data || [];
@@ -765,6 +889,382 @@ export default function ReportingPage() {
         </div>
       )}
 
+      {/* ══════════════════════ ANALYTICS DÉCHARGES & SIGNATURES ════════════ */}
+      {mainTab === 'decharges' && (
+        <div style={contentGrid}>
+          {/* ── Filters ──────────────────────────────────────────────────── */}
+          <SectionShell title="Filtres">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+              <FieldLabel label="Année">
+                <input type="number" style={{ ...inputStyle, width: 110 }}
+                  value={dechargesYear}
+                  onChange={(e) => setDechargesYear(Number(e.target.value || currentYear))} />
+              </FieldLabel>
+              <FieldLabel label="Service">
+                <select style={{ ...inputStyle, minWidth: 200 }}
+                  value={dechargesService}
+                  onChange={(e) => setDechargesService(e.target.value)}>
+                  <option value="">Tous les services</option>
+                  {dechargesServicesList.map((s) => (
+                    <option key={s.idService ?? s.id_service} value={s.idService ?? s.id_service}>
+                      {s.nomService ?? s.nom_service}
+                    </option>
+                  ))}
+                </select>
+              </FieldLabel>
+              {dechargesService && (
+                <button type="button"
+                  style={{ ...primaryBtnStyle, background: '#f1f5f9', color: '#334155', border: '1px solid #dbe4ee' }}
+                  onClick={() => setDechargesService('')}>
+                  Réinitialiser
+                </button>
+              )}
+            </div>
+          </SectionShell>
+
+          {/* ── Hero KPIs (gradient cards) ────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 14 }}>
+            <GlowKpiCard
+              label="Total Décharges"
+              value={dechargesKpis.total || 0}
+              icon={FileText}
+              gradient="linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #818cf8 100%)"
+              unit={`Année ${dechargesData.annee || dechargesYear}`}
+            />
+            <GlowKpiCard
+              label="En attente signature"
+              value={dechargesKpis.en_attente_signature ?? dechargesKpis.enAttenteSignature ?? 0}
+              icon={Edit}
+              gradient="linear-gradient(135deg, #d97706 0%, #f59e0b 50%, #fbbf24 100%)"
+              unit="décharges"
+            />
+            <GlowKpiCard
+              label="Livrées ce mois"
+              value={dechargesKpis.livrees_ce_mois ?? dechargesKpis.livreesCeMois ?? 0}
+              icon={Truck}
+              gradient="linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%)"
+              unit="décharges"
+            />
+            <GlowKpiCard
+              label="Délai moyen de signature"
+              value={dechargesKpis.delai_moyen ?? dechargesKpis.delaiMoyen ?? '—'}
+              icon={Timer}
+              gradient="linear-gradient(135deg, #7c3aed 0%, #8b5cf6 50%, #a78bfa 100%)"
+              suffix={(dechargesKpis.delai_moyen ?? dechargesKpis.delaiMoyen) != null ? ' j' : ''}
+            />
+          </div>
+
+          {/* ── Monthly Flow + Pie Chart ──────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
+            <SectionShell title={`Flux de décharges par mois — ${dechargesData.annee || dechargesYear}`}>
+              {dechargesEvolution.length === 0
+                ? <div style={emptyChartStyle}>Aucune décharge pour cette année.</div>
+                : (
+                  <div style={{ width: '100%', height: 300 }}>
+                    <ResponsiveContainer>
+                      <BarChart data={dechargesEvolution} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                        <XAxis dataKey="mois" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                        <Tooltip content={<ChartTooltip />} />
+                        <Legend wrapperStyle={{ fontSize: 12 }} />
+                        <Bar dataKey="generee" name="Générées" stackId="a" fill="#94a3b8" />
+                        <Bar dataKey="en_attente_signature" name="En attente signature" stackId="a" fill="#f59e0b" />
+                        <Bar dataKey="signee" name="Signées" stackId="a" fill="#3b82f6" />
+                        <Bar dataKey="livree" name="Livrées" stackId="a" fill="#10b981" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+            </SectionShell>
+
+            <SectionShell title="Répartition Consommable vs Bien Inventaire">
+              {dechargesTypePieData.length === 0
+                ? <div style={emptyChartStyle}>Aucune donnée.</div>
+                : (
+                  <div style={{ width: '100%', height: 300 }}>
+                    <ResponsiveContainer>
+                      <PieChart>
+                        <Pie data={dechargesTypePieData} dataKey="value" nameKey="name"
+                          cx="50%" cy="45%" outerRadius={85} innerRadius={45}
+                          paddingAngle={4} cornerRadius={4}>
+                          <Cell fill="#0C447C" />
+                          <Cell fill="#7c3aed" />
+                        </Pie>
+                        <Tooltip content={<ChartTooltip />} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+            </SectionShell>
+          </div>
+
+          {/* ── Signature Delay + Pipeline ────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 14 }}>
+            <SectionShell title="Délai moyen de signature par mois (jours)">
+              {dechargesDelaiEvolution.length === 0
+                ? <div style={emptyChartStyle}>Aucune décharge signée pour cette période.</div>
+                : (
+                  <div style={{ width: '100%', height: 280 }}>
+                    <ResponsiveContainer>
+                      <AreaChart data={dechargesDelaiEvolution} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+                        <defs>
+                          <linearGradient id="gDelai" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.2} />
+                            <stop offset="95%" stopColor="#7c3aed" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                        <XAxis dataKey="mois" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                        <Tooltip content={<ChartTooltip />} />
+                        <Area type="monotone" dataKey="delai" name="Délai moyen (jours)" stroke="#7c3aed" strokeWidth={2.5} fill="url(#gDelai)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+            </SectionShell>
+
+            <SectionShell title="Pipeline Décharges">
+              {dechargesPipeline.length === 0
+                ? <div style={emptyChartStyle}>Aucune donnée.</div>
+                : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '10px 0' }}>
+                    {dechargesPipeline.map((p, index) => {
+                      const totalVal = dechargesPipeline[0]?.count || 1;
+                      const pct = totalVal > 0 ? Math.round((p.count / totalVal) * 100) : 0;
+                      const stageColors = ['#6366f1', '#3b82f6', '#10b981'];
+                      const stageBg = ['#eef2ff', '#eff6ff', '#ecfdf5'];
+                      return (
+                        <div key={p.stage} style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                          <div style={{
+                            width: 38, height: 38, borderRadius: '50%',
+                            background: stageBg[index], color: stageColors[index],
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            fontWeight: 800, fontSize: 14, border: `2px solid ${stageColors[index]}40`
+                          }}>
+                            {index + 1}
+                          </div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                              <span style={{ fontSize: 13, fontWeight: 700, color: '#334155' }}>{p.stage}</span>
+                              <span style={{ fontSize: 13, fontWeight: 800, color: stageColors[index] }}>
+                                {p.count} <span style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>({pct}%)</span>
+                              </span>
+                            </div>
+                            <ProgressBar value={p.count} max={totalVal} color={stageColors[index]} height={8} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+            </SectionShell>
+          </div>
+
+          {/* ── Service Volume (Horizontal Bar Chart) ─────────────────────── */}
+          <SectionShell title="Volume de décharges par service destinataire">
+            {dechargesParService.length === 0
+              ? <div style={emptyChartStyle}>Aucune donnée.</div>
+              : (
+                <div style={{ width: '100%', height: 300 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={dechargesParService} layout="vertical" margin={{ top: 8, right: 16, bottom: 0, left: 10 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                      <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                      <YAxis type="category" dataKey="nom_service" tick={{ fontSize: 11, fill: '#475569', fontWeight: 600 }} width={120} axisLine={false} tickLine={false} />
+                      <Tooltip content={<ChartTooltip />} />
+                      <Bar dataKey="total" name="Volume" fill="#6366f1" radius={[0, 4, 4, 0]} barSize={16} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+          </SectionShell>
+        </div>
+      )}
+
+      {/* ══════════════════════ ANALYTICS RETOURS MATÉRIEL ══════════════════ */}
+      {mainTab === 'retours' && (
+        <div style={contentGrid}>
+          {/* ── Filters ──────────────────────────────────────────────────── */}
+          <SectionShell title="Filtres">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+              <FieldLabel label="Année">
+                <input type="number" style={{ ...inputStyle, width: 110 }}
+                  value={retoursYear}
+                  onChange={(e) => setRetoursYear(Number(e.target.value || currentYear))} />
+              </FieldLabel>
+              <FieldLabel label="Service">
+                <select style={{ ...inputStyle, minWidth: 200 }}
+                  value={retoursService}
+                  onChange={(e) => setRetoursService(e.target.value)}>
+                  <option value="">Tous les services</option>
+                  {retoursServicesList.map((s) => (
+                    <option key={s.idService ?? s.id_service} value={s.idService ?? s.id_service}>
+                      {s.nomService ?? s.nom_service}
+                    </option>
+                  ))}
+                </select>
+              </FieldLabel>
+              {retoursService && (
+                <button type="button"
+                  style={{ ...primaryBtnStyle, background: '#f1f5f9', color: '#334155', border: '1px solid #dbe4ee' }}
+                  onClick={() => setRetoursService('')}>
+                  Réinitialiser
+                </button>
+              )}
+            </div>
+          </SectionShell>
+
+          {/* ── Hero KPIs (gradient cards) ────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 14 }}>
+            <GlowKpiCard
+              label="Total Retours (ce mois)"
+              value={retoursKpis.total_ce_mois ?? retoursKpis.totalCeMois ?? 0}
+              icon={RotateCcw}
+              gradient="linear-gradient(135deg, #db2777 0%, #ec4899 50%, #f472b6 100%)"
+              unit={`Année ${retoursData.annee || retoursYear}`}
+            />
+            <GlowKpiCard
+              label="Retours en attente"
+              value={retoursKpis.en_attente ?? retoursKpis.enAttente ?? 0}
+              icon={Clock}
+              gradient="linear-gradient(135deg, #d97706 0%, #f59e0b 50%, #fbbf24 100%)"
+              unit="retours"
+            />
+            <GlowKpiCard
+              label="Taux de réparation"
+              value={retoursKpis.taux_reparation ?? retoursKpis.tauxReparation ?? 0}
+              icon={Wrench}
+              gradient="linear-gradient(135deg, #7c3aed 0%, #8b5cf6 50%, #a78bfa 100%)"
+              suffix="%"
+            />
+            <GlowKpiCard
+              label="Taux de réutilisation"
+              value={retoursKpis.taux_reutilisation ?? retoursKpis.tauxReutilisation ?? 0}
+              icon={RefreshCw}
+              gradient="linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%)"
+              suffix="%"
+            />
+          </div>
+
+          {/* ── Monthly Volume + Pie Motif ────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 14 }}>
+            <SectionShell title={`Volume de retours par mois — ${retoursData.annee || retoursYear}`}>
+              {retoursEvolution.length === 0
+                ? <div style={emptyChartStyle}>Aucun retour pour cette année.</div>
+                : (
+                  <div style={{ width: '100%', height: 300 }}>
+                    <ResponsiveContainer>
+                      <BarChart data={retoursEvolution} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                        <XAxis dataKey="mois" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                        <Tooltip content={<ChartTooltip />} />
+                        <Bar dataKey="total" name="Retours" fill="#db2777" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+            </SectionShell>
+
+            <SectionShell title="Répartition par motif">
+              {motifPieData.length === 0
+                ? <div style={emptyChartStyle}>Aucune donnée.</div>
+                : (
+                  <div style={{ width: '100%', height: 300 }}>
+                    <ResponsiveContainer>
+                      <PieChart>
+                        <Pie data={motifPieData} dataKey="value" nameKey="name"
+                          cx="50%" cy="45%" outerRadius={85} innerRadius={45}
+                          paddingAngle={4} cornerRadius={4}>
+                          {motifPieData.map((entry, i) => (
+                            <Cell key={entry.motif} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip content={<ChartTooltip />} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+            </SectionShell>
+          </div>
+
+          {/* ── Decision Pie + Taux réaffectation Gauge ───────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 14 }}>
+            <SectionShell title="Répartition par décision (matériel traité)">
+              {decisionPieData.length === 0
+                ? <div style={emptyChartStyle}>Aucune décision enregistrée.</div>
+                : (
+                  <div style={{ width: '100%', height: 300 }}>
+                    <ResponsiveContainer>
+                      <PieChart>
+                        <Pie data={decisionPieData} dataKey="value" nameKey="name"
+                          cx="50%" cy="45%" outerRadius={85} innerRadius={45}
+                          paddingAngle={4} cornerRadius={4}>
+                          {decisionPieData.map((entry) => (
+                            <Cell key={entry.decision} fill={DECISION_COLORS[entry.decision] || '#94a3b8'} />
+                          ))}
+                        </Pie>
+                        <Tooltip content={<ChartTooltip />} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+            </SectionShell>
+
+            <SectionShell title="Taux de réaffectation & remise en stock">
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: 220 }}>
+                <div style={{ position: 'relative', width: 140, height: 140 }}>
+                  <svg width="140" height="140" viewBox="0 0 140 140">
+                    <circle cx="70" cy="70" r="54" stroke="#f1f5f9" strokeWidth="10" fill="none" />
+                    <circle cx="70" cy="70" r="54" stroke="#db2777" strokeWidth="10" fill="none"
+                      strokeDasharray={2 * Math.PI * 54}
+                      strokeDashoffset={2 * Math.PI * 54 * (1 - (retoursKpis.taux_reutilisation ?? retoursKpis.tauxReutilisation ?? 0) / 100)}
+                      strokeLinecap="round"
+                      transform="rotate(-90 70 70)"
+                      style={{ transition: 'stroke-dashoffset 0.8s ease' }}
+                    />
+                  </svg>
+                  <div style={{
+                    position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center'
+                  }}>
+                    <span style={{ fontSize: 26, fontWeight: 800, color: '#db2777' }}>{retoursKpis.taux_reutilisation ?? retoursKpis.tauxReutilisation ?? 0}%</span>
+                    <span style={{ fontSize: 9, color: '#94a3b8', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Réutilisé</span>
+                  </div>
+                </div>
+                <div style={{ marginTop: 14, textAlign: 'center', fontSize: 12, color: '#475569', fontWeight: 500, padding: '0 8px' }}>
+                  {retoursKpis.taux_reutilisation ?? retoursKpis.tauxReutilisation ?? 0}% des équipements retournés ont été réaffectés ou remis en stock.
+                </div>
+              </div>
+            </SectionShell>
+          </div>
+
+          {/* ── Top returned resources ─────────────────────────────────────── */}
+          <SectionShell title="Top 10 — Équipements les plus souvent retournés">
+            {retoursTopRessources.length === 0
+              ? <div style={emptyChartStyle}>Aucun retour enregistré.</div>
+              : (
+                <div style={{ width: '100%', height: 300 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={retoursTopRessources} layout="vertical" margin={{ top: 8, right: 16, bottom: 0, left: 10 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                      <XAxis type="number" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                      <YAxis type="category" dataKey="designation" tick={{ fontSize: 11, fill: '#475569', fontWeight: 600 }} width={120} axisLine={false} tickLine={false} />
+                      <Tooltip content={<ChartTooltip />} />
+                      <Bar dataKey="total" name="Retours" fill="#db2777" radius={[0, 4, 4, 0]} barSize={16} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+          </SectionShell>
+        </div>
+      )}
+
       {/* ══════════════════════ ÉTAT DU STOCK ══════════════════════════════ */}
       {mainTab === 'stock' && (
         <div style={contentGrid}>
@@ -775,7 +1275,16 @@ export default function ReportingPage() {
               return (
                 <button key={st.key} type="button"
                   onClick={() => setStockSubTab(st.key)}
-                  style={{ ...subTabBtnStyle, ...(active ? { background: '#0C447C', color: '#fff', borderColor: '#0C447C' } : {}) }}>
+                  style={{
+                    ...subTabBtnStyle,
+                    ...(active ? {
+                      background: 'linear-gradient(135deg, #0C447C 0%, #1e40af 100%)',
+                      color: '#fff',
+                      borderColor: '#0C447C',
+                      boxShadow: '0 2px 8px rgba(12, 68, 124, 0.25)',
+                    } : {}),
+                    transition: 'all 0.2s ease',
+                  }}>
                   {st.label}
                 </button>
               );
@@ -785,11 +1294,29 @@ export default function ReportingPage() {
           {/* ── Instantané ──────────────────────────────────────────────── */}
           {stockSubTab === 'instantane' && (
             <div style={contentGrid}>
-              {/* KPI row */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10 }}>
-                <KpiCard label="Consommables suivis" value={consommables.length} icon={Boxes} accent="#0C447C" soft="#E6F1FB" unit="références" />
-                <KpiCard label="Biens inventaire" value={bienInventaire.length} icon={Box} accent="#3C3489" soft="#EEEDFE" unit="références" />
-                <KpiCard label="Alertes consommables" value={consAlertCount} icon={AlertTriangle} accent="#b91c1c" soft="#fef2f2" unit="alertes actives" />
+              {/* Hero KPIs (gradient cards) */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 14 }}>
+                <GlowKpiCard
+                  label="Consommables suivis"
+                  value={consommables.length}
+                  icon={Boxes}
+                  gradient="linear-gradient(135deg, #0C447C 0%, #1e40af 50%, #3b82f6 100%)"
+                  unit="références"
+                />
+                <GlowKpiCard
+                  label="Biens inventaire"
+                  value={bienInventaire.length}
+                  icon={Box}
+                  gradient="linear-gradient(135deg, #7c3aed 0%, #8b5cf6 50%, #a78bfa 100%)"
+                  unit="références"
+                />
+                <GlowKpiCard
+                  label="Alertes consommables"
+                  value={consAlertCount}
+                  icon={AlertTriangle}
+                  gradient="linear-gradient(135deg, #b91c1c 0%, #dc2626 50%, #f87171 100%)"
+                  unit="alertes actives"
+                />
               </div>
 
               {/* Tables */}
