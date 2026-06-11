@@ -26,4 +26,4 @@ urlpatterns = [
         StatistiquesDemandesView.as_view(),
         name="statistiques-demandes",
     ),
-]
+]
