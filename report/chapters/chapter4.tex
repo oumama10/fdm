@@ -149,7 +149,7 @@ required field enforcement before data reaches the database.
   \item Upload a test PDF $\rightarrow$ verify \textit{ImportExcelBC} created with
     \textit{statut=brouillon}
   \item Mock the Celery task $\rightarrow$ verify \textit{StagingItem} records created correctly
-  \item Simulate gestionnaire classification $\rightarrow$ verify \textit{confirmer-reception}
+  \item Simulate warehouse manager classification $\rightarrow$ verify \textit{confirmer-reception}
     commits to catalog
   \item Verify \textit{MouvementStock(type=entree)} created for each committed item
 \end{itemize}
@@ -163,7 +163,7 @@ Frontend testing focuses on two areas:
     fields, quantity bounds, and cascading dropdown constraints are enforced client-side before
     API submission.
   \item \textbf{Workflow tests}: Key user flows (demand submission, staging classification,
-    d\'{e}charge download) are tested against a mocked API layer to verify state transitions and
+    discharge download) are tested against a mocked API layer to verify state transitions and
     error handling.
 \end{itemize}
 
@@ -176,7 +176,7 @@ Integration tests cover end-to-end business scenarios across the full stack:
     $\rightarrow$ classification $\rightarrow$ commit $\rightarrow$ verify catalog and stock
     updated.
   \item \textbf{Demand-to-delivery}: Submit demand $\rightarrow$ validate $\rightarrow$
-    generate d\'{e}charge $\rightarrow$ confirm signature $\rightarrow$ verify stock decremented
+    generate discharge $\rightarrow$ confirm signature $\rightarrow$ verify stock decremented
     and instance in \textit{en\_service}.
   \item \textbf{Stock consistency}: Concurrent demand validations $\rightarrow$ verify
     reservation constraints hold under parallel writes.
@@ -228,8 +228,8 @@ All operations exceeding 200\,ms are moved off the HTTP request thread:
 \begin{itemize}
   \item \textbf{Document parsing}: pdfplumber extraction dispatched to the
     \textit{ocr} queue immediately after upload, keeping the upload endpoint under 100\,ms.
-  \item \textbf{PDF generation}: D\'{e}charge PDF generation dispatched to the \textit{pdf}
-    queue, allowing the gestionnaire to continue working while the PDF renders in the background.
+  \item \textbf{PDF generation}: Discharge PDF generation dispatched to the \textit{pdf}
+    queue, allowing the warehouse manager to continue working while the PDF renders in the background.
   \item \textbf{Audit logging}: \textit{AuditMiddleware} writes to \textit{JournalAudit} in a
     daemon thread, adding zero latency to the HTTP response.
   \item \textbf{Notification dispatch}: \textit{create\_notification()} is called from
@@ -247,7 +247,7 @@ All operations exceeding 200\,ms are moved off the HTTP request thread:
     current page's JavaScript is loaded.
   \item \textbf{Optimistic updates}: The staging classification table uses optimistic UI updates
     --- each row PATCH reflects immediately in the UI without waiting for the server response,
-    giving the gestionnaire a responsive classification experience across hundreds of items.
+    giving the warehouse manager a responsive classification experience across hundreds of items.
 \end{itemize}
 
 % ─────────────────────────────────────────────────────────────
@@ -269,8 +269,7 @@ All operations exceeding 200\,ms are moved off the HTTP request thread:
 \subsection{Role-Based Access Control}
 
 Every API endpoint declares an explicit permission class~\cite{richardson2007restful}. There are
-no public endpoints except \textit{/api/users/login/}. The principle of least privilege is enforced: the Service
-Financi\`{e}re cannot modify stock; the Chef de Service cannot access other services' demands;
+no public endpoints except \textit{/api/users/login/}. The principle of least privilege is enforced: the Financial Service cannot modify stock; the Department Head cannot access other services' demands;
 only the Admin can deactivate user accounts (deletion is intentionally disabled at the API level).
 
 \subsection{Data Integrity as a Security Layer}
