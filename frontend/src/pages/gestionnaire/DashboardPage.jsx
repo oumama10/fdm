@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -9,6 +9,7 @@ import {
   CheckCircle,
   ClipboardList,
   FileCheck,
+  FileSignature,
   LogOut,
   Package,
   TrendingDown,
@@ -16,6 +17,8 @@ import {
   ShoppingBag,
   Clock,
   Gift,
+  Timer,
+  FileText,
 } from 'lucide-react';
 import NotificationBell from '../../components/layout/NotificationBell';
 import {
@@ -34,8 +37,11 @@ import {
 import { getDashboard } from '../../api/reporting';
 import { useAuthStore } from '../../store/authStore';
 
+
+
 const STALE_TIME = 30_000;
 const CHART_COLORS = ['#1D9E75', '#9FE1CB', '#5DCAA5', '#0F6E56'];
+const PIE_COLORS = ['#0C447C', '#16a34a', '#f59e0b', '#7c3aed', '#ef4444'];
 
 const URGENCE_BADGES = {
   normal: { label: 'Normal', bg: 'bg-surface', text: 'text-black/60' },
@@ -59,13 +65,161 @@ function pick(...values) {
 
 function SkeletonCard() {
   return (
-    <div className="relative overflow-hidden rounded-[24px] border border-white/60 bg-white/80 p-5 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm">
+    <div className="relative overflow-hidden rounded-[24px] border border-white/60 bg-white/85 p-5 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm">
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-black/5 to-transparent" />
       <div className="space-y-3">
         <div className="h-3 w-28 rounded-full bg-black/5" />
         <div className="h-8 w-20 rounded-full bg-black/5" />
         <div className="h-3 w-36 rounded-full bg-black/5" />
       </div>
+    </div>
+  );
+}
+
+
+
+function GlowKpiCard({ label, value, icon, gradient, delta, onClick, shadowColor = 'rgba(124, 58, 237, 0.4)' }) {
+  const isPositive = delta !== null && delta !== undefined && Number(delta) >= 0;
+  const DeltaIcon = isPositive ? TrendingUp : TrendingDown;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        borderRadius: 24,
+        padding: '20px 22px',
+        background: gradient,
+        color: '#fff',
+        position: 'relative',
+        overflow: 'hidden',
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        cursor: 'pointer',
+        border: 'none',
+        textAlign: 'left',
+        width: '100%',
+        boxShadow: `0 10px 25px -5px ${shadowColor}`,
+      }}
+      className="group"
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = 'translateY(-4px)';
+        e.currentTarget.style.boxShadow = `0 20px 30px -10px ${shadowColor}`;
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = 'translateY(0)';
+        e.currentTarget.style.boxShadow = `0 10px 25px -5px ${shadowColor}`;
+      }}
+    >
+      <div style={{ position: 'absolute', top: -12, right: -12, width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.08)' }} />
+      <div className="relative z-1 flex flex-col justify-between h-full min-h-[100px]">
+        {/* Top: Icon + Delta */}
+        <div className="flex items-start justify-between w-full">
+          <div style={{
+            width: 42, height: 42, borderRadius: 12,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: 'rgba(255,255,255,0.18)',
+            backdropFilter: 'blur(8px)',
+          }}>
+            {icon && React.createElement(icon, { size: 22, strokeWidth: 1.8, color: '#fff' })}
+          </div>
+          {delta !== null && delta !== undefined && (
+            <div className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'rgba(255,255,255,0.2)' }}>
+              <DeltaIcon size={12} color="#fff" />
+              <span className="text-white">{Math.abs(Number(delta))}%</span>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom: Value + Label */}
+        <div className="mt-auto">
+          <p className="font-['Bricolage_Grotesque'] text-[30px] font-extrabold tracking-[-0.04em] leading-none text-white">
+            {value}
+          </p>
+          <p className="text-[12px] font-medium text-white/70 mt-1.5 uppercase tracking-wider">{label}</p>
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function PremiumKpiCard({ label, value, icon, accent, soft, delta, onClick, shadowColor = 'rgba(0, 0, 0, 0.05)' }) {
+  const isPositive = delta !== null && delta !== undefined && Number(delta) >= 0;
+  const DeltaIcon = isPositive ? TrendingUp : TrendingDown;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        border: '1px solid rgba(255, 255, 255, 0.7)',
+        borderRadius: 24,
+        padding: '20px 22px',
+        background: `linear-gradient(135deg, ${soft} 0%, #ffffff 100%)`,
+        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        cursor: 'pointer',
+        textAlign: 'left',
+        width: '100%',
+        boxShadow: `0 10px 25px -5px ${shadowColor}`,
+      }}
+      className="group"
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = 'translateY(-4px)';
+        e.currentTarget.style.boxShadow = `0 20px 30px -10px ${shadowColor}`;
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = 'translateY(0)';
+        e.currentTarget.style.boxShadow = `0 10px 25px -5px ${shadowColor}`;
+      }}
+    >
+      <div className="flex flex-col justify-between h-full min-h-[100px]">
+        {/* Top: Icon + Delta */}
+        <div className="flex items-start justify-between w-full">
+          <div style={{
+            width: 42, height: 42, borderRadius: 12,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: `linear-gradient(135deg, ${accent}15 0%, ${accent}08 100%)`,
+          }}>
+            {icon && React.createElement(icon, { size: 22, strokeWidth: 1.8, color: accent })}
+          </div>
+          {delta !== null && delta !== undefined && (
+            <div className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${isPositive ? 'text-green-600 bg-green-50' : 'text-red-500 bg-red-50'}`}>
+              <DeltaIcon size={12} />
+              <span>{Math.abs(Number(delta))}%</span>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom: Value + Label */}
+        <div className="mt-auto">
+          <p className="font-['Bricolage_Grotesque'] text-[30px] font-extrabold tracking-[-0.04em] leading-none" style={{ color: accent }}>
+            {value}
+          </p>
+          <p className="text-[12px] font-medium text-black/45 mt-1.5 uppercase tracking-wider">{label}</p>
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={{
+      background: 'rgba(255, 255, 255, 0.95)',
+      backdropFilter: 'blur(12px)',
+      border: '1px solid rgba(0, 0, 0, 0.06)',
+      borderRadius: 12,
+      padding: '10px 14px',
+      boxShadow: '0 8px 32px rgba(15, 23, 42, 0.12)',
+      minWidth: 140,
+    }}>
+      {label && <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6, fontWeight: 600, letterSpacing: '0.02em' }}>{label}</div>}
+      {payload.map((p) => {
+        const name = p.name === 'entrees' ? 'Entrées' : p.name === 'sorties' ? 'Sorties' : p.name;
+        return (
+          <div key={p.name || p.dataKey} style={{ fontSize: 12, fontWeight: 700, color: p.color || '#0f172a', marginBottom: 2 }}>
+            {name} : {p.value}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -217,80 +371,78 @@ export default function DashboardPage() {
       value: totalArticles,
       delta: pick(kpis?.delta_articles, kpis?.deltaArticles, dashboard.delta_articles, dashboard.deltaArticles),
       icon: Package,
-      iconBg: 'bg-brand-100',
-      iconColor: 'text-brand-700',
       link: '/gestionnaire/stock',
       accent: '#16a34a',
+      soft: '#ecfdf5',
+      shadowColor: 'rgba(22, 163, 74, 0.12)',
+      isGlow: false,
     },
     {
       label: 'Demandes en cours',
       value: demandesEnCours,
       delta: pick(kpis?.delta_demandes, kpis?.deltaDemandes, dashboard.delta_demandes, dashboard.deltaDemandes),
       icon: ClipboardList,
-      iconBg: 'bg-amber-50',
-      iconColor: 'text-amber-600',
       link: '/gestionnaire/demandes',
-      accent: '#f59e0b',
+      gradient: 'linear-gradient(135deg, #e85d04 0%, #f97316 50%, #fb923c 100%)',
+      shadowColor: 'rgba(249, 115, 22, 0.3)',
+      isGlow: true,
     },
     {
       label: 'Décharges en attente',
       value: dechargesEnAttente,
-      delta: null,
-      icon: FileCheck,
-      iconBg: 'bg-blue-50',
-      iconColor: 'text-blue-600',
+      icon: FileText,
       link: '/gestionnaire/decharges',
-      accent: '#3b82f6',
+      gradient: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #818cf8 100%)',
+      shadowColor: 'rgba(99, 102, 241, 0.3)',
+      isGlow: true,
     },
     {
       label: 'Alertes stock',
       value: stockAlerts,
-      delta: null,
       icon: AlertTriangle,
-      iconBg: 'bg-red-50',
-      iconColor: 'text-red-500',
       link: '/gestionnaire/stock?filter=alerte',
-      accent: '#ef4444',
+      gradient: 'linear-gradient(135deg, #b91c1c 0%, #ef4444 50%, #f87171 100%)',
+      shadowColor: 'rgba(239, 68, 68, 0.3)',
+      isGlow: true,
     },
     {
       label: 'Marchés en attente',
       value: marchesEnAttente,
-      delta: null,
-      icon: ShoppingBag,
-      iconBg: 'bg-purple-50',
-      iconColor: 'text-purple-600',
+      icon: FileSignature,
       link: '/gestionnaire/marches',
       accent: '#a855f7',
+      soft: '#faf5ff',
+      shadowColor: 'rgba(168, 85, 247, 0.12)',
+      isGlow: false,
     },
     {
       label: 'Bons Commande en attente',
       value: bcEnAttente,
-      delta: null,
-      icon: ClipboardList,
-      iconBg: 'bg-indigo-50',
-      iconColor: 'text-indigo-600',
+      icon: ShoppingBag,
       link: '/gestionnaire/bons-commande',
       accent: '#6366f1',
+      soft: '#eef2ff',
+      shadowColor: 'rgba(99, 102, 241, 0.12)',
+      isGlow: false,
     },
     {
       label: 'Dons en attente',
       value: donsEnAttente,
-      delta: null,
       icon: Gift,
-      iconBg: 'bg-emerald-50',
-      iconColor: 'text-emerald-600',
       link: '/gestionnaire/dons',
       accent: '#10b981',
+      soft: '#ecfdf5',
+      shadowColor: 'rgba(16, 185, 129, 0.12)',
+      isGlow: false,
     },
     {
       label: 'Délai marchés proche',
       value: marchesDelaiProche,
-      delta: null,
-      icon: Clock,
-      iconBg: 'bg-orange-50',
-      iconColor: 'text-orange-600',
+      icon: Timer,
       link: '/gestionnaire/marches',
-      accent: '#f97316',
+      gradient: 'linear-gradient(135deg, #c2410c 0%, #f97316 50%, #fdba74 100%)',
+      shadowColor: 'rgba(194, 65, 12, 0.3)',
+      isGlow: true,
     },
   ];
 
@@ -299,104 +451,44 @@ export default function DashboardPage() {
   );
   const hasCategoryData = categoryData.some((item) => item.value > 0);
 
-  const renderDelta = (delta) => {
-    if (delta === null || delta === undefined) return null;
-    const isPositive = Number(delta) >= 0;
-    const DeltaIcon = isPositive ? TrendingUp : TrendingDown;
 
-    return (
-      <div className={`inline-flex items-center gap-1 text-[11px] font-medium ${isPositive ? 'text-green-600' : 'text-red-500'}`}>
-        <DeltaIcon size={12} />
-        {Math.abs(Number(delta))}%
-      </div>
-    );
-  };
 
   return (
     <div className="grid gap-6 rounded-[28px] bg-transparent">
-      <div className="mb-4" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <div>
-          <h1
-            style={{
-              fontFamily: "'Bricolage Grotesque', sans-serif",
-              fontSize: 28,
-              fontWeight: 700,
-              color: '#111827',
-              margin: 0,
-            }}
-          >
-            {greeting}, {prenom} 👋
-          </h1>
-          <p
-            style={{
-              fontSize: 13,
-              color: 'rgba(0,0,0,0.4)',
-              marginTop: 6,
-            }}
-          >
-            Voici l&apos;état du magasin aujourd&apos;hui · {todayLabel}
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
-          <NotificationBell />
-          <button
-            onClick={handleLogout}
-            type="button"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 44,
-              height: 44,
-              borderRadius: 10,
-              color: 'rgba(0,0,0,0.5)',
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.05)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-            title="Déconnexion"
-          >
-            <LogOut size={20} />
-          </button>
-        </div>
-      </div>
-
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {dashboardQuery.isLoading
-          ? Array.from({ length: 4 }).map((_, index) => <SkeletonCard key={`kpi-skeleton-${index}`} />)
-          : kpiCards.map((kpi) => (
-              <button
-                key={kpi.label}
-                type="button"
-                onClick={() => navigate(kpi.link)}
-                className="group relative overflow-hidden rounded-[18px] border border-white/70 bg-white/85 text-left shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm transition-all duration-200 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]"
-                style={{ padding: '10px 12px', borderLeft: `3px solid ${kpi.accent}` }}
-              >
-                <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-black/5 to-transparent" />
-                <div className="mb-2 flex items-start justify-between">
-                  <div className={`flex items-center justify-center rounded-xl ${kpi.iconBg} shadow-sm ring-1 ring-black/5`} style={{ width: 28, height: 28 }}>
-                    <kpi.icon size={14} className={kpi.iconColor} />
-                  </div>
-                  {renderDelta(kpi.delta)}
-                </div>
-                <p className="font-['Bricolage_Grotesque'] font-semibold tracking-[-0.04em] leading-none text-ink" style={{ fontSize: 22 }}>
-                  {kpi.value}
-                </p>
-                <p className="mt-1 font-medium text-black/45" style={{ fontSize: 11 }}>{kpi.label}</p>
-                {kpi.delta !== null && kpi.delta !== undefined && (
-                  <p className="mt-1 text-black/30" style={{ fontSize: 10 }}>
-                    {Number(kpi.delta) >= 0 ? '↑' : '↓'} vs mois dernier
-                  </p>
-                )}
-              </button>
-            ))}
+          ? Array.from({ length: 8 }).map((_, index) => <SkeletonCard key={`kpi-skeleton-${index}`} />)
+          : kpiCards.map((kpi) => {
+              const navigateTo = () => navigate(kpi.link);
+              return kpi.isGlow ? (
+                <GlowKpiCard
+                  key={kpi.label}
+                  label={kpi.label}
+                  value={kpi.value}
+                  icon={kpi.icon}
+                  gradient={kpi.gradient}
+                  delta={kpi.delta}
+                  onClick={navigateTo}
+                  shadowColor={kpi.shadowColor}
+                />
+              ) : (
+                <PremiumKpiCard
+                  key={kpi.label}
+                  label={kpi.label}
+                  value={kpi.value}
+                  icon={kpi.icon}
+                  accent={kpi.accent}
+                  soft={kpi.soft}
+                  delta={kpi.delta}
+                  onClick={navigateTo}
+                  shadowColor={kpi.shadowColor}
+                />
+              );
+            })}
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,0.9fr)]">
-        <div className="rounded-[24px] border border-white/70 bg-white/85 p-5 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm xl:col-span-1">
+        <div className="rounded-[24px] border border-white/70 bg-white/85 p-5 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm xl:col-span-1 transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
           <div className="mb-4 flex items-center justify-between gap-4">
             <div>
               <h3 className="font-['Bricolage_Grotesque'] text-[15px] font-semibold tracking-[-0.02em] text-ink">
@@ -421,9 +513,13 @@ export default function DashboardPage() {
             <ResponsiveContainer width="100%" height={200}>
               <AreaChart data={acquisitionsData} margin={{ top: 4, right: 6, left: -24, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="acquisitionsGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#1D9E75" stopOpacity={0.18} />
+                  <linearGradient id="entreesGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#1D9E75" stopOpacity={0.2} />
                     <stop offset="95%" stopColor="#1D9E75" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="sortiesGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#9FE1CB" stopOpacity={0.15} />
+                    <stop offset="95%" stopColor="#9FE1CB" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} stroke="rgba(15,23,42,0.05)" strokeDasharray="0" />
@@ -438,19 +534,9 @@ export default function DashboardPage() {
                   axisLine={false}
                   tickLine={false}
                 />
-                <Tooltip
-                  contentStyle={{
-                    background: '#fff',
-                    border: '1px solid rgba(15,23,42,0.08)',
-                    borderRadius: '10px',
-                    fontSize: '12px',
-                    fontFamily: 'DM Sans',
-                    boxShadow: 'none',
-                  }}
-                  cursor={{ fill: 'rgba(0,0,0,0.03)' }}
-                />
-                <Area type="monotone" dataKey="entrees" stroke="#1D9E75" strokeWidth={2.5} fill="url(#acquisitionsGradient)" dot={false} activeDot={{ r: 4, fill: '#1D9E75' }} />
-                <Area type="monotone" dataKey="sorties" stroke="#9FE1CB" strokeWidth={2.5} fill="transparent" dot={false} activeDot={{ r: 4, fill: '#9FE1CB' }} />
+                <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgba(15, 23, 42, 0.05)', strokeWidth: 1 }} />
+                <Area type="monotone" dataKey="entrees" stroke="#1D9E75" strokeWidth={2.5} fill="url(#entreesGradient)" dot={false} activeDot={{ r: 5, strokeWidth: 0, fill: '#1D9E75' }} />
+                <Area type="monotone" dataKey="sorties" stroke="#9FE1CB" strokeWidth={2.5} fill="url(#sortiesGradient)" dot={false} activeDot={{ r: 5, strokeWidth: 0, fill: '#9FE1CB' }} />
               </AreaChart>
             </ResponsiveContainer>
           ) : (
@@ -464,39 +550,51 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <div className="rounded-[24px] border border-white/70 bg-white/85 p-5 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm">
+          <div className="rounded-[24px] border border-white/70 bg-white/85 p-5 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
             <h3 className="mb-4 font-['Bricolage_Grotesque'] text-[14px] font-semibold tracking-[-0.02em] text-ink">Répartition du stock</h3>
 
             {hasCategoryData ? (
               <>
-                <ResponsiveContainer width="100%" height={160}>
-                  <PieChart>
-                    <Pie
-                      data={categoryData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={42}
-                      outerRadius={64}
-                      dataKey="value"
-                      paddingAngle={3}
-                      startAngle={90}
-                      endAngle={-270}
-                    >
-                      {categoryData.map((entry, index) => (
-                        <Cell key={entry.name || index} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        background: '#fff',
-                        border: '1px solid rgba(15,23,42,0.08)',
-                        borderRadius: '10px',
-                        fontSize: '12px',
-                        boxShadow: 'none',
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+                <div style={{ position: 'relative', height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={categoryData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={58}
+                        outerRadius={76}
+                        dataKey="value"
+                        paddingAngle={4}
+                        startAngle={90}
+                        endAngle={-270}
+                      >
+                        {categoryData.map((entry, index) => (
+                          <Cell key={entry.name || index} fill={PIE_COLORS[index % PIE_COLORS.length]} style={{ outline: 'none' }} />
+                        ))}
+                      </Pie>
+                      <Tooltip content={<ChartTooltip />} />
+                    </PieChart>
+                  </ResponsiveContainer>
+
+                  {/* Center Text inside the Donut */}
+                  <div style={{
+                    position: 'absolute',
+                    textAlign: 'center',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    pointerEvents: 'none',
+                  }}>
+                    <span style={{ fontSize: 20, fontWeight: 800, color: '#111827', fontFamily: "'Bricolage Grotesque', sans-serif", lineHeight: 1 }}>
+                      {categoryData.reduce((acc, curr) => acc + curr.value, 0)}
+                    </span>
+                    <span style={{ fontSize: 9, color: 'rgba(0,0,0,0.4)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em', marginTop: 2 }}>
+                      Articles
+                    </span>
+                  </div>
+                </div>
 
                 <div className="mt-2 flex flex-col gap-2">
                   {categoryData.map((entry, index) => (
@@ -504,7 +602,7 @@ export default function DashboardPage() {
                       <div className="flex min-w-0 items-center gap-2">
                         <span
                           className="inline-block h-2.5 w-2.5 rounded-sm"
-                          style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }}
+                          style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }}
                         />
                         <span className="truncate text-black/60">{entry.name}</span>
                       </div>
@@ -520,7 +618,7 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm">
+          <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
             <div className="flex items-center justify-between border-b border-black/[0.04] px-5 py-4">
               <h3 className="font-['Bricolage_Grotesque'] text-[14px] font-semibold tracking-[-0.02em] text-ink">Alertes actives</h3>
               {activeAlerts.length > 0 && (
@@ -579,7 +677,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm xl:col-span-2">
+        <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm xl:col-span-2 transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
           <div className="flex items-center justify-between border-b border-black/[0.04] px-5 py-4">
             <h3 className="font-['Bricolage_Grotesque'] text-[14px] font-semibold tracking-[-0.02em] text-ink">5 dernières demandes</h3>
             <button
@@ -643,7 +741,7 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm">
+        <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
           <div className="flex items-center justify-between border-b border-black/[0.04] px-5 py-4">
             <h3 className="font-['Bricolage_Grotesque'] text-[14px] font-semibold tracking-[-0.02em] text-ink">Activité récente</h3>
             <Activity size={15} className="text-black/25" />
@@ -682,7 +780,7 @@ export default function DashboardPage() {
         </div>
         
         {/* Top 5 Consommables */}
-        <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm">
+        <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
           <div className="flex items-center justify-between border-b border-black/[0.04] px-5 py-4">
             <h3 className="font-['Bricolage_Grotesque'] text-[14px] font-semibold tracking-[-0.02em] text-ink">Top Consommables (Stock bas)</h3>
             <Package size={15} className="text-black/25" />

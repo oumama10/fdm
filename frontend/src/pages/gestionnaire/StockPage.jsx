@@ -1,13 +1,15 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   AlertTriangle, ChevronDown, Clock, Edit2, Eye, Filter, MoreVertical,
-  Plus, Search, Trash2, X,
+  Plus, Search, Trash2, X, LogOut,
 } from 'lucide-react';
 
 import Pagination from '../../components/ui/Pagination';
+import NotificationBell from '../../components/layout/NotificationBell';
+import { useAuthStore } from '../../store/authStore';
 
 import {
   getTypeArticles,
@@ -39,48 +41,59 @@ const getStockRes= (s) => s.idRessource      ?? s.id_ressource;
 // ── Shared micro-styles ───────────────────────────────────────────────────────
 const iconBtn = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-  background: 'none', border: 'none', cursor: 'pointer', padding: 3, borderRadius: 4,
+  background: 'none', border: 'none', cursor: 'pointer', padding: 6, borderRadius: 8,
   flexShrink: 0,
+  transition: 'all 0.2s',
 };
 const inlineInput = {
-  border: '1px solid #cbd5e1', borderRadius: 6, padding: '5px 10px',
-  fontSize: 13, outline: 'none', background: '#f8fafc', minWidth: 0,
+  border: '1px solid rgba(15, 23, 42, 0.08)', borderRadius: 10, padding: '6px 12px',
+  fontSize: 13, outline: 'none', background: 'rgba(255, 255, 255, 0.9)', minWidth: 0,
+  transition: 'all 0.2s',
 };
 const pillBase = {
   display: 'inline-flex', alignItems: 'center', gap: 4,
-  padding: '3px 8px 3px 10px', borderRadius: 999,
-  border: '1px solid #e2e8f0', background: '#f1f5f9',
-  fontSize: 12, color: '#374151',
+  padding: '4px 10px 4px 12px', borderRadius: 999,
+  border: '1px solid rgba(15, 23, 42, 0.05)', background: 'rgba(15, 23, 42, 0.04)',
+  fontSize: 12, color: 'rgba(15, 23, 42, 0.65)', fontWeight: 600,
 };
 const WORKSPACE_PANEL_STYLE = {
-  background: '#fff', borderRadius: 16, border: '1px solid #e2e8f0',
-  padding: '20px 24px', boxShadow: '0 1px 4px rgba(15, 23, 42, 0.06)',
+  background: 'rgba(255, 255, 255, 0.85)', borderRadius: 24, border: '1px solid rgba(255, 255, 255, 0.70)',
+  padding: '24px 28px', boxShadow: '0 12px 32px rgba(15, 23, 42, 0.04)',
+  backdropFilter: 'blur(12px)',
 };
 const WORKSPACE_TABLE_STYLE = {
-  overflow: 'auto', border: '1px solid #e2e8f0',
+  overflow: 'auto', border: '1px solid rgba(0, 0, 0, 0.05)', borderRadius: 20,
+  background: 'rgba(255, 255, 255, 0.6)',
 };
 const TOOLBAR_BUTTON_STYLE = {
   display: 'inline-flex', alignItems: 'center', gap: 6,
-  padding: '8px 13px', borderRadius: 10, border: '1px solid #dbe4ee',
+  padding: '10px 18px', borderRadius: 12, border: '1px solid rgba(15, 23, 42, 0.08)',
   background: '#fff', color: '#374151', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+  transition: 'all 0.2s',
 };
 const PRIMARY_TOOLBAR_BUTTON_STYLE = {
   display: 'inline-flex', alignItems: 'center', gap: 7,
-  padding: '9px 14px', borderRadius: 10, border: 'none',
-  background: '#0C447C', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer',
+  padding: '10px 18px', borderRadius: 12, border: 'none',
+  background: '#7C3AED', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer',
+  boxShadow: '0 4px 12px rgba(124, 58, 237, 0.18)',
+  transition: 'all 0.2s',
 };
 const TABLE_HEADER_CELL_STYLE = {
-  position: 'sticky', top: 0, background: '#f8fafc',
-  borderBottom: '1px solid #e2e8f0', padding: '12px 14px',
-  textAlign: 'left', fontSize: 12, fontWeight: 700, color: '#64748b', whiteSpace: 'nowrap',
+  position: 'sticky', top: 0, background: 'rgba(248, 250, 252, 0.9)',
+  borderBottom: '1px solid rgba(15, 23, 42, 0.05)', padding: '14px 16px',
+  textAlign: 'left', fontSize: 11, fontWeight: 700, color: 'rgba(15, 23, 42, 0.5)',
+  textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap',
 };
-const TABLE_CELL_STYLE = { padding: '12px 14px', verticalAlign: 'middle' };
+const TABLE_CELL_STYLE = {
+  padding: '14px 16px', verticalAlign: 'middle',
+  borderBottom: '1px solid rgba(15, 23, 42, 0.03)',
+};
 const CATEGORY_PALETTE = [
-  { background: '#E6F1FB', color: '#0C447C' },
-  { background: '#EEEDFE', color: '#3C3489' },
-  { background: '#FEF3C7', color: '#92400E' },
-  { background: '#ECFDF5', color: '#065F46' },
-  { background: '#FEE2E2', color: '#991B1B' },
+  { background: 'rgba(124, 58, 237, 0.08)', color: '#7C3AED', border: '1px solid rgba(124, 58, 237, 0.12)' },
+  { background: 'rgba(99, 102, 241, 0.08)', color: '#6366F1', border: '1px solid rgba(99, 102, 241, 0.12)' },
+  { background: 'rgba(245, 158, 11, 0.08)', color: '#D97706', border: '1px solid rgba(245, 158, 11, 0.12)' },
+  { background: 'rgba(16, 185, 129, 0.08)', color: '#059669', border: '1px solid rgba(16, 185, 129, 0.12)' },
+  { background: 'rgba(239, 68, 68, 0.08)', color: '#DC2626', border: '1px solid rgba(239, 68, 68, 0.12)' },
 ];
 const TYPE_FILTER_OPTS = [
   { key: 'all', label: 'Type: tous' },
@@ -91,8 +104,8 @@ const CATEGORY_ACTIONS = [
   { key: 'filter', icon: Filter, label: 'Filtrer' },
 ];
 const TYPE_BADGE_STYLES = {
-  consommable:      { bg: '#E6F1FB', color: '#0C447C' },
-  bien_inventaire:  { bg: '#EEEDFE', color: '#3C3489' },
+  consommable:      { bg: 'rgba(124, 58, 237, 0.08)', color: '#7C3AED', border: '1px solid rgba(124, 58, 237, 0.12)' },
+  bien_inventaire:  { bg: 'rgba(99, 102, 241, 0.08)', color: '#6366F1', border: '1px solid rgba(99, 102, 241, 0.12)' },
 };
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
@@ -117,7 +130,24 @@ const EMPTY_FORM = {
 };
 
 // ═════════════════════════════════════════════════════════════════════════════
+function pick(...values) {
+  for (const value of values) {
+    if (value !== undefined && value !== null && value !== '') return value;
+  }
+  return undefined;
+}
+
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Bonjour';
+  if (hour < 18) return 'Bon après-midi';
+  return 'Bonsoir';
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
 export default function StockPage() {
+  const navigate = useNavigate();
+  const { user, logout } = useAuthStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const activeTab = TABS.some((t) => t.key === tabParam) ? tabParam : 'articles';
@@ -132,8 +162,22 @@ export default function StockPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
+
       {/* Tab bar */}
-      <div style={{ display: 'flex', borderBottom: '2px solid #e5e7eb', background: '#fff' }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: 6,
+          background: 'rgba(255, 255, 255, 0.8)',
+          border: '1px solid rgba(255, 255, 255, 0.70)',
+          borderRadius: 20,
+          padding: 6,
+          boxShadow: '0 12px 32px rgba(15, 23, 42, 0.04)',
+          backdropFilter: 'blur(12px)',
+          marginBottom: 24,
+          overflowX: 'auto',
+        }}
+      >
         {TABS.map((tab) => {
           const on = tab.key === activeTab;
           return (
@@ -142,12 +186,29 @@ export default function StockPage() {
               type="button"
               onClick={() => setActiveTab(tab.key)}
               style={{
-                padding: '12px 20px', fontSize: 13,
-                fontWeight: on ? 700 : 500,
-                color: on ? '#0C447C' : '#64748b',
-                background: 'transparent', border: 'none',
-                borderBottom: on ? '2px solid #0C447C' : '2px solid transparent',
-                marginBottom: -2, cursor: 'pointer', whiteSpace: 'nowrap',
+                padding: '10px 18px',
+                fontSize: 13,
+                fontWeight: 600,
+                color: on ? '#fff' : '#64748b',
+                background: on ? '#7C3AED' : 'transparent',
+                borderRadius: 14,
+                border: 'none',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                transition: 'all 0.2s ease',
+                boxShadow: on ? '0 4px 12px rgba(124, 58, 237, 0.18)' : 'none',
+              }}
+              onMouseEnter={(e) => {
+                if (!on) {
+                  e.currentTarget.style.background = 'rgba(0, 0, 0, 0.03)';
+                  e.currentTarget.style.color = '#7C3AED';
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!on) {
+                  e.currentTarget.style.background = 'transparent';
+                  e.currentTarget.style.color = '#64748b';
+                }
               }}
             >
               {tab.label}
@@ -575,9 +636,19 @@ function ArticlesTab({ queryClient }) {
               onChange={(e) => setSearch(e.target.value)}
               style={{
                 width: '100%', boxSizing: 'border-box',
-                padding: '9px 14px 9px 36px', borderRadius: 10,
-                border: '1px solid #e2e8f0', background: '#fff',
+                padding: '10px 14px 10px 38px', borderRadius: 12,
+                border: '1px solid rgba(15, 23, 42, 0.08)', background: '#fff',
                 fontSize: 13, color: '#0f172a', outline: 'none',
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.02)',
+                transition: 'all 0.2s',
+              }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor = '#0C447C';
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(12, 68, 124, 0.08)';
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor = 'rgba(15, 23, 42, 0.08)';
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(15, 23, 42, 0.02)';
               }}
             />
           </div>
@@ -586,19 +657,20 @@ function ArticlesTab({ queryClient }) {
           </div>
           <label style={{
             display: 'inline-flex', alignItems: 'center', gap: 6,
-            fontSize: 13, color: filterAlertes ? '#dc2626' : '#374151',
+            fontSize: 13, color: filterAlertes ? '#ef4444' : '#64748b',
             cursor: 'pointer', userSelect: 'none',
-            border: `1px solid ${filterAlertes ? '#fca5a5' : '#e2e8f0'}`,
-            borderRadius: 10, padding: '8px 12px',
-            background: filterAlertes ? '#fee2e2' : '#fff',
-            fontWeight: 600, transition: 'all 0.15s ease-in-out',
+            border: `1px solid ${filterAlertes ? 'rgba(239, 68, 68, 0.15)' : 'rgba(15, 23, 42, 0.08)'}`,
+            borderRadius: 12, padding: '10px 14px',
+            background: filterAlertes ? 'rgba(239, 68, 68, 0.08)' : '#fff',
+            fontWeight: 600, transition: 'all 0.2s',
+            boxShadow: filterAlertes ? '0 4px 12px rgba(239, 68, 68, 0.08)' : '0 4px 12px rgba(15, 23, 42, 0.02)',
             marginLeft: 8,
           }}>
             <input
               type="checkbox"
               checked={filterAlertes}
               onChange={(e) => handleFilterAlertesChange(e.target.checked)}
-              style={{ cursor: 'pointer', accentColor: '#dc2626' }}
+              style={{ cursor: 'pointer', accentColor: '#ef4444' }}
             />
             <span>Stock bas uniquement ({alertesCount})</span>
           </label>
@@ -751,16 +823,19 @@ function ArticlesTab({ queryClient }) {
         <div
           onClick={() => setModal(null)}
           style={{
-            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
+            position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+            backdropFilter: 'blur(4px)',
           }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              background: '#fff', borderRadius: 12, padding: 28, width: 480,
+              background: 'rgba(255, 255, 255, 0.95)', borderRadius: 24, padding: 28, width: 480,
               maxWidth: '95vw', maxHeight: '90vh', overflowY: 'auto',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
+              border: '1px solid rgba(255, 255, 255, 0.70)',
+              boxShadow: '0 24px 64px rgba(15, 23, 42, 0.15)',
+              backdropFilter: 'blur(12px)',
             }}
           >
             {/* Modal header */}
@@ -1106,10 +1181,11 @@ function ArticleInstancesModal({ article, onClose, queryClient }) {
     width: 'min(1200px, 98vw)',
     maxHeight: '92vh',
     overflow: 'auto',
-    background: '#fff',
-    borderRadius: 20,
-    border: '1px solid #e2e8f0',
-    boxShadow: '0 32px 80px rgba(15, 23, 42, 0.24)',
+    background: 'rgba(255, 255, 255, 0.96)',
+    borderRadius: 24,
+    border: '1px solid rgba(255, 255, 255, 0.70)',
+    boxShadow: '0 32px 80px rgba(15, 23, 42, 0.15)',
+    backdropFilter: 'blur(12px)',
     padding: 18,
   };
 
@@ -2413,7 +2489,7 @@ function CategoriesTab({ queryClient }) {
             inset: 0,
             zIndex: 1000,
             background: 'rgba(15, 23, 42, 0.45)',
-            backdropFilter: 'blur(5px)',
+            backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -2424,10 +2500,11 @@ function CategoriesTab({ queryClient }) {
             onClick={(event) => event.stopPropagation()}
             style={{
               width: 'min(620px, 100%)',
-              background: '#fff',
-              borderRadius: 20,
-              border: '1px solid #e2e8f0',
-              boxShadow: '0 30px 70px rgba(15, 23, 42, 0.24)',
+              background: 'rgba(255, 255, 255, 0.95)',
+              borderRadius: 24,
+              border: '1px solid rgba(255, 255, 255, 0.70)',
+              boxShadow: '0 24px 64px rgba(15, 23, 42, 0.15)',
+              backdropFilter: 'blur(12px)',
               padding: 20,
             }}
           >
@@ -2769,7 +2846,7 @@ function StructureTab({ queryClient }) {
 
   // ── Local styles ──────────────────────────────────────────────────────────
   const overlay     = { position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(4px)', display: 'grid', placeItems: 'center', padding: 16 };
-  const panel       = { width: 'min(440px, 96vw)', background: '#fff', borderRadius: 16, border: '1px solid #e2e8f0', boxShadow: '0 24px 64px rgba(15,23,42,0.20)', padding: 24 };
+  const panel       = { width: 'min(440px, 96vw)', background: 'rgba(255, 255, 255, 0.95)', borderRadius: 24, border: '1px solid rgba(255, 255, 255, 0.70)', boxShadow: '0 24px 64px rgba(15, 23, 42, 0.15)', backdropFilter: 'blur(12px)', padding: 24 };
   const modalHead   = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 };
   const mTitle      = { fontSize: 16, fontWeight: 800, color: '#0f172a' };
   const errBox      = { marginBottom: 12, color: '#dc2626', fontSize: 12, background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: '8px 12px' };
@@ -3224,7 +3301,7 @@ function SuiviAffectationTab({ queryClient }) {
 
   // ── Local styles ──────────────────────────────────────────────────────────
   const overlay     = { position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(4px)', display: 'grid', placeItems: 'center', padding: 16 };
-  const panel       = { width: 'min(520px, 96vw)', background: '#fff', borderRadius: 16, border: '1px solid #e2e8f0', boxShadow: '0 24px 64px rgba(15,23,42,0.20)', padding: 24, maxHeight: '90vh', overflowY: 'auto' };
+  const panel       = { width: 'min(520px, 96vw)', background: 'rgba(255, 255, 255, 0.95)', borderRadius: 24, border: '1px solid rgba(255, 255, 255, 0.70)', boxShadow: '0 24px 64px rgba(15, 23, 42, 0.15)', backdropFilter: 'blur(12px)', padding: 24, maxHeight: '90vh', overflowY: 'auto' };
   const modalHead   = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 };
   const mTitle      = { fontSize: 16, fontWeight: 800, color: '#0f172a' };
   const errBox      = { marginBottom: 12, color: '#dc2626', fontSize: 12, background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: '8px 12px' };
@@ -3712,7 +3789,7 @@ function DebarrasTab({ queryClient }) {
   );
 
   const overlay    = { position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(4px)', display: 'grid', placeItems: 'center', padding: 16 };
-  const panel      = { width: 'min(540px, 96vw)', background: '#fff', borderRadius: 16, border: '1px solid #e2e8f0', boxShadow: '0 24px 64px rgba(15,23,42,0.20)', padding: 24, maxHeight: '90vh', overflowY: 'auto' };
+  const panel      = { width: 'min(540px, 96vw)', background: 'rgba(255, 255, 255, 0.95)', borderRadius: 24, border: '1px solid rgba(255, 255, 255, 0.70)', boxShadow: '0 24px 64px rgba(15, 23, 42, 0.15)', backdropFilter: 'blur(12px)', padding: 24, maxHeight: '90vh', overflowY: 'auto' };
   const mHead      = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 };
   const mTitle     = { fontSize: 16, fontWeight: 800, color: '#0f172a' };
   const errBox     = { marginBottom: 12, color: '#dc2626', fontSize: 12, background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: '8px 12px' };
