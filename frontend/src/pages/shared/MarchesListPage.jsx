@@ -2,17 +2,19 @@ import { useMemo, useState, useEffect } from 'react';
 import Pagination from '../../components/ui/Pagination';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { LogOut } from 'lucide-react';
 
 import { confirmerReception, getMarches } from '../../api/procurement';
 import { useAuthStore } from '../../store/authStore';
 import { MARCHE_STATUT_LABELS, TYPE_ACQUISITION_LABELS, StatusBadge } from '@/constants/statuts.jsx';
+import NotificationBell from '../../components/layout/NotificationBell';
 
 // ── Design tokens ──────────────────────────────────────────────────────────
 const T = {
-  blue: '#0C447C', lightBlue: '#1a7abf',
-  textDark: '#0f172a', textMid: '#374151', textMuted: '#64748b',
-  border: '#e2e8f0', bgWhite: '#ffffff', bgSubtle: '#f8fafc',
-  radius: 12, radiusSm: 8,
+  blue: '#7C3AED', lightBlue: '#a855f7',
+  textDark: '#111827', textMid: '#374151', textMuted: '#64748b',
+  border: 'rgba(0,0,0,0.05)', bgWhite: '#ffffff', bgSubtle: 'rgba(248, 250, 252, 0.7)',
+  radius: 20, radiusSm: 12,
 };
 
 function pickValue(obj, keys, fallback = '') {
@@ -53,7 +55,7 @@ export default function MarchesListPage({ fixedType = null }) {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const user = useAuthStore((state) => state.user);
+  const { user, logout } = useAuthStore();
 
   const [filterFournisseur, setFilterFournisseur] = useState('');
   const [filterDateFrom,    setFilterDateFrom]    = useState('');
@@ -155,45 +157,7 @@ export default function MarchesListPage({ fixedType = null }) {
 
   return (
     <div style={{ display: 'grid', gap: 16, paddingBottom: 40 }}>
-      {/* ── Header action ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ fontSize: 20, fontWeight: 700, color: T.textDark, margin: 0 }}>{pageTitle}</h2>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button
-            style={{
-              ...btnSecondary,
-              background: showFilters ? '#e2e8f0' : '#fff',
-              color: T.textDark,
-              border: `1px solid ${T.border}`,
-              borderRadius: T.radiusSm,
-              padding: '8px 16px',
-              cursor: 'pointer',
-              fontWeight: 600,
-              fontSize: 13,
-              display: 'inline-flex',
-              alignItems: 'center',
-            }}
-            onClick={() => setShowFilters(!showFilters)}
-          >
-            <IconFilter /> {showFilters ? 'Masquer filtres' : 'Filtres'}
-          </button>
-          {canCreate && (
-            <button
-              style={btnPrimary}
-              onClick={() => {
-                const basePath = fixedType === 'bon_commande' ? 'bons-commande' : fixedType === 'donation' ? 'dons' : 'marches';
-                navigate(`${basePrefix}/${basePath}/nouveau?type=${fixedType || 'marche'}`);
-              }}
-            >
-              + {buttonLabel}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* ── Table shell ── */}
       <div style={tableShell}>
-
         {/* Toolbar / filters */}
         {showFilters && (
           <div style={toolbar}>
@@ -311,11 +275,18 @@ export default function MarchesListPage({ fixedType = null }) {
 }
 
 // ── Styles ─────────────────────────────────────────────────────────────────
-const tableShell  = { border: `1px solid ${T.border}`, borderRadius: T.radius, overflow: 'hidden', background: T.bgWhite };
-const toolbar     = { padding: '12px 16px', background: T.bgSubtle, borderBottom: `1px solid ${T.border}` };
-const thStyle     = { padding: '9px 12px', fontSize: 12, fontWeight: 700, color: T.textMuted, textAlign: 'left', borderBottom: `1px solid ${T.border}`, background: T.bgSubtle };
-const tdStyle     = { padding: '10px 12px', fontSize: 13, color: T.textMid, verticalAlign: 'middle' };
-const selectStyle = { border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: '7px 10px', fontSize: 13, color: T.textDark, background: T.bgWhite, width: '100%' };
-const btnPrimary  = { border: 'none', borderRadius: T.radiusSm, padding: '8px 16px', background: T.blue, color: '#fff', cursor: 'pointer', fontWeight: 600, fontSize: 13 };
-const btnSecondary = { border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: '8px 16px', background: '#fff', color: T.textDark, cursor: 'pointer', fontWeight: 600, fontSize: 13, display: 'inline-flex', alignItems: 'center' };
-const btnConfirmer = { border: `1px solid #15803d`, borderRadius: T.radiusSm, padding: '5px 10px', background: '#f0fdf4', color: '#15803d', cursor: 'pointer', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap' };
+const tableShell  = {
+  border: '1px solid rgba(255, 255, 255, 0.70)',
+  borderRadius: 24,
+  overflow: 'hidden',
+  background: 'rgba(255, 255, 255, 0.85)',
+  boxShadow: '0 12px 32px rgba(15, 23, 42, 0.04)',
+  backdropFilter: 'blur(12px)',
+};
+const toolbar     = { padding: '16px 20px', background: 'rgba(248, 250, 252, 0.5)', borderBottom: `1px solid rgba(0,0,0,0.04)` };
+const thStyle     = { padding: '14px 16px', fontSize: 11, fontWeight: 700, color: 'rgba(15, 23, 42, 0.5)', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'left', borderBottom: `1px solid rgba(0,0,0,0.04)`, background: 'rgba(248, 250, 252, 0.9)' };
+const tdStyle     = { padding: '14px 16px', fontSize: 13, color: '#374151', verticalAlign: 'middle', borderBottom: '1px solid rgba(0,0,0,0.03)' };
+const selectStyle = { border: `1px solid rgba(15, 23, 42, 0.08)`, borderRadius: 12, padding: '10px 14px', fontSize: 13, color: '#111827', background: '#fff', width: '100%', outline: 'none', transition: 'all 0.2s' };
+const btnPrimary  = { border: 'none', borderRadius: 12, padding: '10px 18px', background: '#7C3AED', color: '#fff', cursor: 'pointer', fontWeight: 700, fontSize: 13, boxShadow: '0 4px 12px rgba(124, 58, 237, 0.18)', transition: 'all 0.2s' };
+const btnSecondary = { border: `1px solid rgba(15, 23, 42, 0.08)`, borderRadius: 12, padding: '10px 18px', background: '#fff', color: '#111827', cursor: 'pointer', fontWeight: 600, fontSize: 13, display: 'inline-flex', alignItems: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.02)', transition: 'all 0.2s' };
+const btnConfirmer = { border: `1px solid #16a34a`, borderRadius: 10, padding: '5px 10px', background: '#ecfdf5', color: '#16a34a', cursor: 'pointer', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', transition: 'all 0.2s' };
