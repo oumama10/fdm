@@ -807,3 +807,277 @@ class StatistiquesDemandesView(APIView):
                 "services": services,
             }
         )
+
+
+class StatistiquesDechargesView(APIView):
+    """GET /api/reporting/statistiques_decharges/?annee=&service="""
+
+    permission_classes = [IsGestionnaireOrAdmin]
+
+    def get(self, request):
+        from apps.decharge.models import Decharge, LigneDecharge, SignatureDecharge  # noqa: PLC0415
+        from apps.users.models import Service  # noqa: PLC0415
+
+        annee = request.query_params.get("annee")
+        service_id = request.query_params.get("service")
+
+        try:
+            annee = int(annee) if annee else timezone.now().year
+        except ValueError:
+            return Response({"error": "annee doit être un entier."}, status=400)
+
+        qs = Decharge.objects.filter(date_generation__year=annee)
+        if service_id:
+            qs = qs.filter(id_demande__id_service_id=service_id)
+
+        # ── KPIs ────────────────────────────────────────────────────────────
+        total = qs.count()
+        en_attente_signature = qs.filter(statut="en_attente_signature").count()
+
+        # Livrées ce mois (current calendar month)
+        today = timezone.localdate()
+        livrees_ce_mois = qs.filter(
+            statut="livree",
+            date_livraison__year=today.year,
+            date_livraison__month=today.month,
+        ).count()
+
+        # Délai moyen de signature (jours)
+        signed_decharges = qs.filter(
+            signature__statut="signe",
+            signature__date_signature__isnull=False,
+        )
+        delai_moyen = None
+        if signed_decharges.exists():
+            from django.db.models import Avg, ExpressionWrapper, DurationField  # noqa: PLC0415
+
+            avg_delta = signed_decharges.annotate(
+                delai=ExpressionWrapper(
+                    F("signature__date_signature") - F("date_generation"),
+                    output_field=DurationField(),
+                )
+            ).aggregate(avg_delai=Avg("delai"))["avg_delai"]
+            if avg_delta:
+                try:
+                    delai_moyen = round(avg_delta.total_seconds() / 86400, 1)
+                except AttributeError:
+                    try:
+                        delai_moyen = round(float(avg_delta) / 86400, 1)
+                    except (ValueError, TypeError):
+                        delai_moyen = None
+
+        # ── Evolution mensuelle (Stacked BarChart structure) ────────────────
+        monthly_groups = (
+            qs.annotate(mois=TruncMonth("date_generation"))
+            .values("mois", "statut")
+            .annotate(total=Count("id_decharge"))
+            .order_by("mois")
+        )
+
+        evolution_map = {}
+        for row in monthly_groups:
+            m = row["mois"]
+            if not m:
+                continue
+            m_str = m.strftime("%Y-%m") if hasattr(m, "strftime") else str(m)[:7]
+
+            evolution_map.setdefault(
+                m_str,
+                {
+                    "mois": m_str,
+                    "generee": 0,
+                    "en_attente_signature": 0,
+                    "signee": 0,
+                    "livree": 0,
+                },
+            )
+            statut = row["statut"]
+            if statut in evolution_map[m_str]:
+                evolution_map[m_str][statut] = row["total"]
+
+        evolution_mensuelle = sorted(evolution_map.values(), key=lambda x: x["mois"])
+
+        # ── Délai moyen par mois (LineChart) ───────────────────────────────
+        monthly_delays = (
+            signed_decharges.annotate(mois=TruncMonth("date_generation"))
+            .values("mois")
+            .annotate(
+                avg_delai=Avg(
+                    ExpressionWrapper(
+                        F("signature__date_signature") - F("date_generation"),
+                        output_field=DurationField(),
+                    )
+                )
+            )
+            .order_by("mois")
+        )
+        delai_evolution = []
+        for row in monthly_delays:
+            m = row["mois"]
+            if not m:
+                continue
+            m_str = m.strftime("%Y-%m") if hasattr(m, "strftime") else str(m)[:7]
+            avg_d = row["avg_delai"]
+            delai_jours = 0
+            if avg_d:
+                try:
+                    delai_jours = round(avg_d.total_seconds() / 86400, 1)
+                except AttributeError:
+                    try:
+                        delai_jours = round(float(avg_d) / 86400, 1)
+                    except (ValueError, TypeError):
+                        delai_jours = 0
+            delai_evolution.append({"mois": m_str, "delai": delai_jours})
+
+        # ── Par service destinataire (BarChart horizontal) ──────────────────
+        par_service = list(
+            qs.values(nom_service=F("id_demande__id_service__nom_service"))
+            .annotate(total=Count("id_decharge"))
+            .order_by("-total")[:10]
+        )
+
+        # ── Répartition consommable vs bien inventaire (PieChart) ──────────
+        lignes_qs = LigneDecharge.objects.filter(id_decharge__in=qs)
+        repartition_lignes = list(
+            lignes_qs.values("type_ligne")
+            .annotate(total=Count("id_ligne_decharge"), quantite_totale=Sum("quantite"))
+            .order_by("type_ligne")
+        )
+
+        # ── Pipeline Decharges ──────────────────────────────────────────────
+        pipeline_generee = total
+        pipeline_signee = qs.filter(statut__in=["signee", "livree"]).count()
+        pipeline_livree = qs.filter(statut="livree").count()
+
+        pipeline = [
+            {"stage": "Générées", "count": pipeline_generee},
+            {"stage": "Signées", "count": pipeline_signee},
+            {"stage": "Livrées", "count": pipeline_livree},
+        ]
+
+        # Services list for filter
+        services = list(
+            Service.objects.filter(actif=True)
+            .values("id_service", "nom_service")
+            .order_by("nom_service")
+        )
+
+        return Response(
+            {
+                "annee": annee,
+                "kpis": {
+                    "total": total,
+                    "en_attente_signature": en_attente_signature,
+                    "livrees_ce_mois": livrees_ce_mois,
+                    "delai_moyen": delai_moyen,
+                },
+                "evolution_mensuelle": evolution_mensuelle,
+                "delai_evolution": delai_evolution,
+                "par_service": par_service,
+                "repartition_lignes": repartition_lignes,
+                "pipeline": pipeline,
+                "services": services,
+            }
+        )
+
+
+class StatistiquesRetoursView(APIView):
+    """GET /api/reporting/statistiques_retours/?annee=&service="""
+
+    permission_classes = [IsGestionnaireOrAdmin]
+
+    def get(self, request):
+        from apps.returns.models import RetourMateriel  # noqa: PLC0415
+        from apps.users.models import Service  # noqa: PLC0415
+
+        annee = request.query_params.get("annee")
+        service_id = request.query_params.get("service")
+
+        try:
+            annee = int(annee) if annee else timezone.now().year
+        except ValueError:
+            return Response({"error": "annee doit être un entier."}, status=400)
+
+        qs = RetourMateriel.objects.filter(date_retour__year=annee)
+        if service_id:
+            qs = qs.filter(id_retourne_par__id_service_id=service_id)
+
+        # ── KPIs ────────────────────────────────────────────────────────────
+        today = timezone.localdate()
+        total_ce_mois = qs.filter(
+            date_retour__year=today.year,
+            date_retour__month=today.month,
+        ).count()
+
+        en_attente = qs.filter(statut="en_attente").count()
+
+        treated = qs.filter(statut="traite")
+        total_treated = treated.count()
+
+        repares = treated.filter(decision="repare").count()
+        taux_reparation = round((repares / total_treated) * 100) if total_treated > 0 else 0
+
+        reutilises = treated.filter(decision__in=["en_stock", "reaffecte"]).count()
+        taux_reutilisation = round((reutilises / total_treated) * 100) if total_treated > 0 else 0
+
+        # ── Evolution mensuelle (BarChart) ──────────────────────────────────
+        monthly_groups = (
+            qs.annotate(mois=TruncMonth("date_retour"))
+            .values("mois")
+            .annotate(total=Count("id_retour"))
+            .order_by("mois")
+        )
+
+        evolution_mensuelle = []
+        for row in monthly_groups:
+            m = row["mois"]
+            if not m:
+                continue
+            m_str = m.strftime("%Y-%m") if hasattr(m, "strftime") else str(m)[:7]
+            evolution_mensuelle.append({"mois": m_str, "total": row["total"]})
+
+        # ── Répartition par motif (PieChart) ────────────────────────────────
+        repartition_motif = list(
+            qs.values("motif_retour")
+            .annotate(count=Count("id_retour"))
+            .order_by("motif_retour")
+        )
+
+        # ── Répartition par décision (PieChart) ─────────────────────────────
+        repartition_decision = list(
+            treated.exclude(decision="")
+            .values("decision")
+            .annotate(count=Count("id_retour"))
+            .order_by("decision")
+        )
+
+        # ── Top ressources retournées (BarChart horizontal) ────────────────
+        top_ressources = list(
+            qs.values(designation=F("id_ressource__designation"))
+            .annotate(total=Count("id_retour"))
+            .order_by("-total")[:10]
+        )
+
+        # Services list for filter
+        services = list(
+            Service.objects.filter(actif=True)
+            .values("id_service", "nom_service")
+            .order_by("nom_service")
+        )
+
+        return Response(
+            {
+                "annee": annee,
+                "kpis": {
+                    "total_ce_mois": total_ce_mois,
+                    "en_attente": en_attente,
+                    "taux_reparation": taux_reparation,
+                    "taux_reutilisation": taux_reutilisation,
+                },
+                "evolution_mensuelle": evolution_mensuelle,
+                "repartition_motif": repartition_motif,
+                "repartition_decision": repartition_decision,
+                "top_ressources": top_ressources,
+                "services": services,
+            }
+        )
