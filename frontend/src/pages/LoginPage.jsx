@@ -6,6 +6,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import { useAuthStore } from '../store/authStore';
+import logo from '../assets/logos_usmba_fmpdf.png';
 
 const loginSchema = z.object({
   email: z
@@ -43,10 +44,12 @@ export default function LoginPage() {
     () => ({
       width: '100%',
       maxWidth: 420,
-      background: '#ffffff',
-      borderRadius: 14,
-      boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
-      padding: 28,
+      background: 'rgba(255, 255, 255, 0.85)',
+      backdropFilter: 'blur(16px)',
+      borderRadius: 20,
+      border: '1px solid rgba(255, 255, 255, 0.6)',
+      boxShadow: '0 20px 40px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02)',
+      padding: 32,
     }),
     []
   );
@@ -74,30 +77,35 @@ export default function LoginPage() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#f3f4f6',
+        background: 'linear-gradient(135deg, #e0e7ff 0%, #f1f5f9 50%, #e0f2fe 100%)',
         padding: 16,
+        fontFamily: "'Inter', sans-serif",
       }}
     >
       <div style={cardStyle}>
-        <div style={{ textAlign: 'center', marginBottom: 22 }}>
+        <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <div
             style={{
-              width: 54,
-              height: 54,
-              margin: '0 auto 12px',
-              borderRadius: '50%',
-              background: '#111827',
-              color: '#fff',
-              display: 'grid',
-              placeItems: 'center',
-              fontWeight: 700,
+              height: 72,
+              margin: '0 auto 16px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            FM
+            <img
+              src={logo}
+              alt="FMPDF Logo"
+              style={{
+                maxHeight: '100%',
+                maxWidth: '100%',
+                objectFit: 'contain',
+              }}
+            />
           </div>
-          <h1 style={{ margin: 0, fontSize: 24, color: '#111827' }}>FMPDF</h1>
-          <p style={{ margin: '6px 0 0', fontSize: 14, color: '#6b7280' }}>
-            Faculté de Médecine et de Pharmacie de Dakar
+          <h1 style={{ margin: 0, fontSize: 22, color: '#1e293b', fontWeight: 800, fontFamily: "'Bricolage Grotesque', sans-serif", letterSpacing: '-0.02em' }}>FMPDF</h1>
+          <p style={{ margin: '6px 0 0', fontSize: 13, color: '#64748b', fontWeight: 500, lineHeight: 1.4 }}>
+            Faculté de Médecine, de Pharmacie et de Médecine Dentaire de Fès
           </p>
         </div>
 
@@ -109,7 +117,7 @@ export default function LoginPage() {
             <input
               id="email"
               type="email"
-              placeholder="nom@universite.sn"
+              placeholder="nom@usmba.ac.ma"
               {...register('email')}
               style={{
                 width: '100%',
@@ -190,7 +198,7 @@ export default function LoginPage() {
             style={{
               width: '100%',
               border: 'none',
-              background: '#111827',
+              background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
               color: '#fff',
               borderRadius: 10,
               padding: '11px 12px',
@@ -198,6 +206,20 @@ export default function LoginPage() {
               fontWeight: 600,
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
               opacity: isSubmitting ? 0.7 : 1,
+              boxShadow: '0 4px 12px rgba(37, 99, 235, 0.2)',
+              transition: 'transform 0.15s ease, opacity 0.15s ease',
+            }}
+            onMouseEnter={(e) => {
+              if (!isSubmitting) {
+                e.currentTarget.style.transform = 'translateY(-1px)';
+                e.currentTarget.style.boxShadow = '0 6px 16px rgba(37, 99, 235, 0.3)';
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!isSubmitting) {
+                e.currentTarget.style.transform = 'none';
+                e.currentTarget.style.boxShadow = '0 4px 12px rgba(37, 99, 235, 0.2)';
+              }
             }}
           >
             {isSubmitting ? 'Connexion en cours…' : 'Se connecter'}

@@ -16,6 +16,7 @@ import {
   Legend,
   RadialBarChart,
   RadialBar,
+  Treemap,
 } from 'recharts';
 import {
   Activity,
@@ -55,6 +56,7 @@ import {
   getStockPeriodique,
   getStatistiquesDecharges,
   getStatistiquesRetours,
+  getStatistiquesInventaire,
 } from '../../api/reporting';
 import { getRessources } from '../../api/resources';
 import { getLots, getMarches } from '../../api/procurement';
@@ -65,6 +67,7 @@ const TABS = [
   { key: 'demandes', label: 'Statistiques Demandes', accent: '#e85d04', soft: '#fff7ed' },
   { key: 'decharges', label: 'Décharges & Signatures', accent: '#6366f1', soft: '#eef2ff' },
   { key: 'retours', label: 'Retours Matériel', accent: '#db2777', soft: '#fdf2f8' },
+  { key: 'inventaire', label: 'Inventaire & Instances', accent: '#059669', soft: '#ecfdf5' },
   { key: 'stock',  label: 'État du Stock',        accent: '#0C447C', soft: '#E6F1FB' },
   { key: 'bilan',  label: 'Bilan Annuel',          accent: '#7c3aed', soft: '#f5f3ff' },
   { key: 'achats', label: 'Statistiques Achats',   accent: '#0d9488', soft: '#f0fdfa' },
@@ -91,6 +94,21 @@ const URGENCE_LABELS = {
   normal: 'Normal',
   moyen: 'Moyen',
   urgent: 'Urgent',
+};
+
+const INVENTAIRE_STATUS_COLORS = {
+  en_stock: '#3b82f6',
+  en_service: '#10b981',
+  en_maintenance: '#f59e0b',
+  debarras: '#6b7280',
+};
+
+const INVENTAIRE_ETAT_COLORS = {
+  neuf: '#10b981',
+  bon_etat: '#3b82f6',
+  endommage: '#f59e0b',
+  hors_service: '#ef4444',
+  retourne: '#8b5cf6',
 };
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -121,10 +139,35 @@ function ChartTooltip({ active, payload, label }) {
     }}>
       {label && <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6, fontWeight: 600, letterSpacing: '0.02em' }}>{label}</div>}
       {payload.map((p) => (
-        <div key={p.dataKey} style={{ fontSize: 13, fontWeight: 700, color: p.color, marginBottom: 2 }}>
+        <div key={p.dataKey} style={{ fontSize: 13, fontWeight: 700, color: p.color || '#0f172a', marginBottom: 2 }}>
           {p.name} : {fmt(p.value)}
         </div>
       ))}
+    </div>
+  );
+}
+
+function TreemapTooltip({ active, payload }) {
+  if (!active || !payload?.length) return null;
+  const data = payload[0].payload;
+  if (!data) return null;
+  return (
+    <div style={{
+      background: 'rgba(255,255,255,0.95)',
+      backdropFilter: 'blur(12px)',
+      border: '1px solid rgba(0,0,0,0.06)',
+      borderRadius: 12,
+      padding: '10px 14px',
+      boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+      minWidth: 160,
+    }}>
+      <div style={{ fontSize: 12, color: '#0f172a', fontWeight: 700, marginBottom: 6 }}>{data.name}</div>
+      <div style={{ fontSize: 13, fontWeight: 600, color: '#059669', marginBottom: 2 }}>
+        Instances : <span style={{ fontWeight: 800 }}>{fmt(data.value)}</span>
+      </div>
+      <div style={{ fontSize: 13, fontWeight: 600, color: '#0ea5e9' }}>
+        Valeur : <span style={{ fontWeight: 800 }}>{fmt(data.valeur)} DH</span>
+      </div>
     </div>
   );
 }
@@ -133,68 +176,125 @@ function ChartTooltip({ active, payload, label }) {
 function KpiCard({ label, value, icon: Icon, accent, soft, unit }) {
   return (
     <div style={{
-      border: '1px solid',
-      borderRadius: 16,
-      padding: '16px 18px',
-      borderColor: `${accent}20`,
+      border: '1px solid rgba(255, 255, 255, 0.7)',
+      borderRadius: 24,
+      padding: '20px 22px',
       background: `linear-gradient(135deg, ${soft} 0%, #ffffff 100%)`,
-      transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'default',
+      boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.04)',
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'space-between',
+      minHeight: 120,
     }}
-    onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = `0 8px 24px ${accent}18`; }}
-    onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}
+    onMouseEnter={(e) => {
+      e.currentTarget.style.transform = 'translateY(-4px)';
+      e.currentTarget.style.boxShadow = `0 20px 30px -10px ${accent}25`;
+    }}
+    onMouseLeave={(e) => {
+      e.currentTarget.style.transform = 'translateY(0)';
+      e.currentTarget.style.boxShadow = '0 10px 25px -5px rgba(0, 0, 0, 0.04)';
+    }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', width: '100%', marginBottom: 12 }}>
         <div style={{
           width: 42, height: 42, borderRadius: 12,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-          background: `linear-gradient(135deg, ${accent}20 0%, ${accent}10 100%)`,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: `linear-gradient(135deg, ${accent}15 0%, ${accent}08 100%)`,
         }}>
-          <Icon size={19} color={accent} strokeWidth={2.2} />
+          <Icon size={20} strokeWidth={2} color={accent} />
         </div>
-        <div>
-          <div style={{ fontSize: 11, color: '#64748b', marginBottom: 3, fontWeight: 500, letterSpacing: '0.03em' }}>{label}</div>
-          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1, color: accent, fontFeatureSettings: '"tnum"' }}>{fmt(value)}</div>
-          {unit && <div style={{ fontSize: 10, color: accent, opacity: 0.6, fontWeight: 600, marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{unit}</div>}
-        </div>
+      </div>
+      <div style={{ marginTop: 'auto' }}>
+        <p style={{
+          fontFamily: "'Bricolage Grotesque', sans-serif",
+          fontSize: 28,
+          fontWeight: 800,
+          lineHeight: 1,
+          color: accent,
+          margin: 0,
+          fontFeatureSettings: '"tnum"',
+        }}>
+          {fmt(value)}
+        </p>
+        <p style={{
+          fontSize: 11,
+          fontWeight: 600,
+          color: 'rgba(0,0,0,0.45)',
+          marginTop: 6,
+          textTransform: 'uppercase',
+          letterSpacing: '0.05em',
+          margin: '4px 0 0 0',
+        }}>
+          {label} {unit && <span style={{ fontSize: 9, opacity: 0.8 }}>({unit})</span>}
+        </p>
       </div>
     </div>
   );
 }
 
 function GlowKpiCard({ label, value, icon: Icon, gradient, unit, suffix }) {
+  const shadowColor = 'rgba(124, 58, 237, 0.25)';
   return (
     <div style={{
-      borderRadius: 18,
+      borderRadius: 24,
       padding: '20px 22px',
       background: gradient,
       color: '#fff',
       position: 'relative',
       overflow: 'hidden',
-      transition: 'transform 0.25s ease, box-shadow 0.25s ease',
+      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
       cursor: 'default',
+      boxShadow: `0 10px 25px -5px ${shadowColor}`,
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'space-between',
+      minHeight: 120,
     }}
-    onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-3px) scale(1.01)'; e.currentTarget.style.boxShadow = '0 12px 40px rgba(0,0,0,0.2)'; }}
-    onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0) scale(1)'; e.currentTarget.style.boxShadow = 'none'; }}
+    onMouseEnter={(e) => {
+      e.currentTarget.style.transform = 'translateY(-4px)';
+      e.currentTarget.style.boxShadow = `0 20px 30px -10px ${shadowColor}`;
+    }}
+    onMouseLeave={(e) => {
+      e.currentTarget.style.transform = 'translateY(0)';
+      e.currentTarget.style.boxShadow = `0 10px 25px -5px ${shadowColor}`;
+    }}
     >
-      <div style={{ position: 'absolute', top: -12, right: -12, width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.08)' }} />
-      <div style={{ position: 'absolute', bottom: -20, left: -10, width: 60, height: 60, borderRadius: '50%', background: 'rgba(255,255,255,0.05)' }} />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, position: 'relative', zIndex: 1 }}>
+      <div style={{ position: 'absolute', top: -12, right: -12, width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', pointerEvents: 'none' }} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', width: '100%', marginBottom: 12, position: 'relative', zIndex: 1 }}>
         <div style={{
-          width: 46, height: 46, borderRadius: 14,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+          width: 42, height: 42, borderRadius: 12,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'rgba(255,255,255,0.18)',
           backdropFilter: 'blur(8px)',
         }}>
           <Icon size={22} color="#fff" strokeWidth={2} />
         </div>
-        <div>
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)', marginBottom: 4, fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}>{label}</div>
-          <div style={{ fontSize: 28, fontWeight: 900, lineHeight: 1, fontFeatureSettings: '"tnum"' }}>
-            {typeof value === 'number' ? fmt(value) : value}{suffix && <span style={{ fontSize: 16, fontWeight: 600, marginLeft: 2, opacity: 0.85 }}>{suffix}</span>}
-          </div>
-          {unit && <div style={{ fontSize: 10, opacity: 0.7, fontWeight: 600, marginTop: 3 }}>{unit}</div>}
-        </div>
+      </div>
+      <div style={{ marginTop: 'auto', position: 'relative', zIndex: 1 }}>
+        <p style={{
+          fontFamily: "'Bricolage Grotesque', sans-serif",
+          fontSize: 28,
+          fontWeight: 800,
+          lineHeight: 1,
+          color: '#fff',
+          margin: 0,
+          fontFeatureSettings: '"tnum"',
+        }}>
+          {typeof value === 'number' ? fmt(value) : value}{suffix && <span style={{ fontSize: 16, fontWeight: 600, marginLeft: 2, opacity: 0.85 }}>{suffix}</span>}
+        </p>
+        <p style={{
+          fontSize: 11,
+          fontWeight: 600,
+          color: 'rgba(255,255,255,0.7)',
+          marginTop: 6,
+          textTransform: 'uppercase',
+          letterSpacing: '0.05em',
+          margin: '4px 0 0 0',
+        }}>
+          {label} {unit && <span style={{ fontSize: 9, opacity: 0.8 }}>({unit})</span>}
+        </p>
       </div>
     </div>
   );
@@ -203,50 +303,60 @@ function GlowKpiCard({ label, value, icon: Icon, gradient, unit, suffix }) {
 function SectionShell({ title, children, action }) {
   return (
     <div style={{
-      border: '1px solid rgba(0,0,0,0.06)',
-      borderRadius: 16,
-      background: '#fff',
+      border: '1px solid rgba(255, 255, 255, 0.7)',
+      borderRadius: 24,
+      background: 'rgba(255, 255, 255, 0.85)',
+      backdropFilter: 'blur(12px)',
       overflow: 'hidden',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-      transition: 'box-shadow 0.2s ease',
-    }}>
+      boxShadow: '0 12px 32px rgba(15, 23, 42, 0.04)',
+      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+    }}
+    onMouseEnter={(e) => {
+      e.currentTarget.style.transform = 'translateY(-2px)';
+      e.currentTarget.style.boxShadow = '0 18px 40px rgba(15, 23, 42, 0.06)';
+    }}
+    onMouseLeave={(e) => {
+      e.currentTarget.style.transform = 'translateY(0)';
+      e.currentTarget.style.boxShadow = '0 12px 32px rgba(15, 23, 42, 0.04)';
+    }}
+    >
       {title && (
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '14px 18px',
-          borderBottom: '1px solid rgba(0,0,0,0.06)',
+          padding: '16px 20px',
+          borderBottom: '1px solid rgba(0,0,0,0.04)',
           background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
         }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', letterSpacing: '0.01em' }}>{title}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', letterSpacing: '0.01em', fontFamily: "'Bricolage Grotesque', sans-serif" }}>{title}</span>
           {action}
         </div>
       )}
-      <div style={{ padding: 18 }}>{children}</div>
+      <div style={{ padding: 20 }}>{children}</div>
     </div>
   );
 }
 
 function TableShell({ columns, rows, empty = 'Aucune donnée.' }) {
   return (
-    <div style={{ overflowX: 'auto' }}>
-      <table style={tableStyle}>
+    <div style={{ overflowX: 'auto', borderRadius: 16, border: '1px solid rgba(0,0,0,0.05)' }}>
+      <table style={{ ...tableStyle, borderCollapse: 'collapse', width: '100%' }}>
         <thead>
-          <tr style={headRowStyle}>
+          <tr style={{ background: '#fafbff' }}>
             {columns.map((c) => (
-              <th key={c.key} style={{ ...thStyle, width: c.width }}>{c.label}</th>
+              <th key={c.key} style={{ ...thStyle, width: c.width, padding: '12px 16px', borderBottom: '1px solid rgba(0,0,0,0.04)' }}>{c.label}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.length === 0
-            ? <tr><td colSpan={columns.length} style={emptyCellStyle}>{empty}</td></tr>
+            ? <tr><td colSpan={columns.length} style={{ ...emptyCellStyle, padding: 24 }}>{empty}</td></tr>
             : rows.map((row, i) => (
-              <tr key={i} style={row._rowStyle || bodyRowStyle}
-                onMouseEnter={(e) => { e.currentTarget.style.background = '#f8fafc'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = row._rowStyle?.background || 'transparent'; }}
+              <tr key={i} style={{ ...bodyRowStyle, borderTop: '1px solid rgba(0,0,0,0.04)', transition: 'background 0.2s ease' }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(124, 58, 237, 0.04)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
               >
                 {columns.map((c) => (
-                  <td key={c.key} style={tdStyle}>{row[c.key]}</td>
+                  <td key={c.key} style={{ ...tdStyle, padding: '12px 16px' }}>{row[c.key]}</td>
                 ))}
               </tr>
             ))}
@@ -400,6 +510,14 @@ export default function ReportingPage() {
       ...(retoursService ? { service: retoursService } : {}),
     }),
     enabled: mainTab === 'retours',
+    staleTime: STALE_TIME,
+  });
+
+  // ── Inventaire query ──────────────────────────────────────────────────────
+  const inventaireStatsQuery = useQuery({
+    queryKey: ['reporting', 'statistiques-inventaire'],
+    queryFn: getStatistiquesInventaire,
+    enabled: mainTab === 'inventaire',
     staleTime: STALE_TIME,
   });
 
@@ -617,6 +735,16 @@ export default function ReportingPage() {
     decision: d.decision,
   })).filter((d) => d.value > 0);
 
+  // ── Inventaire derived data ───────────────────────────────────────────────
+  const inventaireData = inventaireStatsQuery.data?.data || {};
+  const inventaireKpis = inventaireData.kpis || {};
+  const distributionStatut = inventaireData.distribution_statut || [];
+  const distributionEtat = inventaireData.distribution_etat || [];
+  const valeurParCategorie = inventaireData.valeur_par_categorie || [];
+  const ageParc = inventaireData.age_parc || [];
+  const tauxUtilisationRessource = inventaireData.taux_utilisation_ressource || [];
+  const affectationParService = inventaireData.affectation_par_service || [];
+
   const ressources = ressourcesQuery.data?.data || [];
   const activeTab = TABS.find((t) => t.key === mainTab);
 
@@ -636,8 +764,25 @@ export default function ReportingPage() {
                   borderColor: tab.accent,
                   background: `linear-gradient(135deg, ${tab.soft} 0%, #fff 100%)`,
                   color: tab.accent,
-                  boxShadow: `0 2px 12px ${tab.accent}20`,
+                  boxShadow: `0 8px 20px ${tab.accent}15`,
+                  fontWeight: 700,
                 } : {}),
+              }}
+              onMouseEnter={(e) => {
+                if (!active) {
+                  e.currentTarget.style.borderColor = tab.accent;
+                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.8)';
+                  e.currentTarget.style.color = tab.accent;
+                  e.currentTarget.style.boxShadow = `0 4px 12px ${tab.accent}08`;
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!active) {
+                  e.currentTarget.style.borderColor = 'rgba(0,0,0,0.06)';
+                  e.currentTarget.style.background = '#fff';
+                  e.currentTarget.style.color = '#475569';
+                  e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.02)';
+                }
               }}>
               {tab.label}
             </button>
@@ -1265,6 +1410,200 @@ export default function ReportingPage() {
         </div>
       )}
 
+      {/* ══════════════════════ INVENTAIRE & INSTANCES ═══════════════════════ */}
+      {mainTab === 'inventaire' && (
+        <div style={contentGrid}>
+          {/* ── Hero KPIs (gradient cards) ────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 14 }}>
+            <GlowKpiCard
+              label="Total Instances"
+              value={inventaireKpis.total_instances || 0}
+              icon={Boxes}
+              gradient="linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%)"
+            />
+            <GlowKpiCard
+              label="Valeur Totale"
+              value={inventaireKpis.valeur_totale_parc || 0}
+              icon={ShoppingBag}
+              gradient="linear-gradient(135deg, #0284c7 0%, #0ea5e9 50%, #38bdf8 100%)"
+              suffix=" DH"
+            />
+            <GlowKpiCard
+              label="Taux d'utilisation global"
+              value={inventaireKpis.taux_utilisation_global || 0}
+              icon={Target}
+              gradient="linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #818cf8 100%)"
+              suffix="%"
+            />
+            <GlowKpiCard
+              label="En maintenance"
+              value={inventaireKpis.en_maintenance || 0}
+              icon={Wrench}
+              gradient="linear-gradient(135deg, #d97706 0%, #f59e0b 50%, #fbbf24 100%)"
+            />
+            <GlowKpiCard
+              label="Au débarras"
+              value={inventaireKpis.au_debarras || 0}
+              icon={XCircle}
+              gradient="linear-gradient(135deg, #dc2626 0%, #ef4444 50%, #f87171 100%)"
+            />
+          </div>
+
+          {/* ── First Row Charts ─────────────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(450px, 1fr))', gap: 16 }}>
+            <SectionShell title="Distribution par statut">
+              {distributionStatut.length === 0 ? (
+                <div style={emptyChartStyle}>Aucune donnée.</div>
+              ) : (
+                <div style={{ width: '100%', height: 300 }}>
+                  <ResponsiveContainer>
+                    <PieChart>
+                      <Pie
+                        data={distributionStatut}
+                        dataKey="count"
+                        nameKey="label"
+                        cx="50%"
+                        cy="45%"
+                        outerRadius={85}
+                        innerRadius={45}
+                        paddingAngle={4}
+                        cornerRadius={4}
+                      >
+                        {distributionStatut.map((entry) => (
+                          <Cell key={entry.statut} fill={INVENTAIRE_STATUS_COLORS[entry.statut] || '#94a3b8'} />
+                        ))}
+                      </Pie>
+                      <Tooltip content={<ChartTooltip />} />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </SectionShell>
+
+            <SectionShell title="Distribution par état">
+              {distributionEtat.length === 0 ? (
+                <div style={emptyChartStyle}>Aucune donnée.</div>
+              ) : (
+                <div style={{ width: '100%', height: 300 }}>
+                  <ResponsiveContainer>
+                    <PieChart>
+                      <Pie
+                        data={distributionEtat}
+                        dataKey="count"
+                        nameKey="label"
+                        cx="50%"
+                        cy="45%"
+                        outerRadius={85}
+                        innerRadius={45}
+                        paddingAngle={4}
+                        cornerRadius={4}
+                      >
+                        {distributionEtat.map((entry) => (
+                          <Cell key={entry.etat} fill={INVENTAIRE_ETAT_COLORS[entry.etat] || '#94a3b8'} />
+                        ))}
+                      </Pie>
+                      <Tooltip content={<ChartTooltip />} />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </SectionShell>
+          </div>
+
+          {/* ── Second Row Charts ────────────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(450px, 1fr))', gap: 16 }}>
+            <SectionShell title="Valeur du parc par catégorie (Treemap)">
+              {valeurParCategorie.length === 0 ? (
+                <div style={emptyChartStyle}>Aucune donnée.</div>
+              ) : (
+                <div style={{ width: '100%', height: 300 }}>
+                  <ResponsiveContainer>
+                    <Treemap
+                      data={valeurParCategorie}
+                      dataKey="value"
+                      nameKey="name"
+                      aspectRatio={4 / 3}
+                      stroke="#fff"
+                      fill="#059669"
+                      style={{ fontSize: 12, fontWeight: 600 }}
+                    >
+                      <Tooltip content={<TreemapTooltip />} />
+                    </Treemap>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </SectionShell>
+
+            <SectionShell title="Âge du parc (ancienneté)">
+              {ageParc.length === 0 ? (
+                <div style={emptyChartStyle}>Aucune donnée.</div>
+              ) : (
+                <div style={{ width: '100%', height: 300 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={ageParc} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                      <Tooltip content={<ChartTooltip />} />
+                      <Bar dataKey="count" name="Nombre d'instances" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </SectionShell>
+          </div>
+
+          {/* ── Third Row Charts ─────────────────────────────────────────── */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(450px, 1fr))', gap: 16 }}>
+            <SectionShell title="Taux d'utilisation par type de ressource (%)">
+              {tauxUtilisationRessource.length === 0 ? (
+                <div style={emptyChartStyle}>Aucune donnée.</div>
+              ) : (
+                <div style={{ width: '100%', height: 300 }}>
+                  <ResponsiveContainer>
+                    <BarChart
+                      layout="vertical"
+                      data={tauxUtilisationRessource}
+                      margin={{ top: 8, right: 16, bottom: 0, left: 10 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                      <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                      <YAxis dataKey="designation" type="category" tick={{ fontSize: 10, fill: '#475569', fontWeight: 600 }} axisLine={false} tickLine={false} width={120} />
+                      <Tooltip content={<ChartTooltip />} />
+                      <Bar dataKey="percentage" name="Taux d'utilisation (%)" fill="#6366f1" radius={[0, 4, 4, 0]} barSize={16} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </SectionShell>
+
+            <SectionShell title="Affectation par service et statut">
+              {affectationParService.length === 0 ? (
+                <div style={emptyChartStyle}>Aucune donnée.</div>
+              ) : (
+                <div style={{ width: '100%', height: 300 }}>
+                  <ResponsiveContainer>
+                    <BarChart data={affectationParService} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                      <XAxis dataKey="service" tick={{ fontSize: 10, fill: '#475569' }} axisLine={false} tickLine={false} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                      <Tooltip content={<ChartTooltip />} />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                      <Bar dataKey="en_stock" name="En stock" stackId="a" fill="#3b82f6" />
+                      <Bar dataKey="en_service" name="En service" stackId="a" fill="#10b981" />
+                      <Bar dataKey="en_maintenance" name="En maintenance" stackId="a" fill="#f59e0b" />
+                      <Bar dataKey="debarras" name="Au débarras" stackId="a" fill="#6b7280" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </SectionShell>
+          </div>
+        </div>
+      )}
+
       {/* ══════════════════════ ÉTAT DU STOCK ══════════════════════════════ */}
       {mainTab === 'stock' && (
         <div style={contentGrid}>
@@ -1469,17 +1808,40 @@ export default function ReportingPage() {
       {/* ══════════════════════ BILAN ANNUEL ═══════════════════════════════ */}
       {mainTab === 'bilan' && (
         <div style={contentGrid}>
-          {/* Year picker */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <FieldLabel label="Année">
-              <input type="number" style={{ ...inputStyle, width: 110 }}
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value || currentYear))} />
-            </FieldLabel>
+          {/* Controls Bar */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '14px 20px',
+            background: 'rgba(255, 255, 255, 0.75)',
+            backdropFilter: 'blur(12px)',
+            border: '1px solid rgba(255, 255, 255, 0.7)',
+            borderRadius: 20,
+            boxShadow: '0 8px 32px rgba(15, 23, 42, 0.03)',
+            gap: 16,
+            flexWrap: 'wrap',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: 10, background: '#f5f3ff', color: '#7c3aed' }}>
+                <Calendar size={18} />
+              </div>
+              <div>
+                <h3 style={{ fontSize: 13, fontWeight: 700, color: '#1f2937', margin: 0, fontFamily: "'Bricolage Grotesque', sans-serif" }}>Bilan de l'exercice</h3>
+                <p style={{ fontSize: 11, color: 'rgba(0,0,0,0.4)', margin: 0 }}>Visualisez l'état global pour l'année sélectionnée</p>
+              </div>
+            </div>
+            <div style={{ marginLeft: 'auto' }}>
+              <FieldLabel label="">
+                <input type="number" style={{ ...inputStyle, width: 110, textAlign: 'center', fontWeight: 700, fontSize: 14, borderColor: 'rgba(124, 58, 237, 0.2)' }}
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(Number(e.target.value || currentYear))} />
+              </FieldLabel>
+            </div>
           </div>
 
           {/* KPI row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
             <KpiCard label="Total acquisitions" value={bilanSummary.totalAcquisitions} icon={ArrowDownToLine} accent="#7c3aed" soft="#f5f3ff" unit="unités" />
             <KpiCard label="Total sorties"       value={bilanSummary.totalSorties}      icon={ArrowUpFromLine} accent="#0C447C" soft="#E6F1FB" unit="unités" />
             <KpiCard label="Donations"           value={bilanSummary.totalDonations}   icon={Gift}           accent="#16a34a" soft="#f0fdf4" unit="lots" />
@@ -1488,20 +1850,26 @@ export default function ReportingPage() {
           </div>
 
           {/* Charts */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
             <SectionShell title={`Acquisitions par mois — ${selectedYear}`}>
               {bilanMonthlyData.length === 0
                 ? <div style={emptyChartStyle}>Aucune donnée pour cette année.</div>
                 : (
                   <div style={{ width: '100%', height: 280 }}>
                     <ResponsiveContainer>
-                      <BarChart data={bilanMonthlyData} margin={{ top: 4, right: 16, bottom: 0, left: 0 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                        <XAxis dataKey="mois" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                        <Tooltip content={<ChartTooltip />} />
-                        <Bar dataKey="total" name="Acquisitions" fill="#7c3aed" radius={[4, 4, 0, 0]} />
-                      </BarChart>
+                      <AreaChart data={bilanMonthlyData} margin={{ top: 4, right: 6, left: -24, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="bilanAcquisitionsGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#7c3aed" stopOpacity={0.25} />
+                            <stop offset="95%" stopColor="#7c3aed" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid vertical={false} stroke="rgba(15,23,42,0.05)" />
+                        <XAxis dataKey="mois" tick={{ fontSize: 10, fill: 'rgba(15,23,42,0.35)', fontFamily: 'DM Sans' }} axisLine={false} tickLine={false} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: 'rgba(15,23,42,0.35)', fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+                        <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgba(124, 58, 237, 0.1)', strokeWidth: 1 }} />
+                        <Area type="monotone" dataKey="total" name="Volume acquisitions" stroke="#7c3aed" strokeWidth={2.5} fill="url(#bilanAcquisitionsGrad)" dot={{ r: 3, strokeWidth: 1, fill: '#7c3aed' }} activeDot={{ r: 5, strokeWidth: 0, fill: '#7c3aed' }} />
+                      </AreaChart>
                     </ResponsiveContainer>
                   </div>
                 )}
@@ -1511,63 +1879,135 @@ export default function ReportingPage() {
               {entitePieData.every((d) => d.value === 0)
                 ? <div style={emptyChartStyle}>Aucune consommation enregistrée.</div>
                 : (
-                  <div style={{ width: '100%', height: 280 }}>
-                    <ResponsiveContainer>
-                      <PieChart>
-                        <Pie data={entitePieData} dataKey="value" nameKey="name"
-                          cx="50%" cy="45%" outerRadius={90} innerRadius={40}
-                          paddingAngle={3}>
-                          {entitePieData.map((entry, i) => (
-                            <Cell key={entry.name} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip content={<ChartTooltip />} />
-                        <Legend wrapperStyle={{ fontSize: 11 }} />
-                      </PieChart>
-                    </ResponsiveContainer>
+                  <div>
+                    <div style={{ position: 'relative', height: 180, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie data={entitePieData} dataKey="value" nameKey="name"
+                            cx="50%" cy="50%" innerRadius={55} outerRadius={75}
+                            paddingAngle={4} startAngle={90} endAngle={-270}>
+                            {entitePieData.map((entry, i) => (
+                              <Cell key={entry.name} fill={PIE_COLORS[i % PIE_COLORS.length]} style={{ outline: 'none' }} />
+                            ))}
+                          </Pie>
+                          <Tooltip content={<ChartTooltip />} />
+                        </PieChart>
+                      </ResponsiveContainer>
+
+                      {/* Center Text inside the Donut */}
+                      <div style={{
+                        position: 'absolute',
+                        textAlign: 'center',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        pointerEvents: 'none',
+                      }}>
+                        <span style={{ fontSize: 20, fontWeight: 800, color: '#111827', fontFamily: "'Bricolage Grotesque', sans-serif", lineHeight: 1 }}>
+                          {fmt(entitePieData.reduce((acc, curr) => acc + curr.value, 0))}
+                        </span>
+                        <span style={{ fontSize: 9, color: 'rgba(0,0,0,0.4)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em', marginTop: 2 }}>
+                          Unités
+                        </span>
+                      </div>
+                    </div>
+
+                    <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {entitePieData.map((entry, i) => (
+                        <div key={entry.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 3, backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />
+                            <span style={{ color: 'rgba(0,0,0,0.6)', fontWeight: 500 }}>{entry.name}</span>
+                          </div>
+                          <span style={{ fontFamily: 'JetBrains Mono', fontWeight: 700, color: '#111827' }}>
+                            {fmt(entry.value)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
             </SectionShell>
           </div>
 
           {/* Marchés */}
-          <SectionShell title="Statistiques Marchés">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10 }}>
+          <SectionShell title="Suivi des Marchés de l'Exercice">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
               {[
-                { label: 'Réceptionnés & stockés', value: pick(bilanMarches.receptionnes, null, 0), accent: '#16a34a', soft: '#f0fdf4' },
-                { label: 'Non conformes',           value: pick(bilanMarches.nonConformes, bilanMarches.non_conformes, 0), accent: '#b91c1c', soft: '#fef2f2' },
-                { label: 'En attente livraison',    value: pick(bilanMarches.enAttente, bilanMarches.en_attente, 0), accent: '#f59e0b', soft: '#fffbeb' },
-              ].map(({ label, value, accent, soft }) => (
-                <div key={label} style={{ border: `1px solid ${accent}22`, borderRadius: 12, padding: '14px 16px', background: soft }}>
-                  <div style={{ fontSize: 11, color: '#475569', marginBottom: 4 }}>{label}</div>
-                  <div style={{ fontSize: 26, fontWeight: 800, color: accent }}>{fmt(value)}</div>
+                { label: 'Réceptionnés & stockés', value: pick(bilanMarches.receptionnes, null, 0), accent: '#16a34a', soft: '#ecfdf5', icon: CheckCircle2 },
+                { label: 'Non conformes',           value: pick(bilanMarches.nonConformes, bilanMarches.non_conformes, 0), accent: '#b91c1c', soft: '#fef2f2', icon: AlertTriangle },
+                { label: 'En attente livraison',    value: pick(bilanMarches.enAttente, bilanMarches.en_attente, 0), accent: '#f59e0b', soft: '#fffbeb', icon: Clock },
+              ].map(({ label, value, accent, soft, icon: Icon }) => (
+                <div key={label}
+                  style={{
+                    border: '1px solid rgba(255,255,255,0.7)',
+                    borderRadius: 18,
+                    padding: '16px 18px',
+                    background: `linear-gradient(135deg, ${soft} 0%, #ffffff 100%)`,
+                    boxShadow: '0 4px 20px rgba(0,0,0,0.01)',
+                    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 14,
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-2px)';
+                    e.currentTarget.style.boxShadow = `0 10px 24px -5px ${accent}20`;
+                    e.currentTarget.style.borderColor = `${accent}30`;
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'translateY(0)';
+                    e.currentTarget.style.boxShadow = '0 4px 20px rgba(0,0,0,0.01)';
+                    e.currentTarget.style.borderColor = 'rgba(255,255,255,0.7)';
+                  }}
+                >
+                  <div style={{
+                    width: 40, height: 40, borderRadius: 10,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    background: `linear-gradient(135deg, ${accent}15 0%, ${accent}08 100%)`,
+                    color: accent,
+                    flexShrink: 0,
+                  }}>
+                    <Icon size={18} strokeWidth={2.2} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, color: '#64748b', fontWeight: 600, letterSpacing: '0.01em', marginBottom: 2 }}>{label}</div>
+                    <div style={{ fontSize: 24, fontWeight: 800, color: accent, fontFamily: "'Bricolage Grotesque', sans-serif", lineHeight: 1 }}>{fmt(value)}</div>
+                  </div>
                 </div>
               ))}
             </div>
           </SectionShell>
 
           {/* Consommation par entité table */}
-          <SectionShell title="Détail consommation par entité">
+          <SectionShell title="Détail de la consommation par entité / service">
             <TableShell
               empty="Aucune donnée de consommation."
               columns={[
                 { key: 'entite',   label: 'Entité / Service' },
                 { key: 'demande',  label: 'Qté demandée', width: 130 },
                 { key: 'accorde',  label: 'Qté accordée', width: 130 },
-                { key: 'taux',     label: 'Taux service', width: 110 },
+                { key: 'taux',     label: 'Taux service', width: 160 },
               ]}
               rows={(bilanData?.consommationParEntite ?? bilanData?.consommation_par_entite ?? []).map((row) => {
                 const dem = Number(row.totalDemande ?? row.total_demande ?? 0);
                 const acc = Number(row.totalAccorde ?? row.total_accorde ?? 0);
                 const taux = dem > 0 ? Math.round((acc / dem) * 100) : 0;
+                const color = taux >= 80 ? '#16a34a' : taux >= 50 ? '#f59e0b' : '#b91c1c';
                 return {
-                  entite:  row.nomService ?? row.nom_service ?? '—',
+                  entite:  <span style={{ fontWeight: 600, color: '#1e293b' }}>{row.nomService ?? row.nom_service ?? '—'}</span>,
                   demande: fmt(dem),
-                  accorde: <span style={{ fontWeight: 600 }}>{fmt(acc)}</span>,
+                  accorde: <span style={{ fontWeight: 700, color: '#7c3aed' }}>{fmt(acc)}</span>,
                   taux:    (
-                    <span style={{ color: taux >= 80 ? '#16a34a' : taux >= 50 ? '#f59e0b' : '#b91c1c', fontWeight: 700 }}>
-                      {taux}%
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <div style={{ width: 80 }}>
+                        <ProgressBar value={acc} max={dem} color={color} height={6} />
+                      </div>
+                      <span style={{ color: color, fontWeight: 700, minWidth: 36, textAlign: 'right' }}>
+                        {taux}%
+                      </span>
+                    </div>
                   ),
                 };
               })}
@@ -1580,18 +2020,24 @@ export default function ReportingPage() {
       {mainTab === 'achats' && (
         <div style={contentGrid}>
           {/* Filter bar */}
-          <SectionShell title="Filtres">
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+          <SectionShell title="Filtres de recherche">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-end' }}>
               <FieldLabel label="Date début">
                 <input type="date" style={inputStyle} value={achatsFilters.date_debut}
+                  onFocus={(e) => { e.currentTarget.style.borderColor = '#0d9488'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(13, 148, 136, 0.08)'; }}
+                  onBlur={(e) => { e.currentTarget.style.borderColor = 'rgba(0,0,0,0.08)'; e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.01)'; }}
                   onChange={(e) => setAchatsFilters((p) => ({ ...p, date_debut: e.target.value }))} />
               </FieldLabel>
               <FieldLabel label="Date fin">
                 <input type="date" style={inputStyle} value={achatsFilters.date_fin}
+                  onFocus={(e) => { e.currentTarget.style.borderColor = '#0d9488'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(13, 148, 136, 0.08)'; }}
+                  onBlur={(e) => { e.currentTarget.style.borderColor = 'rgba(0,0,0,0.08)'; e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.01)'; }}
                   onChange={(e) => setAchatsFilters((p) => ({ ...p, date_fin: e.target.value }))} />
               </FieldLabel>
               <FieldLabel label="Type acquisition">
                 <select style={inputStyle} value={achatsFilters.type_acquisition}
+                  onFocus={(e) => { e.currentTarget.style.borderColor = '#0d9488'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(13, 148, 136, 0.08)'; }}
+                  onBlur={(e) => { e.currentTarget.style.borderColor = 'rgba(0,0,0,0.08)'; e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.01)'; }}
                   onChange={(e) => setAchatsFilters((p) => ({ ...p, type_acquisition: e.target.value }))}>
                   <option value="">Tous</option>
                   <option value="marche">Marché</option>
@@ -1601,6 +2047,8 @@ export default function ReportingPage() {
               </FieldLabel>
               <FieldLabel label="Entité">
                 <select style={inputStyle} value={achatsFilters.entite}
+                  onFocus={(e) => { e.currentTarget.style.borderColor = '#0d9488'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(13, 148, 136, 0.08)'; }}
+                  onBlur={(e) => { e.currentTarget.style.borderColor = 'rgba(0,0,0,0.08)'; e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.01)'; }}
                   onChange={(e) => setAchatsFilters((p) => ({ ...p, entite: e.target.value }))}>
                   <option value="">Toutes</option>
                   <option value="chu">Médecine</option>
@@ -1620,27 +2068,33 @@ export default function ReportingPage() {
             </div>
           </SectionShell>
 
-          {/* Bar chart */}
+          {/* Volume chart */}
           <SectionShell title="Volume d'achats par mois">
             {achatsBarData.length === 0
               ? <div style={emptyChartStyle}>Aucun mouvement pour cette période.</div>
               : (
                 <div style={{ width: '100%', height: 300 }}>
                   <ResponsiveContainer>
-                    <BarChart data={achatsBarData} margin={{ top: 4, right: 16, bottom: 0, left: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                      <XAxis dataKey="mois" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                      <Tooltip content={<ChartTooltip />} />
-                      <Bar dataKey="total" name="Volume" fill="#0d9488" radius={[4, 4, 0, 0]} />
-                    </BarChart>
+                    <AreaChart data={achatsBarData} margin={{ top: 4, right: 6, left: -24, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="achatsVolumeGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#0d9488" stopOpacity={0.25} />
+                          <stop offset="95%" stopColor="#0d9488" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid vertical={false} stroke="rgba(15,23,42,0.05)" />
+                      <XAxis dataKey="mois" tick={{ fontSize: 10, fill: 'rgba(15,23,42,0.35)', fontFamily: 'DM Sans' }} axisLine={false} tickLine={false} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: 'rgba(15,23,42,0.35)', fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+                      <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgba(13, 148, 136, 0.1)', strokeWidth: 1 }} />
+                      <Area type="monotone" dataKey="total" name="Volume d'achats" stroke="#0d9488" strokeWidth={2.5} fill="url(#achatsVolumeGrad)" dot={{ r: 3, strokeWidth: 1, fill: '#0d9488' }} activeDot={{ r: 5, strokeWidth: 0, fill: '#0d9488' }} />
+                    </AreaChart>
                   </ResponsiveContainer>
                 </div>
               )}
           </SectionShell>
 
           {/* Top tables */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
             <SectionShell title="Top 10 — Articles les plus commandés">
               <TableShell
                 empty="Aucun article pour les filtres sélectionnés."
@@ -1651,8 +2105,8 @@ export default function ReportingPage() {
                 ]}
                 rows={topData.topArticles.map((row, i) => ({
                   rang:        <span style={{ color: '#94a3b8', fontSize: 12, fontWeight: 700 }}>{i + 1}</span>,
-                  designation: row.designation,
-                  volume:      <span style={{ fontWeight: 700, color: '#0d9488' }}>{fmt(row.volume)}</span>,
+                  designation: <span style={{ fontWeight: 600, color: '#1e293b' }}>{row.designation}</span>,
+                  volume:      <span style={{ fontWeight: 800, color: '#0d9488', fontFamily: 'JetBrains Mono' }}>{fmt(row.volume)}</span>,
                 }))}
               />
             </SectionShell>
@@ -1667,8 +2121,8 @@ export default function ReportingPage() {
                 ]}
                 rows={topData.topFournisseurs.map((row, i) => ({
                   rang:        <span style={{ color: '#94a3b8', fontSize: 12, fontWeight: 700 }}>{i + 1}</span>,
-                  fournisseur: row.fournisseur,
-                  volume:      <span style={{ fontWeight: 700, color: '#0d9488' }}>{fmt(row.volume)}</span>,
+                  fournisseur: <span style={{ fontWeight: 600, color: '#1e293b' }}>{row.fournisseur}</span>,
+                  volume:      <span style={{ fontWeight: 800, color: '#0d9488', fontFamily: 'JetBrains Mono' }}>{fmt(row.volume)}</span>,
                 }))}
               />
             </SectionShell>
@@ -1686,10 +2140,11 @@ const contentGrid   = { display: 'grid', gap: 16 };
 const tabsRowStyle    = { display: 'flex', gap: 8, flexWrap: 'wrap' };
 const tabBtnStyle     = {
   display: 'inline-flex', alignItems: 'center', gap: 7,
-  padding: '9px 16px', borderRadius: 12,
-  border: '1px solid #dbe4ee', background: '#fff',
+  padding: '10px 18px', borderRadius: 16,
+  border: '1px solid rgba(0,0,0,0.06)', background: '#fff',
   color: '#475569', cursor: 'pointer', fontWeight: 600, fontSize: 13,
-  transition: 'all .2s ease',
+  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+  boxShadow: '0 2px 6px rgba(0,0,0,0.02)',
 };
 
 const subTabsRowStyle = { display: 'flex', gap: 8 };
@@ -1708,10 +2163,11 @@ const primaryBtnStyle = {
 };
 
 const inputStyle = {
-  border: '1px solid #dbe4ee', borderRadius: 10,
+  border: '1px solid rgba(0,0,0,0.08)', borderRadius: 12,
   padding: '8px 12px', fontSize: 13, background: '#fff', outline: 'none',
   color: '#0f172a',
-  transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+  transition: 'all 0.2s ease',
+  boxShadow: '0 2px 6px rgba(0,0,0,0.01)',
 };
 
 const tableStyle   = { width: '100%', borderCollapse: 'collapse' };
@@ -1723,3 +2179,4 @@ const emptyCellStyle = { padding: 20, textAlign: 'center', color: '#94a3b8', fon
 const emptyChartStyle = { display: 'flex', alignItems: 'center', justifyContent: 'center', height: 140, color: '#94a3b8', fontSize: 13 };
 
 const pillBase = { borderRadius: 999, padding: '2px 9px', fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center' };
+

@@ -8,3 +8,5 @@ export const getStatistiquesAchats = (params) => apiClient.get('/reporting/stati
 export const getStatistiquesDemandes = (params) => apiClient.get('/reporting/statistiques_demandes/', { params });
 export const getStatistiquesDecharges = (params) => apiClient.get('/reporting/statistiques_decharges/', { params });
 export const getStatistiquesRetours = (params) => apiClient.get('/reporting/statistiques_retours/', { params });
+export const getStatistiquesInventaire = () => apiClient.get('/reporting/statistiques_inventaire/');
+

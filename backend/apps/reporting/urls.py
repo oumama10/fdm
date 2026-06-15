@@ -10,6 +10,7 @@ from apps.reporting.views import (
     StatistiquesRetoursView,
     StockInstantaneView,
     StockPeriodiqueView,
+    StatistiquesInventaireView,
 )
 
 urlpatterns = [
@@ -37,5 +38,10 @@ urlpatterns = [
         "statistiques_retours/",
         StatistiquesRetoursView.as_view(),
         name="statistiques-retours",
+    ),
+    path(
+        "statistiques_inventaire/",
+        StatistiquesInventaireView.as_view(),
+        name="statistiques-inventaire",
     ),
 ]
