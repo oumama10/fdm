@@ -412,6 +412,13 @@ class DashboardView(APIView):
             visible_attente_q, type_acquisition="donation"
         ).count()
 
+        total_resources = Ressource.objects.filter(actif=True).count()
+        total_demandes = Demande.objects.count()
+        total_decharges = SignatureDecharge.objects.count()
+        total_marches_all = MarcheBC.objects.filter(type_acquisition="marche").count()
+        total_bc_all = MarcheBC.objects.filter(type_acquisition="bon_commande").count()
+        total_dons_all = MarcheBC.objects.filter(type_acquisition="donation").count()
+
         return Response(
             {
                 "kpis": {
@@ -425,6 +432,12 @@ class DashboardView(APIView):
                     "bc_en_attente": bc_en_attente,
                     "dons_en_attente": dons_en_attente,
                     "marches_delai_proche": marches_deadline_proche,
+                    "total_resources": total_resources,
+                    "total_demandes": total_demandes,
+                    "total_decharges": total_decharges,
+                    "total_marches": total_marches_all,
+                    "total_bc": total_bc_all,
+                    "total_dons": total_dons_all,
                 },
                 "stock_alerts": stock_alerts_count,
                 "stock_alerts_count": stock_alerts_count,
@@ -1081,3 +1094,162 @@ class StatistiquesRetoursView(APIView):
                 "services": services,
             }
         )
+
+
+class StatistiquesInventaireView(APIView):
+    """GET /api/reporting/statistiques_inventaire/"""
+
+    permission_classes = [IsGestionnaireOrAdmin]
+
+    def get(self, request):
+        queryset = InstanceRessource.objects.filter(id_ressource__actif=True)
+
+        # ── KPIs ────────────────────────────────────────────────────────────
+        total_instances = queryset.count()
+
+        valeur_totale_parc_val = queryset.aggregate(valeur=Sum("valeur_acquisition"))["valeur"] or 0
+        valeur_totale_parc = round(float(valeur_totale_parc_val), 2)
+
+        nb_en_service = queryset.filter(statut="en_service").count()
+        taux_utilisation_global = round((nb_en_service / total_instances) * 100) if total_instances > 0 else 0
+
+        en_maintenance = queryset.filter(statut="en_maintenance").count()
+        au_debarras = queryset.filter(statut="debarras").count()
+
+        # ── 1. Distribution par statut (PieChart) ───────────────────────────
+        statut_map = {
+            "en_stock": "En stock",
+            "en_service": "En service",
+            "en_maintenance": "En maintenance",
+            "debarras": "Au débarras",
+        }
+        distribution_statut = {s: {"statut": s, "label": label, "count": 0} for s, label in statut_map.items()}
+        for item in queryset.values("statut").annotate(count=Count("id_instance")):
+            s = item["statut"]
+            if s in distribution_statut:
+                distribution_statut[s]["count"] = item["count"]
+        distribution_statut_list = list(distribution_statut.values())
+
+        # ── 2. Distribution par état (PieChart) ─────────────────────────────
+        etat_map = {
+            "neuf": "Neuf",
+            "bon_etat": "Bon état",
+            "endommage": "Endommagé",
+            "hors_service": "Hors service",
+            "retourne": "Retourné",
+        }
+        distribution_etat = {e: {"etat": e, "label": label, "count": 0} for e, label in etat_map.items()}
+        for item in queryset.values("etat").annotate(count=Count("id_instance")):
+            e = item["etat"]
+            if e in distribution_etat:
+                distribution_etat[e]["count"] = item["count"]
+            else:
+                distribution_etat[e] = {"etat": e, "label": e, "count": item["count"]}
+        distribution_etat_list = list(distribution_etat.values())
+
+        # ── 3. Valeur du parc par catégorie (Treemap) ────────────────────────
+        valeur_par_categorie_qs = (
+            queryset.values(cat_name=F("id_ressource__id_categorie__nom_categorie"))
+            .annotate(
+                count=Count("id_instance"),
+                valeur_totale=Sum("valeur_acquisition")
+            )
+            .order_by("-count")
+        )
+        valeur_par_categorie = []
+        for item in valeur_par_categorie_qs:
+            name = item["cat_name"] or "Non classé"
+            v_tot = item["valeur_totale"] or 0
+            valeur_par_categorie.append({
+                "name": name,
+                "value": item["count"],
+                "valeur": round(float(v_tot), 2),
+            })
+
+        # ── 4. Âge du parc (BarChart) ───────────────────────────────────────
+        dates = queryset.filter(date_acquisition__isnull=False).values_list("date_acquisition", flat=True)
+        age_under_1 = 0
+        age_1_3 = 0
+        age_3_5 = 0
+        age_over_5 = 0
+        today = date.today()
+        for d in dates:
+            delta_days = (today - d).days
+            years = delta_days / 365.25
+            if years < 1:
+                age_under_1 += 1
+            elif years < 3:
+                age_1_3 += 1
+            elif years < 5:
+                age_3_5 += 1
+            else:
+                age_over_5 += 1
+        age_parc = [
+            {"range": "< 1 an", "label": "Moins d'un an", "count": age_under_1},
+            {"range": "1-3 ans", "label": "1 à 3 ans", "count": age_1_3},
+            {"range": "3-5 ans", "label": "3 à 5 ans", "count": age_3_5},
+            {"range": "> 5 ans", "label": "Plus de 5 ans", "count": age_over_5},
+        ]
+
+        # ── 5. Taux d'utilisation (BarChart horizontal) ─────────────────────
+        taux_ressource_qs = (
+            queryset.values(designation=F("id_ressource__designation"))
+            .annotate(
+                total=Count("id_instance"),
+                en_service=Count("id_instance", filter=Q(statut="en_service")),
+            )
+            .order_by("-total")
+        )
+        taux_utilisation_ressource = []
+        for item in taux_ressource_qs:
+            total = item["total"]
+            en_serv = item["en_service"]
+            pct = round((en_serv / total) * 100) if total > 0 else 0
+            taux_utilisation_ressource.append({
+                "designation": item["designation"],
+                "total": total,
+                "en_service": en_serv,
+                "percentage": pct
+            })
+        taux_utilisation_ressource = taux_utilisation_ressource[:15]
+
+        # ── 6. Affectation par service (BarChart empilé) ────────────────────
+        affectation_service_qs = (
+            queryset.values(nom_service=F("id_service_actuel__nom_service"))
+            .annotate(
+                en_stock=Count("id_instance", filter=Q(statut="en_stock")),
+                en_service=Count("id_instance", filter=Q(statut="en_service")),
+                en_maintenance=Count("id_instance", filter=Q(statut="en_maintenance")),
+                debarras=Count("id_instance", filter=Q(statut="debarras")),
+                total=Count("id_instance"),
+            )
+            .order_by("-total")
+        )
+        affectation_par_service = []
+        for item in affectation_service_qs:
+            service_name = item["nom_service"] or "Non affecté"
+            affectation_par_service.append({
+                "service": service_name,
+                "en_stock": item["en_stock"],
+                "en_service": item["en_service"],
+                "en_maintenance": item["en_maintenance"],
+                "debarras": item["debarras"],
+                "total": item["total"],
+            })
+        affectation_par_service = affectation_par_service[:15]
+
+        return Response({
+            "kpis": {
+                "total_instances": total_instances,
+                "valeur_totale_parc": valeur_totale_parc,
+                "taux_utilisation_global": taux_utilisation_global,
+                "en_maintenance": en_maintenance,
+                "au_debarras": au_debarras,
+            },
+            "distribution_statut": distribution_statut_list,
+            "distribution_etat": distribution_etat_list,
+            "valeur_par_categorie": valeur_par_categorie,
+            "age_parc": age_parc,
+            "taux_utilisation_ressource": taux_utilisation_ressource,
+            "affectation_par_service": affectation_par_service,
+        })

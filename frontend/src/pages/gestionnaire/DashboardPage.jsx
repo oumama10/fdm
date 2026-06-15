@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -10,21 +10,20 @@ import {
   ClipboardList,
   FileCheck,
   FileSignature,
-  LogOut,
   Package,
   TrendingDown,
   TrendingUp,
   ShoppingBag,
-  Clock,
   Gift,
   Timer,
   FileText,
+  Eye,
+  Plus,
 } from 'lucide-react';
-import NotificationBell from '../../components/layout/NotificationBell';
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
+  BarChart,
+  Bar,
   CartesianGrid,
   XAxis,
   YAxis,
@@ -37,23 +36,20 @@ import {
 import { getDashboard } from '../../api/reporting';
 import { useAuthStore } from '../../store/authStore';
 
-
-
 const STALE_TIME = 30_000;
-const CHART_COLORS = ['#1D9E75', '#9FE1CB', '#5DCAA5', '#0F6E56'];
-const PIE_COLORS = ['#0C447C', '#16a34a', '#f59e0b', '#7c3aed', '#ef4444'];
+const PIE_COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EF4444'];
 
 const URGENCE_BADGES = {
-  normal: { label: 'Normal', bg: 'bg-surface', text: 'text-black/60' },
-  moyen: { label: 'Moyen', bg: 'bg-gold-100', text: 'text-gold-600' },
-  urgent: { label: 'Urgent', bg: 'bg-red-50', text: 'text-red-600' },
+  normal: { label: 'Normal', bg: 'bg-gray-50', text: 'text-gray-600 border border-gray-100' },
+  moyen: { label: 'Moyen', bg: 'bg-amber-50', text: 'text-amber-600 border border-amber-100' },
+  urgent: { label: 'Urgent', bg: 'bg-red-50', text: 'text-red-600 border border-red-100' },
 };
 
 const DEMANDE_STATUT_BADGES = {
-  en_cours:    { label: 'En cours',    bg: 'bg-blue-50',   text: 'text-blue-700'   },
-  traite:      { label: 'Traité',      bg: 'bg-green-50',  text: 'text-green-700'  },
-  en_instance: { label: 'En instance', bg: 'bg-orange-50', text: 'text-orange-600' },
-  refuse:      { label: 'Refusé',      bg: 'bg-red-50',    text: 'text-red-600'    },
+  en_cours:    { label: 'En cours',    bg: 'bg-blue-50',   text: 'text-blue-600 border border-blue-100'   },
+  traite:      { label: 'Traité',      bg: 'bg-green-50',  text: 'text-green-600 border border-green-100'  },
+  en_instance: { label: 'En instance', bg: 'bg-amber-50', text: 'text-amber-600 border border-amber-100' },
+  refuse:      { label: 'Refusé',      bg: 'bg-red-50',    text: 'text-red-600 border border-red-100'    },
 };
 
 function pick(...values) {
@@ -65,158 +61,81 @@ function pick(...values) {
 
 function SkeletonCard() {
   return (
-    <div className="relative overflow-hidden rounded-[24px] border border-white/60 bg-white/85 p-5 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm">
-      <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-black/5 to-transparent" />
-      <div className="space-y-3">
-        <div className="h-3 w-28 rounded-full bg-black/5" />
-        <div className="h-8 w-20 rounded-full bg-black/5" />
-        <div className="h-3 w-36 rounded-full bg-black/5" />
+    <div className="relative overflow-hidden rounded-[20px] border border-gray-100 bg-white p-6 shadow-sm">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="h-4 w-28 rounded-full bg-gray-100 animate-pulse" />
+          <div className="h-8 w-8 rounded-lg bg-gray-100 animate-pulse" />
+        </div>
+        <div className="h-8 w-24 rounded-lg bg-gray-100 animate-pulse" />
+        <div className="h-1.5 w-full rounded-full bg-gray-100 animate-pulse" />
       </div>
     </div>
   );
 }
 
-
-
-function GlowKpiCard({ label, value, icon, gradient, delta, onClick, shadowColor = 'rgba(124, 58, 237, 0.4)' }) {
+function PremiumKpiCard({ label, value, icon: Icon, delta, indicatorColor = '#3B82F6', percent = 70, onClick }) {
   const isPositive = delta !== null && delta !== undefined && Number(delta) >= 0;
   const DeltaIcon = isPositive ? TrendingUp : TrendingDown;
+  
   return (
-    <button
-      type="button"
+    <div
       onClick={onClick}
-      style={{
-        borderRadius: 24,
-        padding: '20px 22px',
-        background: gradient,
-        color: '#fff',
-        position: 'relative',
-        overflow: 'hidden',
-        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-        cursor: 'pointer',
-        border: 'none',
-        textAlign: 'left',
-        width: '100%',
-        boxShadow: `0 10px 25px -5px ${shadowColor}`,
-      }}
-      className="group"
-      onMouseEnter={(e) => {
-        e.currentTarget.style.transform = 'translateY(-4px)';
-        e.currentTarget.style.boxShadow = `0 20px 30px -10px ${shadowColor}`;
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.transform = 'translateY(0)';
-        e.currentTarget.style.boxShadow = `0 10px 25px -5px ${shadowColor}`;
-      }}
+      className="group relative cursor-pointer overflow-hidden rounded-[20px] border border-gray-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(0,0,0,0.04)]"
     >
-      <div style={{ position: 'absolute', top: -12, right: -12, width: 80, height: 80, borderRadius: '50%', background: 'rgba(255,255,255,0.08)' }} />
-      <div className="relative z-1 flex flex-col justify-between h-full min-h-[100px]">
-        {/* Top: Icon + Delta */}
-        <div className="flex items-start justify-between w-full">
-          <div style={{
-            width: 42, height: 42, borderRadius: 12,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(255,255,255,0.18)',
-            backdropFilter: 'blur(8px)',
-          }}>
-            {icon && React.createElement(icon, { size: 22, strokeWidth: 1.8, color: '#fff' })}
-          </div>
-          {delta !== null && delta !== undefined && (
-            <div className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'rgba(255,255,255,0.2)' }}>
-              <DeltaIcon size={12} color="#fff" />
-              <span className="text-white">{Math.abs(Number(delta))}%</span>
-            </div>
-          )}
-        </div>
+      {/* Subtle top indicator bar */}
+      <div 
+        className="absolute top-0 left-0 right-0 h-[3px] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        style={{ backgroundColor: indicatorColor }}
+      />
 
-        {/* Bottom: Value + Label */}
-        <div className="mt-auto">
-          <p className="font-['Bricolage_Grotesque'] text-[30px] font-extrabold tracking-[-0.04em] leading-none text-white">
-            {value}
-          </p>
-          <p className="text-[12px] font-medium text-white/70 mt-1.5 uppercase tracking-wider">{label}</p>
+      <div className="flex items-center justify-between">
+        <span className="text-[12px] font-bold text-gray-400 uppercase tracking-wider">{label}</span>
+        {Icon && (
+          <div 
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-50 text-gray-400 transition-all duration-300 group-hover:scale-105"
+            style={{ color: indicatorColor, backgroundColor: `${indicatorColor}0D` }}
+          >
+            <Icon size={18} />
+          </div>
+        )}
+      </div>
+      
+      <div className="mt-4 flex items-baseline gap-2">
+        <span className="font-bricolage text-[28px] font-extrabold tracking-tight text-gray-900 leading-none">
+          {value}
+        </span>
+      </div>
+
+      {/* Progress indicator bar mimicking the KUB74 design */}
+      <div className="mt-5">
+        <div className="h-1.5 w-full rounded-full bg-gray-100">
+          <div
+            className="h-full rounded-full transition-all duration-500"
+            style={{ width: `${percent}%`, backgroundColor: indicatorColor }}
+          />
+        </div>
+        <div className="mt-2 flex justify-between text-[10px] text-gray-400 font-bold tracking-tight">
+          <span>0%</span>
+          <span>{percent}%</span>
+          <span>100%</span>
         </div>
       </div>
-    </button>
-  );
-}
-
-function PremiumKpiCard({ label, value, icon, accent, soft, delta, onClick, shadowColor = 'rgba(0, 0, 0, 0.05)' }) {
-  const isPositive = delta !== null && delta !== undefined && Number(delta) >= 0;
-  const DeltaIcon = isPositive ? TrendingUp : TrendingDown;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        border: '1px solid rgba(255, 255, 255, 0.7)',
-        borderRadius: 24,
-        padding: '20px 22px',
-        background: `linear-gradient(135deg, ${soft} 0%, #ffffff 100%)`,
-        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-        cursor: 'pointer',
-        textAlign: 'left',
-        width: '100%',
-        boxShadow: `0 10px 25px -5px ${shadowColor}`,
-      }}
-      className="group"
-      onMouseEnter={(e) => {
-        e.currentTarget.style.transform = 'translateY(-4px)';
-        e.currentTarget.style.boxShadow = `0 20px 30px -10px ${shadowColor}`;
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.transform = 'translateY(0)';
-        e.currentTarget.style.boxShadow = `0 10px 25px -5px ${shadowColor}`;
-      }}
-    >
-      <div className="flex flex-col justify-between h-full min-h-[100px]">
-        {/* Top: Icon + Delta */}
-        <div className="flex items-start justify-between w-full">
-          <div style={{
-            width: 42, height: 42, borderRadius: 12,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: `linear-gradient(135deg, ${accent}15 0%, ${accent}08 100%)`,
-          }}>
-            {icon && React.createElement(icon, { size: 22, strokeWidth: 1.8, color: accent })}
-          </div>
-          {delta !== null && delta !== undefined && (
-            <div className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${isPositive ? 'text-green-600 bg-green-50' : 'text-red-500 bg-red-50'}`}>
-              <DeltaIcon size={12} />
-              <span>{Math.abs(Number(delta))}%</span>
-            </div>
-          )}
-        </div>
-
-        {/* Bottom: Value + Label */}
-        <div className="mt-auto">
-          <p className="font-['Bricolage_Grotesque'] text-[30px] font-extrabold tracking-[-0.04em] leading-none" style={{ color: accent }}>
-            {value}
-          </p>
-          <p className="text-[12px] font-medium text-black/45 mt-1.5 uppercase tracking-wider">{label}</p>
-        </div>
-      </div>
-    </button>
+    </div>
   );
 }
 
 function ChartTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{
-      background: 'rgba(255, 255, 255, 0.95)',
-      backdropFilter: 'blur(12px)',
-      border: '1px solid rgba(0, 0, 0, 0.06)',
-      borderRadius: 12,
-      padding: '10px 14px',
-      boxShadow: '0 8px 32px rgba(15, 23, 42, 0.12)',
-      minWidth: 140,
-    }}>
-      {label && <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 6, fontWeight: 600, letterSpacing: '0.02em' }}>{label}</div>}
+    <div className="bg-white/95 backdrop-blur-md border border-gray-100 rounded-xl p-3 shadow-lg min-w-[140px]">
+      {label && <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-2">{label}</div>}
       {payload.map((p) => {
         const name = p.name === 'entrees' ? 'Entrées' : p.name === 'sorties' ? 'Sorties' : p.name;
         return (
-          <div key={p.name || p.dataKey} style={{ fontSize: 12, fontWeight: 700, color: p.color || '#0f172a', marginBottom: 2 }}>
-            {name} : {p.value}
+          <div key={p.name || p.dataKey} className="flex items-center justify-between gap-4 py-0.5">
+            <span className="text-[12px] text-gray-500 font-medium">{name}</span>
+            <span className="text-[12px] font-bold" style={{ color: p.color || '#0f172a' }}>{p.value}</span>
           </div>
         );
       })}
@@ -228,14 +147,14 @@ function Badge({ map, value }) {
   const entry = map[value];
   if (!entry) {
     return (
-      <span className="inline-flex rounded-full bg-surface px-2.5 py-1 text-[11px] font-medium text-black/40">
+      <span className="inline-flex rounded-full bg-gray-50 px-2.5 py-1 text-[11px] font-semibold text-gray-400">
         {value ?? '—'}
       </span>
     );
   }
 
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium ${entry.bg} ${entry.text}`}>
+    <span className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${entry.bg} ${entry.text}`}>
       {entry.label}
     </span>
   );
@@ -260,35 +179,25 @@ function formatDateTime(value) {
   });
 }
 
-function getGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'Bonjour';
-  if (hour < 18) return 'Bon après-midi';
-  return 'Bonsoir';
-}
-
 function getActivityTone(type) {
   if (type === 'decharge_signee') {
-    return { bg: 'bg-green-50', icon: 'text-green-500', iconName: CheckCircle };
+    return { bg: 'bg-green-50 border border-green-100', icon: 'text-green-500', iconName: CheckCircle };
   }
   if (type === 'demande_recue') {
-    return { bg: 'bg-amber-50', icon: 'text-amber-500', iconName: ClipboardList };
+    return { bg: 'bg-blue-50 border border-blue-100', icon: 'text-blue-500', iconName: ClipboardList };
   }
   if (type === 'stock_alerte') {
-    return { bg: 'bg-red-50', icon: 'text-red-500', iconName: AlertTriangle };
+    return { bg: 'bg-red-50 border border-red-100', icon: 'text-red-500', iconName: AlertTriangle };
   }
-  return { bg: 'bg-brand-100', icon: 'text-brand-700', iconName: FileCheck };
+  return { bg: 'bg-indigo-50 border border-indigo-100', icon: 'text-indigo-500', iconName: FileCheck };
 }
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const prenom = pick(user?.first_name, user?.firstName, user?.nom_complet, user?.nomComplet, user?.username, 'Gestionnaire');
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
+  const [chartPeriod, setChartPeriod] = useState('mois');
 
   const dashboardQuery = useQuery({
     queryKey: ['reporting', 'dashboard'],
@@ -317,6 +226,24 @@ export default function DashboardPage() {
   const bcEnAttente = pick(kpis?.bc_en_attente, kpis?.bcEnAttente, dashboard.bc_en_attente, dashboard.bcEnAttente, 0);
   const donsEnAttente = pick(kpis?.dons_en_attente, kpis?.donsEnAttente, dashboard.dons_en_attente, dashboard.donsEnAttente, 0);
   const marchesDelaiProche = pick(kpis?.marches_delai_proche, kpis?.marchesDelaiProche, dashboard.marches_delai_proche, dashboard.marchesDelaiProche, 0);
+
+  // Real totals from backend for dynamic percentages
+  const totalResources = pick(kpis?.total_resources, kpis?.totalResources, 0);
+  const totalDemandes = pick(kpis?.total_demandes, kpis?.totalDemandes, 0);
+  const totalDecharges = pick(kpis?.total_decharges, kpis?.totalDecharges, 0);
+  const totalMarches = pick(kpis?.total_marches, kpis?.totalMarches, 0);
+  const totalBc = pick(kpis?.total_bc, kpis?.totalBc, 0);
+  const totalDons = pick(kpis?.total_dons, kpis?.totalDons, 0);
+
+  // Dynamic percentage calculations
+  const pctArticles = totalResources > 0 ? Math.min(100, Math.max(0, Math.round(((totalResources - stockAlerts) / totalResources) * 100))) : 100;
+  const pctDemandes = totalDemandes > 0 ? Math.min(100, Math.max(0, Math.round((demandesEnCours / totalDemandes) * 100))) : 0;
+  const pctDecharges = totalDecharges > 0 ? Math.min(100, Math.max(0, Math.round((dechargesEnAttente / totalDecharges) * 100))) : 0;
+  const pctAlerts = totalResources > 0 ? Math.min(100, Math.max(0, Math.round((stockAlerts / totalResources) * 100))) : 0;
+  const pctMarches = totalMarches > 0 ? Math.min(100, Math.max(0, Math.round((marchesEnAttente / totalMarches) * 100))) : 0;
+  const pctBc = totalBc > 0 ? Math.min(100, Math.max(0, Math.round((bcEnAttente / totalBc) * 100))) : 0;
+  const pctDons = totalDons > 0 ? Math.min(100, Math.max(0, Math.round((donsEnAttente / totalDons) * 100))) : 0;
+  const pctDelaiMarches = totalMarches > 0 ? Math.min(100, Math.max(0, Math.round((marchesDelaiProche / totalMarches) * 100))) : 0;
 
   const acquisitionsData = useMemo(
     () => (dashboard.monthly_acquisitions ?? dashboard.monthlyAcquisitions ?? []).map((item) => ({
@@ -357,14 +284,7 @@ export default function DashboardPage() {
     [dashboard.top_5_consommables, dashboard.top5Consommables],
   );
 
-  const greeting = getGreeting();
-  const todayLabel = new Date().toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-
+  // Define KPI Cards details with percentage and accent colors mimicking KUB74
   const kpiCards = [
     {
       label: 'Articles en stock',
@@ -372,10 +292,8 @@ export default function DashboardPage() {
       delta: pick(kpis?.delta_articles, kpis?.deltaArticles, dashboard.delta_articles, dashboard.deltaArticles),
       icon: Package,
       link: '/gestionnaire/stock',
-      accent: '#16a34a',
-      soft: '#ecfdf5',
-      shadowColor: 'rgba(22, 163, 74, 0.12)',
-      isGlow: false,
+      indicatorColor: '#10B981', // green
+      percent: pctArticles,
     },
     {
       label: 'Demandes en cours',
@@ -383,66 +301,56 @@ export default function DashboardPage() {
       delta: pick(kpis?.delta_demandes, kpis?.deltaDemandes, dashboard.delta_demandes, dashboard.deltaDemandes),
       icon: ClipboardList,
       link: '/gestionnaire/demandes',
-      gradient: 'linear-gradient(135deg, #e85d04 0%, #f97316 50%, #fb923c 100%)',
-      shadowColor: 'rgba(249, 115, 22, 0.3)',
-      isGlow: true,
+      indicatorColor: '#3B82F6', // primary blue
+      percent: pctDemandes,
     },
     {
       label: 'Décharges en attente',
       value: dechargesEnAttente,
       icon: FileText,
       link: '/gestionnaire/decharges',
-      gradient: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #818cf8 100%)',
-      shadowColor: 'rgba(99, 102, 241, 0.3)',
-      isGlow: true,
+      indicatorColor: '#8B5CF6', // purple
+      percent: pctDecharges,
     },
     {
       label: 'Alertes stock',
       value: stockAlerts,
       icon: AlertTriangle,
       link: '/gestionnaire/stock?filter=alerte',
-      gradient: 'linear-gradient(135deg, #b91c1c 0%, #ef4444 50%, #f87171 100%)',
-      shadowColor: 'rgba(239, 68, 68, 0.3)',
-      isGlow: true,
+      indicatorColor: '#EF4444', // red
+      percent: pctAlerts,
     },
     {
       label: 'Marchés en attente',
       value: marchesEnAttente,
       icon: FileSignature,
       link: '/gestionnaire/marches',
-      accent: '#a855f7',
-      soft: '#faf5ff',
-      shadowColor: 'rgba(168, 85, 247, 0.12)',
-      isGlow: false,
+      indicatorColor: '#F59E0B', // amber
+      percent: pctMarches,
     },
     {
-      label: 'Bons Commande en attente',
+      label: 'Bons Commande',
       value: bcEnAttente,
       icon: ShoppingBag,
       link: '/gestionnaire/bons-commande',
-      accent: '#6366f1',
-      soft: '#eef2ff',
-      shadowColor: 'rgba(99, 102, 241, 0.12)',
-      isGlow: false,
+      indicatorColor: '#6366F1', // indigo
+      percent: pctBc,
     },
     {
       label: 'Dons en attente',
       value: donsEnAttente,
       icon: Gift,
       link: '/gestionnaire/dons',
-      accent: '#10b981',
-      soft: '#ecfdf5',
-      shadowColor: 'rgba(16, 185, 129, 0.12)',
-      isGlow: false,
+      indicatorColor: '#14B8A6', // teal
+      percent: pctDons,
     },
     {
-      label: 'Délai marchés proche',
+      label: 'Marchés délai proche',
       value: marchesDelaiProche,
       icon: Timer,
       link: '/gestionnaire/marches',
-      gradient: 'linear-gradient(135deg, #c2410c 0%, #f97316 50%, #fdba74 100%)',
-      shadowColor: 'rgba(194, 65, 12, 0.3)',
-      isGlow: true,
+      indicatorColor: '#F97316', // orange
+      percent: pctDelaiMarches,
     },
   ];
 
@@ -451,121 +359,160 @@ export default function DashboardPage() {
   );
   const hasCategoryData = categoryData.some((item) => item.value > 0);
 
-
+  // Sum of entrees for stats display like KUB74
+  const totalEntreesSum = useMemo(() => {
+    return acquisitionsData.reduce((acc, curr) => acc + curr.entrees, 0);
+  }, [acquisitionsData]);
 
   return (
     <div className="grid gap-6 rounded-[28px] bg-transparent">
+      {/* Top action/shortcut widget panel */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white border border-gray-100 rounded-[20px] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)]">
+        <div>
+          <h2 className="font-bricolage text-[16px] font-bold text-gray-900">Bienvenue dans votre tableau de bord</h2>
+          <p className="text-[12px] text-gray-400 mt-1">Gérez le matériel institutionnel, suivez les acquisitions et pilotez les demandes.</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => navigate('/gestionnaire/import')}
+            className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-[12px] font-bold text-gray-700 shadow-sm transition-all hover:bg-gray-50"
+          >
+            <Plus size={15} />
+            Importer Excel
+          </button>
+          <button
+            onClick={() => navigate('/gestionnaire/demandes')}
+            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-blue-700"
+          >
+            <Plus size={15} />
+            Nouvelle Demande
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {dashboardQuery.isLoading
           ? Array.from({ length: 8 }).map((_, index) => <SkeletonCard key={`kpi-skeleton-${index}`} />)
-          : kpiCards.map((kpi) => {
-              const navigateTo = () => navigate(kpi.link);
-              return kpi.isGlow ? (
-                <GlowKpiCard
-                  key={kpi.label}
-                  label={kpi.label}
-                  value={kpi.value}
-                  icon={kpi.icon}
-                  gradient={kpi.gradient}
-                  delta={kpi.delta}
-                  onClick={navigateTo}
-                  shadowColor={kpi.shadowColor}
-                />
-              ) : (
-                <PremiumKpiCard
-                  key={kpi.label}
-                  label={kpi.label}
-                  value={kpi.value}
-                  icon={kpi.icon}
-                  accent={kpi.accent}
-                  soft={kpi.soft}
-                  delta={kpi.delta}
-                  onClick={navigateTo}
-                  shadowColor={kpi.shadowColor}
-                />
-              );
-            })}
+          : kpiCards.map((kpi) => (
+              <PremiumKpiCard
+                key={kpi.label}
+                label={kpi.label}
+                value={kpi.value}
+                icon={kpi.icon}
+                delta={kpi.delta}
+                indicatorColor={kpi.indicatorColor}
+                percent={kpi.percent}
+                onClick={() => navigate(kpi.link)}
+              />
+            ))}
       </div>
 
+      {/* Main Charts & Side Panels */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,0.9fr)]">
-        <div className="rounded-[24px] border border-white/70 bg-white/85 p-5 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm xl:col-span-1 transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
-          <div className="mb-4 flex items-center justify-between gap-4">
+        
+        {/* Acquisitions Bar Chart Card */}
+        <div className="rounded-[20px] border border-gray-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] transition-all duration-300">
+          <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h3 className="font-['Bricolage_Grotesque'] text-[15px] font-semibold tracking-[-0.02em] text-ink">
-                Acquisitions des 12 derniers mois
-              </h3>
-              <p className="mt-0.5 text-[11px] text-black/45">Marchés, bons de commande et dons validés</p>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-blue-500" />
+                <h3 className="font-bricolage text-[15px] font-bold text-gray-900">
+                  Acquisitions & Flux de Stock
+                </h3>
+              </div>
+              <p className="mt-1 text-[11px] text-gray-400">Suivi mensuel des entrées et sorties de matériel</p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              {[
-                { color: '#1D9E75', label: 'Entrées' },
-                { color: '#9FE1CB', label: 'Sorties' },
-              ].map(({ color, label }) => (
-                <div key={label} className="flex items-center gap-1.5 text-[11px] text-black/50">
-                  <span className="inline-block h-2 w-2 rounded-[2px]" style={{ backgroundColor: color }} />
-                  {label}
-                </div>
-              ))}
+            
+            <div className="flex items-center gap-4">
+              {/* Day/Month Switcher mimicking KUB74 */}
+              <div className="inline-flex rounded-lg bg-gray-50 p-1 border border-gray-100">
+                <button
+                  onClick={() => setChartPeriod('semaine')}
+                  className={`rounded-md px-3 py-1 text-[11px] font-bold transition-all ${
+                    chartPeriod === 'semaine' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-400 hover:text-gray-900'
+                  }`}
+                >
+                  Semaine
+                </button>
+                <button
+                  onClick={() => setChartPeriod('mois')}
+                  className={`rounded-md px-3 py-1 text-[11px] font-bold transition-all ${
+                    chartPeriod === 'mois' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-400 hover:text-gray-900'
+                  }`}
+                >
+                  Mois
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Left stats summary like KUB74 bank status */}
+          <div className="mb-6 flex items-center justify-between rounded-xl bg-gray-50 p-4 border border-gray-100">
+            <div>
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Cumul Entrées (12 mois)</span>
+              <p className="font-bricolage text-[20px] font-extrabold text-blue-600">{totalEntreesSum} articles</p>
+            </div>
+            <div className="flex gap-4">
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-md bg-blue-500" />
+                <span className="text-[11px] font-semibold text-gray-600">Entrées</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-md bg-blue-200" />
+                <span className="text-[11px] font-semibold text-gray-600">Sorties</span>
+              </div>
             </div>
           </div>
 
           {hasAcquisitionsData ? (
-            <ResponsiveContainer width="100%" height={200}>
-              <AreaChart data={acquisitionsData} margin={{ top: 4, right: 6, left: -24, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="entreesGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#1D9E75" stopOpacity={0.2} />
-                    <stop offset="95%" stopColor="#1D9E75" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="sortiesGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#9FE1CB" stopOpacity={0.15} />
-                    <stop offset="95%" stopColor="#9FE1CB" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} stroke="rgba(15,23,42,0.05)" strokeDasharray="0" />
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={acquisitionsData} margin={{ top: 10, right: 10, left: -24, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="rgba(0,0,0,0.03)" />
                 <XAxis
                   dataKey="mois"
-                  tick={{ fontSize: 10, fill: 'rgba(15,23,42,0.35)', fontFamily: 'DM Sans' }}
+                  tick={{ fontSize: 10, fill: '#9CA3AF', fontFamily: 'Inter', fontWeight: 600 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fill: 'rgba(15,23,42,0.35)', fontFamily: 'JetBrains Mono' }}
+                  tick={{ fontSize: 10, fill: '#9CA3AF', fontFamily: 'JetBrains Mono', fontWeight: 600 }}
                   axisLine={false}
                   tickLine={false}
                 />
-                <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'rgba(15, 23, 42, 0.05)', strokeWidth: 1 }} />
-                <Area type="monotone" dataKey="entrees" stroke="#1D9E75" strokeWidth={2.5} fill="url(#entreesGradient)" dot={false} activeDot={{ r: 5, strokeWidth: 0, fill: '#1D9E75' }} />
-                <Area type="monotone" dataKey="sorties" stroke="#9FE1CB" strokeWidth={2.5} fill="url(#sortiesGradient)" dot={false} activeDot={{ r: 5, strokeWidth: 0, fill: '#9FE1CB' }} />
-              </AreaChart>
+                <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(59, 130, 246, 0.02)' }} />
+                <Bar dataKey="entrees" fill="#3B82F6" radius={[4, 4, 0, 0]} barSize={12} name="entrees" />
+                <Bar dataKey="sorties" fill="#BFDBFE" radius={[4, 4, 0, 0]} barSize={12} name="sorties" />
+              </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="flex h-[200px] flex-col items-center justify-center gap-2 rounded-[20px] bg-[linear-gradient(180deg,rgba(255,255,255,0.2),rgba(246,247,251,0.7))]">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-black/5">
-                <BarChart2 size={18} className="text-black/20" />
+            <div className="flex h-[240px] flex-col items-center justify-center gap-2 rounded-[20px] bg-gray-50 border border-dashed border-gray-200">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm">
+                <BarChart2 size={18} className="text-gray-300" />
               </div>
-              <p className="text-[12px] text-black/35">Aucune acquisition enregistrée</p>
+              <p className="text-[12px] text-gray-400">Aucune acquisition enregistrée</p>
             </div>
           )}
         </div>
 
+        {/* Side Panel 1: Stock Donut Chart */}
         <div className="flex flex-col gap-4">
-          <div className="rounded-[24px] border border-white/70 bg-white/85 p-5 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
-            <h3 className="mb-4 font-['Bricolage_Grotesque'] text-[14px] font-semibold tracking-[-0.02em] text-ink">Répartition du stock</h3>
+          <div className="rounded-[20px] border border-gray-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] transition-all duration-300">
+            <h3 className="mb-4 font-bricolage text-[14px] font-bold text-gray-900">Répartition du Stock</h3>
 
             {hasCategoryData ? (
               <>
-                <div style={{ position: 'relative', height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div className="relative h-[160px] flex items-center justify-center">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
                         data={categoryData}
                         cx="50%"
                         cy="50%"
-                        innerRadius={58}
-                        outerRadius={76}
+                        innerRadius={55}
+                        outerRadius={70}
                         dataKey="value"
-                        paddingAngle={4}
+                        paddingAngle={3}
                         startAngle={90}
                         endAngle={-270}
                       >
@@ -577,58 +524,51 @@ export default function DashboardPage() {
                     </PieChart>
                   </ResponsiveContainer>
 
-                  {/* Center Text inside the Donut */}
-                  <div style={{
-                    position: 'absolute',
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    pointerEvents: 'none',
-                  }}>
-                    <span style={{ fontSize: 20, fontWeight: 800, color: '#111827', fontFamily: "'Bricolage Grotesque', sans-serif", lineHeight: 1 }}>
+                  {/* Centered text count */}
+                  <div className="absolute text-center flex flex-col justify-center items-center pointer-events-none">
+                    <span className="font-bricolage text-[22px] font-extrabold text-gray-900 leading-none">
                       {categoryData.reduce((acc, curr) => acc + curr.value, 0)}
                     </span>
-                    <span style={{ fontSize: 9, color: 'rgba(0,0,0,0.4)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.05em', marginTop: 2 }}>
+                    <span className="text-[9px] text-gray-400 uppercase font-bold tracking-wider mt-1">
                       Articles
                     </span>
                   </div>
                 </div>
 
-                <div className="mt-2 flex flex-col gap-2">
+                <div className="mt-4 flex flex-col gap-2.5">
                   {categoryData.map((entry, index) => (
-                    <div key={`${entry.name}-${index}`} className="flex items-center justify-between text-[12px]">
-                      <div className="flex min-w-0 items-center gap-2">
+                    <div key={`${entry.name}-${index}`} className="flex items-center justify-between text-[11px] font-semibold">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <span
                           className="inline-block h-2.5 w-2.5 rounded-sm"
                           style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }}
                         />
-                        <span className="truncate text-black/60">{entry.name}</span>
+                        <span className="truncate text-gray-500">{entry.name}</span>
                       </div>
-                      <span className="font-jetbrains text-black/50">{entry.value}</span>
+                      <span className="font-jetbrains text-gray-900">{entry.value}</span>
                     </div>
                   ))}
                 </div>
               </>
             ) : (
-              <div className="flex h-[160px] items-center justify-center rounded-[20px] bg-[linear-gradient(180deg,rgba(255,255,255,0.2),rgba(246,247,251,0.7))]">
-                <p className="text-[12px] text-black/35">Aucune donnée</p>
+              <div className="flex h-[160px] items-center justify-center rounded-[20px] bg-gray-50">
+                <p className="text-[12px] text-gray-400">Aucune donnée</p>
               </div>
             )}
           </div>
 
-          <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
-            <div className="flex items-center justify-between border-b border-black/[0.04] px-5 py-4">
-              <h3 className="font-['Bricolage_Grotesque'] text-[14px] font-semibold tracking-[-0.02em] text-ink">Alertes actives</h3>
+          {/* Active Alerts Card */}
+          <div className="overflow-hidden rounded-[20px] border border-gray-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.015)] transition-all duration-300">
+            <div className="flex items-center justify-between border-b border-gray-50 px-6 py-4">
+              <h3 className="font-bricolage text-[14px] font-bold text-gray-900">Alertes Actives</h3>
               {activeAlerts.length > 0 && (
-                <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-600">
+                <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600">
                   {activeAlerts.length}
                 </span>
               )}
             </div>
 
-            <div className="divide-y divide-black/[0.04]">
+            <div className="divide-y divide-gray-50">
               {activeAlerts.length > 0 ? (
                 activeAlerts.slice(0, 4).map((alert) => {
                   const days = Number(pick(alert.jours, alert.joursRestants, alert.jours_restants, 0));
@@ -637,24 +577,24 @@ export default function DashboardPage() {
                   const isOverdue = days <= 0;
 
                   return (
-                    <div key={pick(alert.id, alert.idAlerte, alert.id_alerte, reference)} className="px-5 py-3">
+                    <div key={pick(alert.id, alert.idAlerte, alert.id_alerte, reference)} className="px-6 py-3.5 hover:bg-gray-50 transition-colors">
                       <div className="flex items-start gap-3">
                         <div
-                          className={`mt-1.5 h-2.5 w-2.5 flex-shrink-0 rounded-full ring-4 ${
-                            isOverdue ? 'bg-red-500 ring-red-50' : days <= 7 ? 'bg-orange-400 ring-orange-50' : 'bg-amber-400 ring-amber-50'
+                          className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ring-4 ${
+                            isOverdue ? 'bg-red-500 ring-red-100' : days <= 7 ? 'bg-orange-400 ring-orange-100' : 'bg-amber-400 ring-amber-100'
                           }`}
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-3">
-                            <p className="truncate text-[12px] font-medium text-ink">{reference}</p>
-                            <span className="flex-shrink-0 text-[10px] text-black/35">
+                            <p className="truncate text-[12px] font-bold text-gray-900">{reference}</p>
+                            <span className="flex-shrink-0 text-[10px] font-bold text-gray-400">
                               {isOverdue ? `-${Math.abs(days)}j` : `${days}j`}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[11px] text-black/40">{isOverdue ? 'Délai dépassé' : 'Échéance proche'}</p>
-                          <div className="mt-2 h-1.5 rounded-full bg-black/[0.05]">
+                          <p className="mt-0.5 text-[10px] font-semibold text-gray-400">{isOverdue ? 'Délai dépassé' : 'Échéance proche'}</p>
+                          <div className="mt-2.5 h-1.5 rounded-full bg-gray-100">
                             <div
-                              className={`h-full rounded-full ${isOverdue ? 'bg-red-500' : days <= 3 ? 'bg-orange-400' : 'bg-brand-500'}`}
+                              className={`h-full rounded-full ${isOverdue ? 'bg-red-500' : days <= 3 ? 'bg-orange-400' : 'bg-blue-500'}`}
                               style={{ width: `${progress}%` }}
                             />
                           </div>
@@ -664,11 +604,11 @@ export default function DashboardPage() {
                   );
                 })
               ) : (
-                <div className="px-5 py-8 text-center">
-                  <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-green-50 shadow-[0_8px_20px_rgba(34,197,94,0.08)]">
+                <div className="px-6 py-8 text-center">
+                  <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-green-50">
                     <CheckCircle size={16} className="text-green-500" />
                   </div>
-                  <p className="text-[12px] text-black/35">Aucune alerte active</p>
+                  <p className="text-[12px] text-gray-400">Aucune alerte active</p>
                 </div>
               )}
             </div>
@@ -676,143 +616,164 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Bottom Row - Data Table & Activity Timeline */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm xl:col-span-2 transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
-          <div className="flex items-center justify-between border-b border-black/[0.04] px-5 py-4">
-            <h3 className="font-['Bricolage_Grotesque'] text-[14px] font-semibold tracking-[-0.02em] text-ink">5 dernières demandes</h3>
+        
+        {/* Recent Demandes Table mimicking the projects table */}
+        <div className="overflow-hidden rounded-[20px] border border-gray-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.015)] xl:col-span-2 transition-all duration-300">
+          <div className="flex items-center justify-between border-b border-gray-50 px-6 py-4">
+            <h3 className="font-bricolage text-[14px] font-bold text-gray-900">Dernières Demandes de Matériel</h3>
             <button
               type="button"
               onClick={() => navigate('/gestionnaire/demandes')}
-              className="flex items-center gap-1 text-[11px] text-brand-700 transition-colors hover:text-brand-900"
+              className="flex items-center gap-1 text-[11px] font-bold text-blue-600 transition-colors hover:text-blue-700"
             >
-              Voir tout <ArrowRight size={11} />
+              Voir tout <ArrowRight size={12} />
             </button>
           </div>
 
           {dashboardQuery.isLoading ? (
-            <div className="p-5">
-              <div className="h-[140px] rounded-[18px] bg-[linear-gradient(180deg,rgba(255,255,255,0.2),rgba(246,247,251,0.8))]" />
+            <div className="p-6">
+              <div className="h-[140px] rounded-xl bg-gray-50 animate-pulse" />
             </div>
           ) : (
-            <table className="w-full">
-              <thead className="bg-[#fafbff]">
-                <tr>
-                  {['Réf.', 'Service', 'Urgence', 'Statut', 'Date'].map((header) => (
-                    <th key={header} className="px-4 py-3 text-left text-[10px] uppercase tracking-[0.14em] text-black/35">
-                      {header}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {recentDemandes.length > 0 ? (
-                  recentDemandes.map((demande) => {
-                    const demandeId = pick(demande.id, demande.id_demande, demande.idDemande);
-                    const serviceName = pick(demande.service?.nom_service, demande.service?.nomService, '—');
-                    const reference = pick(demande.reference, `#${demandeId}`);
-
-                    return (
-                      <tr
-                        key={demandeId}
-                        onClick={() => navigate(`/gestionnaire/demandes/${demandeId}`)}
-                        className="cursor-pointer border-t border-black/[0.04] transition-colors hover:bg-brand-100/10"
-                      >
-                        <td className="px-4 py-3 font-jetbrains text-[12px] text-black/60">{reference}</td>
-                        <td className="px-4 py-3 text-[13px] text-ink">{serviceName}</td>
-                        <td className="px-4 py-3">
-                          <Badge map={URGENCE_BADGES} value={demande.urgence} />
-                        </td>
-                        <td className="px-4 py-3">
-                          <Badge map={DEMANDE_STATUT_BADGES} value={demande.statut} />
-                        </td>
-                        <td className="px-4 py-3 text-[12px] text-black/40">{formatDate(pick(demande.date_demande, demande.dateDemande))}</td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-[12px] text-black/35">
-                      Aucune demande récente
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-gray-50/75 border-b border-gray-100">
+                    {['Référence', 'Service Demandeur', 'Urgence', 'Statut', 'Date', 'Action'].map((header) => (
+                      <th key={header} className="px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        {header}
+                      </th>
+                    ))}
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {recentDemandes.length > 0 ? (
+                    recentDemandes.map((demande) => {
+                      const demandeId = pick(demande.id, demande.id_demande, demande.idDemande);
+                      const serviceName = pick(demande.service?.nom_service, demande.service?.nomService, '—');
+                      const reference = pick(demande.reference, `#${demandeId}`);
+
+                      return (
+                        <tr
+                          key={demandeId}
+                          onClick={() => navigate(`/gestionnaire/demandes/${demandeId}`)}
+                          className="group cursor-pointer hover:bg-gray-50/50 transition-colors"
+                        >
+                          <td className="px-6 py-4 font-jetbrains text-[12px] font-bold text-gray-500">{reference}</td>
+                          <td className="px-6 py-4 text-[13px] font-semibold text-gray-800">{serviceName}</td>
+                          <td className="px-6 py-4">
+                            <Badge map={URGENCE_BADGES} value={demande.urgence} />
+                          </td>
+                          <td className="px-6 py-4">
+                            <Badge map={DEMANDE_STATUT_BADGES} value={demande.statut} />
+                          </td>
+                          <td className="px-6 py-4 text-[12px] font-semibold text-gray-400">{formatDate(pick(demande.date_demande, demande.dateDemande))}</td>
+                          <td className="px-6 py-4">
+                            <button
+                              type="button"
+                              className="flex h-7 w-7 items-center justify-center rounded-lg border border-gray-100 bg-white text-gray-400 shadow-sm transition-all hover:bg-gray-50 hover:text-blue-500"
+                            >
+                              <Eye size={12} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-10 text-center text-[12px] text-gray-400">
+                        Aucune demande récente
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
 
-        <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
-          <div className="flex items-center justify-between border-b border-black/[0.04] px-5 py-4">
-            <h3 className="font-['Bricolage_Grotesque'] text-[14px] font-semibold tracking-[-0.02em] text-ink">Activité récente</h3>
-            <Activity size={15} className="text-black/25" />
+        {/* Activity Timeline Card */}
+        <div className="overflow-hidden rounded-[20px] border border-gray-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.015)] transition-all duration-300">
+          <div className="flex items-center justify-between border-b border-gray-50 px-6 py-4">
+            <h3 className="font-bricolage text-[14px] font-bold text-gray-900">Activité Récente</h3>
+            <Activity size={15} className="text-gray-400" />
           </div>
 
-          <div className="divide-y divide-black/[0.04]">
+          <div className="divide-y divide-gray-50">
             {recentActivity.length > 0 ? (
               recentActivity.map((item) => {
                 const tone = getActivityTone(item.type);
                 const ActivityIcon = tone.iconName;
 
                 return (
-                  <div key={item.id} className="px-5 py-3">
-                    <div className="flex items-start gap-3">
-                      <div className={`mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${tone.bg} ring-1 ring-black/5`}>
+                  <div key={item.id} className="px-6 py-3.5 hover:bg-gray-50/50 transition-colors">
+                    <div className="flex items-start gap-3.5">
+                      <div className={`mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg ${tone.bg}`}>
                         <ActivityIcon size={13} className={tone.icon} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-3">
-                          <p className="truncate text-[12px] text-ink">{item.title}</p>
-                          <span className="flex-shrink-0 text-[10px] text-black/35">{formatDateTime(item.timestamp)}</span>
+                          <p className="truncate text-[12px] font-bold text-gray-800">{item.title}</p>
+                          <span className="flex-shrink-0 text-[10px] font-semibold text-gray-400">{formatDateTime(item.timestamp)}</span>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-black/40">{item.description}</p>
-                        <p className="mt-0.5 text-[10px] text-black/30">{item.time_ago}</p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-gray-400">{item.description}</p>
+                        <p className="mt-1 text-[9px] font-bold text-gray-400/75 uppercase tracking-wider">{item.time_ago}</p>
                       </div>
                     </div>
                   </div>
                 );
               })
             ) : (
-              <div className="px-5 py-8 text-center">
-                <p className="text-[12px] text-black/30">Aucune activité récente</p>
+              <div className="px-6 py-10 text-center">
+                <p className="text-[12px] text-gray-400">Aucune activité récente</p>
               </div>
             )}
           </div>
         </div>
         
-        {/* Top 5 Consommables */}
-        <div className="overflow-hidden rounded-[24px] border border-white/70 bg-white/85 shadow-[0_12px_32px_rgba(15,23,42,0.05)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-[2px] hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
-          <div className="flex items-center justify-between border-b border-black/[0.04] px-5 py-4">
-            <h3 className="font-['Bricolage_Grotesque'] text-[14px] font-semibold tracking-[-0.02em] text-ink">Top Consommables (Stock bas)</h3>
-            <Package size={15} className="text-black/25" />
+        {/* Top 5 Consommables (low stock alert list) */}
+        <div className="overflow-hidden rounded-[20px] border border-gray-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.015)] xl:col-span-3 transition-all duration-300">
+          <div className="flex items-center justify-between border-b border-gray-50 px-6 py-4">
+            <h3 className="font-bricolage text-[14px] font-bold text-gray-900">Consommables en Stock Critique</h3>
+            <Package size={15} className="text-gray-400" />
           </div>
 
-          <div className="divide-y divide-black/[0.04]">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-gray-100">
             {top5Consommables.length > 0 ? (
-              top5Consommables.map((item) => (
-                <div key={item.id} className="px-5 py-3">
-                  <div className="flex items-start justify-between gap-3">
+              top5Consommables.slice(0, 3).map((item) => (
+                <div key={item.id} className="p-6 hover:bg-gray-50/50 transition-colors">
+                  <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12px] font-medium text-ink">{item.designation}</p>
-                      <p className="mt-0.5 text-[11px] text-black/40">
-                        Seuil: {item.seuil_alerte ?? '—'}
+                      <p className="truncate text-[13px] font-bold text-gray-800">{item.designation}</p>
+                      <p className="mt-1 text-[11px] font-semibold text-gray-400">
+                        Seuil d'alerte: {item.seuil_alerte ?? '—'}
                       </p>
+                      <div className="mt-3.5 h-1.5 w-full rounded-full bg-gray-100">
+                        <div
+                          className="h-full rounded-full bg-red-500"
+                          style={{ width: `${Math.min(100, Math.max(5, (item.quantite_disponible / (item.seuil_alerte || 1)) * 100))}%` }}
+                        />
+                      </div>
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p className={`text-[13px] font-jetbrains font-bold ${item.alerte ? 'text-red-600' : 'text-green-600'}`}>
+                      <p className={`font-jetbrains text-[15px] font-bold ${item.alerte ? 'text-red-500' : 'text-green-500'}`}>
                         {item.quantite_disponible}
                       </p>
-                      <p className="text-[10px] text-black/30 uppercase tracking-wider">Restants</p>
+                      <p className="text-[9px] text-gray-400 uppercase font-bold tracking-wider mt-0.5">Disponibles</p>
                     </div>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="px-5 py-8 text-center">
-                <p className="text-[12px] text-black/30">Aucun consommable enregistré</p>
+              <div className="col-span-3 p-10 text-center">
+                <p className="text-[12px] text-gray-400">Aucun consommable en alerte</p>
               </div>
             )}
           </div>
         </div>
+
       </div>
     </div>
   );

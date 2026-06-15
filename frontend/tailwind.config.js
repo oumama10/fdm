@@ -19,6 +19,8 @@ export default {
         'bricolage': ['Bricolage Grotesque', 'sans-serif'],
         'dm-sans': ['DM Sans', 'sans-serif'],
         'jetbrains': ['JetBrains Mono', 'monospace'],
+        'inter': ['Inter', 'sans-serif'],
+        'sans': ['Inter', 'sans-serif'],
       },
       spacing: {
         '220': '220px',

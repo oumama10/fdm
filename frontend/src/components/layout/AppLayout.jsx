@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import NotificationBell from './NotificationBell';
+import logo from '../../assets/logos_usmba_fmpdf.png';
 
 const sidebarConfig = {
   gestionnaire_magasin: [
@@ -161,8 +162,8 @@ export default function AppLayout() {
           height: '100vh',
           display: 'flex',
           flexDirection: 'column',
-          background: 'linear-gradient(180deg, #7C3AED 0%, #5B21B6 100%)',
-          borderRight: '1px solid rgba(255, 255, 255, 0.1)',
+          background: '#ffffff',
+          borderRight: '1px solid #E8ECF1',
         }}
       >
         <div
@@ -174,41 +175,38 @@ export default function AppLayout() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div
               style={{
-                width: 36,
-                height: 36,
-                borderRadius: 12,
-                background: 'rgba(255, 255, 255, 0.2)',
-                backdropFilter: 'blur(4px)',
+                width: 38,
+                height: 38,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
-                border: '1px solid rgba(255, 255, 255, 0.3)',
               }}
             >
-              <span
+              <img
+                src={logo}
+                alt="FMPDF Logo"
                 style={{
-                  color: 'white',
-                  fontSize: 15,
-                  fontWeight: 800,
+                  maxHeight: '100%',
+                  maxWidth: '100%',
+                  objectFit: 'contain',
                 }}
-              >
-                F
-              </span>
+              />
             </div>
             <div>
               <div
                 style={{
                   fontSize: 16,
-                  fontWeight: 800,
-                  color: 'white',
+                  fontWeight: 850,
+                  color: '#111827',
                   lineHeight: 1.2,
-                  letterSpacing: '0.02em',
+                  letterSpacing: '-0.02em',
+                  fontFamily: "'Bricolage Grotesque', sans-serif",
                 }}
               >
                 FMPDF
               </div>
-              <div style={{ fontSize: 10, color: 'rgba(255, 255, 255, 0.6)', marginTop: 1 }}>Gestion des stocks</div>
+              <div style={{ fontSize: 10, color: '#9CA3AF', marginTop: 1, fontWeight: 600 }}>Gestion des stocks</div>
             </div>
           </div>
         </div>
@@ -223,7 +221,7 @@ export default function AppLayout() {
             gap: 4,
           }}
         >
-          <div style={{ padding: '0 12px 6px', fontSize: 10, fontWeight: 700, color: 'rgba(255, 255, 255, 0.45)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Menu</div>
+          <div style={{ padding: '0 12px 6px', fontSize: 10, fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Menu Principal</div>
           {sidebarItems.map((item) => {
             const isActive = location.pathname.startsWith(item.path);
             const Icon = item.icon;
@@ -238,32 +236,31 @@ export default function AppLayout() {
                   alignItems: 'center',
                   gap: 10,
                   padding: '10px 14px',
-                  borderRadius: 14,
+                  borderRadius: 12,
                   border: 'none',
                   cursor: 'pointer',
                   width: '100%',
                   textAlign: 'left',
                   transition: 'all 0.2s ease',
-                  background: isActive ? '#ffffff' : 'transparent',
-                  color: isActive ? '#7C3AED' : 'rgba(255, 255, 255, 0.75)',
-                  boxShadow: isActive ? '0 8px 20px rgba(91, 33, 182, 0.15)' : 'none',
-                  fontWeight: isActive ? 700 : 500,
+                  background: isActive ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
+                  color: isActive ? '#3B82F6' : '#6B7280',
+                  fontWeight: isActive ? 700 : 600,
                 }}
                 onMouseEnter={(event) => {
                   if (!isActive) {
-                    event.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)';
-                    event.currentTarget.style.color = '#ffffff';
+                    event.currentTarget.style.background = '#F9FAFB';
+                    event.currentTarget.style.color = '#3B82F6';
                   }
                 }}
                 onMouseLeave={(event) => {
                   if (!isActive) {
                     event.currentTarget.style.background = 'transparent';
-                    event.currentTarget.style.color = 'rgba(255, 255, 255, 0.75)';
+                    event.currentTarget.style.color = '#6B7280';
                   }
                 }}
               >
                 <Icon size={16} style={{ flexShrink: 0 }} />
-                <span style={{ fontSize: 13, fontFamily: "'DM Sans', sans-serif" }}>
+                <span style={{ fontSize: 13, fontFamily: "'Inter', sans-serif" }}>
                   {item.label}
                 </span>
               </button>
@@ -274,21 +271,21 @@ export default function AppLayout() {
         <div
           style={{
             padding: '16px 20px',
-            borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+            borderTop: '1px solid #E8ECF1',
             flexShrink: 0,
           }}
         >
-          <div style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.45)', marginBottom: 4 }}>Connecté en tant que</div>
+          <div style={{ fontSize: 11, color: '#9CA3AF', marginBottom: 6, fontWeight: 600 }}>Connecté en tant que</div>
           <div
             style={{
               display: 'inline-block',
-              background: 'rgba(255, 255, 255, 0.15)',
-              color: '#ffffff',
+              background: '#F3F4F6',
+              color: '#374151',
               fontSize: 11,
-              fontWeight: 600,
+              fontWeight: 700,
               padding: '4px 10px',
               borderRadius: 20,
-              border: '1px solid rgba(255, 255, 255, 0.2)',
+              border: '1px solid #E5E7EB',
             }}
           >
             {pick(user?.role, role, 'Gestionnaire')}
