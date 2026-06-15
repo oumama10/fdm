@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect } from 'react';
 import Pagination from '../../components/ui/Pagination';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 import { getRetours } from '../../api/returns';
 import RetourCreateModal from './RetourCreateModal';
@@ -78,12 +79,22 @@ function EtatBadge({ statut, decision }) {
 export default function RetoursPage() {
   const user = useAuthStore((s) => s.user);
   const serviceId = user?.service?.id || user?.id_service?.id_service || user?.service?.id_service;
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [motifFilter, setMotifFilter] = useState('');
   const [etatFilter,  setEtatFilter]  = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('create') === 'true') {
+      setShowCreateModal(true);
+      navigate('/chef/retours', { replace: true });
+    }
+  }, [location, navigate]);
 
   const retoursQuery = useQuery({
     queryKey: ['chef', 'retours'],
@@ -148,23 +159,17 @@ export default function RetoursPage() {
         <h2 style={{ fontSize: 20, fontWeight: 700, color: T.textDark, margin: 0 }}>Retours de matériel</h2>
         <div style={{ display: 'flex', gap: 10 }}>
           <button
-            style={{
-              border: `1px solid ${T.border}`,
-              borderRadius: T.radiusSm,
-              padding: '8px 16px',
-              background: showFilters ? '#e2e8f0' : '#fff',
-              color: T.textDark,
-              cursor: 'pointer',
-              fontWeight: 600,
-              fontSize: 13,
-              display: 'inline-flex',
-              alignItems: 'center',
-            }}
             onClick={() => setShowFilters(!showFilters)}
+            className={`flex items-center gap-1.5 rounded-xl border border-gray-200 px-4 py-2 text-[12px] font-bold shadow-sm transition-all duration-200 ${
+              showFilters ? 'bg-gray-100 text-gray-800' : 'bg-white text-gray-700 hover:bg-gray-50'
+            }`}
           >
             <IconFilter /> {showFilters ? 'Masquer filtres' : 'Filtres'}
           </button>
-          <button style={btnPrimary} onClick={() => setShowCreateModal(true)}>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow-md"
+          >
             + Soumettre un retour
           </button>
         </div>

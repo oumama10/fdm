@@ -181,26 +181,20 @@ export default function PersonnelPage() {
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
             <button
-              style={{
-                border: `1px solid ${C.border}`,
-                borderRadius: C.radiusSm,
-                padding: '8px 16px',
-                background: showFilters ? '#e2e8f0' : '#fff',
-                color: C.textDark,
-                cursor: 'pointer',
-                fontWeight: 600,
-                fontSize: 13,
-                display: 'inline-flex',
-                alignItems: 'center',
-              }}
               onClick={() => setShowFilters(!showFilters)}
+              className={`flex items-center gap-1.5 rounded-xl border border-gray-200 px-4 py-2 text-[12px] font-bold shadow-sm transition-all duration-200 ${
+                showFilters ? 'bg-gray-100 text-gray-800' : 'bg-white text-gray-700 hover:bg-gray-50'
+              }`}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 2 }}>
                 <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
               </svg>
               {showFilters ? 'Masquer filtres' : 'Filtres'}
             </button>
-            <button style={btnPrimary} onClick={openCreate}>
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow-md"
+            >
               + Ajouter
             </button>
           </div>
@@ -271,12 +265,16 @@ export default function PersonnelPage() {
             <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
               <button
                 type="submit"
-                style={{ ...btnPrimary, opacity: createMut.isPending || updateMut.isPending ? 0.6 : 1 }}
+                className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow-md disabled:opacity-50"
                 disabled={createMut.isPending || updateMut.isPending}
               >
                 {editItem ? 'Enregistrer' : 'Créer'}
               </button>
-              <button type="button" style={btnSecondary} onClick={closeForm}>
+              <button
+                type="button"
+                className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-[12px] font-bold text-gray-700 shadow-sm transition-all duration-200 hover:bg-gray-50"
+                onClick={closeForm}
+              >
                 Annuler
               </button>
             </div>
@@ -323,9 +321,14 @@ export default function PersonnelPage() {
                     </td>
                     <td style={{ ...tdStyle, textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                        <button style={btnSmall} onClick={() => openEdit(b)}>Modifier</button>
                         <button
-                          style={{ ...btnSmall, color: C.danger, borderColor: '#fecaca' }}
+                          className="rounded-lg bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-600 border border-blue-100 transition-all hover:bg-blue-100 hover:text-blue-700"
+                          onClick={() => openEdit(b)}
+                        >
+                          Modifier
+                        </button>
+                        <button
+                          className="rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-600 border border-red-100 transition-all hover:bg-red-100 hover:text-red-700 disabled:opacity-50"
                           onClick={() => handleDelete(b)}
                           disabled={deleteMut.isPending}
                         >

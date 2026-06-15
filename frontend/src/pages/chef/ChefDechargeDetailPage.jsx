@@ -189,15 +189,15 @@ export default function ChefDechargeDetailPage() {
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
         <Link
           to="/chef/decharges"
-          style={{ ...btnOutline, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}
+          className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-[12px] font-bold text-gray-700 shadow-sm transition-all hover:bg-gray-50 no-underline"
         >
           ← Retour
         </Link>
         <button
-          style={btnOutline}
           onClick={() => downloadDechargeAuto(id)}
+          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-blue-700 hover:shadow-md"
         >
-          &#9113; Imprimer PDF
+          Imprimer PDF
         </button>
       </div>
     </div>

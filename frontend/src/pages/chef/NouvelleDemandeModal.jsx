@@ -505,7 +505,11 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
                   onChange={(e) => setQuantiteDemandee(e.target.value)}
                 />
               </Field>
-              <button type="button" style={{ ...addBtnStyle, alignSelf: 'end' }} onClick={handleAddLigne}>
+              <button
+                type="button"
+                onClick={handleAddLigne}
+                className="flex items-center justify-center rounded-xl bg-blue-600 px-4 h-10 text-[12px] font-bold text-white shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow-md self-end"
+              >
                 + Ajouter
               </button>
             </div>
@@ -548,8 +552,8 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
                     />
                     <button
                       type="button"
-                      style={removeBtnStyle}
                       onClick={() => handleRemoveLigne(line.id_ressource)}
+                      className="rounded-lg bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-600 border border-red-100 transition-all hover:bg-red-100 hover:text-red-700"
                     >
                       Retirer
                     </button>
@@ -577,14 +581,18 @@ export default function NouvelleDemandeModal({ onClose, onCreated }) {
         <div style={modalFooterStyle}>
           {formError && <span style={errorStyle}>{formError}</span>}
           <div style={{ display: 'flex', gap: '0.75rem', marginLeft: 'auto' }}>
-            <button type="button" style={cancelBtnStyle} onClick={onClose}>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-[12px] font-bold text-gray-700 shadow-sm transition-all duration-200 hover:bg-gray-50"
+            >
               Annuler
             </button>
             <button
               type="button"
-              style={{ ...submitBtnStyle, opacity: createMutation.isPending ? 0.6 : 1 }}
               onClick={handleSubmit}
               disabled={createMutation.isPending}
+              className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 h-10 text-[12px] font-bold text-white shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow-md disabled:opacity-50"
             >
               {createMutation.isPending ? 'Envoi…' : 'Envoyer la demande'}
             </button>

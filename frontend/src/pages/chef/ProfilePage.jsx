@@ -251,9 +251,9 @@ export default function ProfilePage() {
       {/* ── Save button ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <button
-          style={{ ...btnPrimary, opacity: mutation.isPending ? 0.6 : 1 }}
           onClick={handleSave}
           disabled={mutation.isPending || !nomComplet.trim()}
+          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow-md disabled:opacity-50"
         >
           {mutation.isPending ? 'Enregistrement…' : 'Enregistrer les modifications'}
         </button>

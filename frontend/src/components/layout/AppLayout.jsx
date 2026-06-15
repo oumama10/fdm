@@ -40,6 +40,7 @@ const sidebarConfig = {
     { label: 'Statistiques', path: '/gestionnaire/statistiques', icon: BarChart2 },
   ],
   service_financiere: [
+    { label: 'Dashboard', path: '/financiere/dashboard', icon: LayoutDashboard },
     { label: 'Marchés', path: '/financiere/marches', icon: ShoppingBag },
     { label: 'Bons de Commande', path: '/financiere/bons-commande', icon: ClipboardList },
     { label: 'Dons', path: '/financiere/dons', icon: Gift },
@@ -47,6 +48,7 @@ const sidebarConfig = {
     { label: 'Alertes', path: '/financiere/alertes', icon: Bell },
   ],
   chef_service: [
+    { label: 'Dashboard', path: '/chef/dashboard', icon: LayoutDashboard },
     { label: 'Demandes', path: '/chef/demandes', icon: FileText },
     { label: 'Décharges', path: '/chef/decharges', icon: PackageCheck },
     { label: 'Retours', path: '/chef/retours', icon: RotateCcw },
@@ -78,11 +80,13 @@ const PAGE_TITLES = {
   '/gestionnaire/retours': 'Retours',
   '/gestionnaire/alertes': 'Alertes',
   '/gestionnaire/statistiques': 'Statistiques',
+  '/financiere/dashboard': 'Dashboard',
   '/financiere/marches': 'Marchés',
   '/financiere/bons-commande': 'Bons de Commande',
   '/financiere/dons': 'Dons',
   '/financiere/import': 'Import',
   '/financiere/alertes': 'Alertes',
+  '/chef/dashboard': 'Dashboard',
   '/chef/demandes': 'Demandes',
   '/chef/decharges': 'Décharges',
   '/chef/retours': 'Retours',
@@ -117,6 +121,8 @@ const PAGE_SUBTITLES = {
   '/gestionnaire/retours': "Gestion des retours de matériel",
   '/gestionnaire/alertes': "Gestion des alertes de stock",
   '/gestionnaire/statistiques': "Statistiques et reporting",
+  '/chef/dashboard': "Voici l'état global de votre service aujourd'hui",
+  '/financiere/dashboard': "Voici le suivi financier et des acquisitions aujourd'hui",
 };
 
 function getGreeting() {
@@ -151,7 +157,7 @@ export default function AppLayout() {
   });
   const currentSubtitle = Object.entries(PAGE_SUBTITLES)
     .filter(([path]) => location.pathname === path || location.pathname.startsWith(path + '/'))
-    .sort((a, b) => b[0].length - a[0].length)[0]?.[1] || currentTitle || 'Gestion de la plateforme FMPDF';
+    .sort((a, b) => b[0].length - a[0].length)[0]?.[1] || currentTitle || 'Gestion de la plateforme GestStock FMP';
 
   return (
     <div className="flex h-screen bg-[#F4F5F7] text-ink">
@@ -185,7 +191,7 @@ export default function AppLayout() {
             >
               <img
                 src={logo}
-                alt="FMPDF Logo"
+                alt="GestStock FMP Logo"
                 style={{
                   maxHeight: '100%',
                   maxWidth: '100%',
@@ -204,7 +210,7 @@ export default function AppLayout() {
                   fontFamily: "'Bricolage Grotesque', sans-serif",
                 }}
               >
-                FMPDF
+                GestStock FMP
               </div>
               <div style={{ fontSize: 10, color: '#9CA3AF', marginTop: 1, fontWeight: 600 }}>Gestion des stocks</div>
             </div>
@@ -268,29 +274,7 @@ export default function AppLayout() {
           })}
         </nav>
 
-        <div
-          style={{
-            padding: '16px 20px',
-            borderTop: '1px solid #E8ECF1',
-            flexShrink: 0,
-          }}
-        >
-          <div style={{ fontSize: 11, color: '#9CA3AF', marginBottom: 6, fontWeight: 600 }}>Connecté en tant que</div>
-          <div
-            style={{
-              display: 'inline-block',
-              background: '#F3F4F6',
-              color: '#374151',
-              fontSize: 11,
-              fontWeight: 700,
-              padding: '4px 10px',
-              borderRadius: 20,
-              border: '1px solid #E5E7EB',
-            }}
-          >
-            {pick(user?.role, role, 'Gestionnaire')}
-          </div>
-        </div>
+
       </aside>
 
       <main
@@ -314,7 +298,7 @@ export default function AppLayout() {
                   margin: 0,
                 }}
               >
-                {greeting}, {prenom} 👋
+                {greeting}, {prenom}
               </h1>
               <p
                 style={{
@@ -328,48 +312,7 @@ export default function AppLayout() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-              {/* Search Input */}
-              <div style={{ position: 'relative', width: 220 }} className="hidden md:block">
-                <input
-                  type="text"
-                  placeholder="Rechercher..."
-                  style={{
-                    width: '100%',
-                    padding: '10px 16px 10px 40px',
-                    borderRadius: 20,
-                    border: '1px solid rgba(0,0,0,0.08)',
-                    background: 'rgba(255,255,255,0.8)',
-                    fontSize: 13,
-                    outline: 'none',
-                    transition: 'all 0.2s',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                  }}
-                  onFocus={(e) => {
-                    e.currentTarget.style.border = '1px solid #7C3AED';
-                    e.currentTarget.style.background = '#ffffff';
-                    e.currentTarget.style.boxShadow = '0 4px 12px rgba(124,58,237,0.08)';
-                  }}
-                  onBlur={(e) => {
-                    e.currentTarget.style.border = '1px solid rgba(0,0,0,0.08)';
-                    e.currentTarget.style.background = 'rgba(255,255,255,0.8)';
-                    e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.02)';
-                  }}
-                />
-                <svg
-                  style={{ position: 'absolute', left: 14, top: 12, color: 'rgba(0,0,0,0.3)' }}
-                  width="15"
-                  height="15"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  viewBox="0 0 24 24"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <path d="m21 21-4.3-4.3" />
-                </svg>
-              </div>
+
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <NotificationBell />

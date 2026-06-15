@@ -272,18 +272,18 @@ export default function RetourCreateModal({ onClose, onCreated }) {
         <div style={footerStyle}>
           {error && <span style={{ fontSize: 13, color: C.danger, fontWeight: 500 }}>{error}</span>}
           <div style={{ display: 'flex', gap: 10, marginLeft: 'auto' }}>
-            <button type="button" style={btnCancel} onClick={onClose}>
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-[12px] font-bold text-gray-700 shadow-sm transition-all duration-200 hover:bg-gray-50"
+            >
               Annuler
             </button>
             <button
               type="button"
-              style={{
-                ...btnSubmit,
-                opacity: (!selectedInstance || createMutation.isPending) ? 0.5 : 1,
-                cursor:  (!selectedInstance || createMutation.isPending) ? 'not-allowed' : 'pointer',
-              }}
               onClick={handleSubmit}
               disabled={!selectedInstance || createMutation.isPending}
+              className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 h-10 text-[12px] font-bold text-white shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {createMutation.isPending ? 'Envoi…' : 'Soumettre le retour'}
             </button>
