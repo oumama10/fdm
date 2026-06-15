@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import Pagination from '../../components/ui/Pagination';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
 import { getDemandes } from '../../api/requests';
@@ -55,6 +55,7 @@ function Badge({ value, type }) {
 
 export default function DemandesPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [showModal, setShowModal] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,6 +63,15 @@ export default function DemandesPage() {
   const [urgence,  setUrgence]  = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo,   setDateTo]   = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('create') === 'true') {
+      setShowModal(true);
+      // Clean query parameter from URL
+      navigate('/chef/demandes', { replace: true });
+    }
+  }, [location, navigate]);
 
   const demandesQuery = useQuery({
     queryKey: ['chef', 'demandes'],
@@ -135,23 +145,17 @@ export default function DemandesPage() {
         <h2 style={{ fontSize: 20, fontWeight: 700, color: T.textDark, margin: 0 }}>Demandes de matériel</h2>
         <div style={{ display: 'flex', gap: 10 }}>
           <button
-            style={{
-              border: `1px solid ${T.border}`,
-              borderRadius: T.radiusSm,
-              padding: '8px 16px',
-              background: showFilters ? '#e2e8f0' : '#fff',
-              color: T.textDark,
-              cursor: 'pointer',
-              fontWeight: 600,
-              fontSize: 13,
-              display: 'inline-flex',
-              alignItems: 'center',
-            }}
             onClick={() => setShowFilters(!showFilters)}
+            className={`flex items-center gap-1.5 rounded-xl border border-gray-200 px-4 py-2 text-[12px] font-bold shadow-sm transition-all duration-200 ${
+              showFilters ? 'bg-gray-100 text-gray-800' : 'bg-white text-gray-700 hover:bg-gray-50'
+            }`}
           >
             <IconFilter /> {showFilters ? 'Masquer filtres' : 'Filtres'}
           </button>
-          <button style={btnPrimary} onClick={() => setShowModal(true)}>
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-all duration-200 hover:bg-blue-700 hover:shadow-md"
+          >
             + Nouvelle demande
           </button>
         </div>

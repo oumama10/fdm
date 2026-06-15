@@ -288,8 +288,11 @@ export default function DemandeStatusPage() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button style={btnOutline} onClick={handleDownload}>
-                ⬇ Télécharger PDF
+              <button
+                onClick={handleDownload}
+                className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-blue-700 hover:shadow-md"
+              >
+                Télécharger PDF
               </button>
             </div>
           </div>

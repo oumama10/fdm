@@ -384,8 +384,8 @@ export default function DashboardPage() {
             onClick={() => navigate('/gestionnaire/demandes')}
             className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-blue-700"
           >
-            <Plus size={15} />
-            Nouvelle Demande
+            <ClipboardList size={15} />
+            Voir les Demandes
           </button>
         </div>
       </div>

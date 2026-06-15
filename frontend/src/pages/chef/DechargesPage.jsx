@@ -113,19 +113,10 @@ export default function DechargesPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h2 style={{ fontSize: 20, fontWeight: 700, color: T.textDark, margin: 0 }}>Mes bons de décharge</h2>
         <button
-          style={{
-            border: `1px solid ${T.border}`,
-            borderRadius: T.radiusSm,
-            padding: '8px 16px',
-            background: showFilters ? '#e2e8f0' : '#fff',
-            color: T.textDark,
-            cursor: 'pointer',
-            fontWeight: 600,
-            fontSize: 13,
-            display: 'inline-flex',
-            alignItems: 'center',
-          }}
           onClick={() => setShowFilters(!showFilters)}
+          className={`flex items-center gap-1.5 rounded-xl border border-gray-200 px-4 py-2 text-[12px] font-bold shadow-sm transition-all duration-200 ${
+            showFilters ? 'bg-gray-100 text-gray-800' : 'bg-white text-gray-700 hover:bg-gray-50'
+          }`}
         >
           <IconFilter /> {showFilters ? 'Masquer filtres' : 'Filtres'}
         </button>
@@ -195,11 +186,14 @@ export default function DechargesPage() {
                     </td>
                     <td style={tdStyle} onClick={(e) => e.stopPropagation()}>
                       <div style={{ display: 'flex', gap: 6 }}>
-                        <button style={btnLink} onClick={() => navigate(`/chef/decharges/${did}`)}>
+                        <button
+                          className="rounded-lg bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-600 border border-blue-100 transition-all hover:bg-blue-100 hover:text-blue-700"
+                          onClick={() => navigate(`/chef/decharges/${did}`)}
+                        >
                           Voir
                         </button>
                         <button
-                          style={btnOutline}
+                          className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-gray-700 border border-gray-200 transition-all hover:bg-gray-50 hover:text-gray-900"
                           onClick={(e) => { e.stopPropagation(); downloadDechargeAuto(did); }}
                         >
                           Imprimer

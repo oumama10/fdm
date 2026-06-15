@@ -29,11 +29,13 @@ const NotificationsPage = React.lazy(() => import('./pages/gestionnaire/Notifica
 const ChefDechargesPage = React.lazy(() => import('./pages/chef/DechargesPage'));
 const ChefDechargeDetailPage = React.lazy(() => import('./pages/chef/ChefDechargeDetailPage'));
 const ChefDemandesPage = React.lazy(() => import('./pages/chef/DemandesPage'));
+const ChefDashboardPage = React.lazy(() => import('./pages/chef/DashboardPage'));
 const DemandeStatusPage = React.lazy(() => import('./pages/chef/DemandeStatusPage'));
 const ChefRetoursPage = React.lazy(() => import('./pages/chef/RetoursPage'));
 const ChefProfilePage = React.lazy(() => import('./pages/chef/ProfilePage'));
 const ChefPersonnelPage = React.lazy(() => import('./pages/chef/PersonnelPage'));
 const FinanciereImportExcelPage = React.lazy(() => import('./pages/financiere/ImportExcelPage'));
+const FinanciereDashboardPage = React.lazy(() => import('./pages/financiere/DashboardPage'));
 const UtilisateursPage = React.lazy(() => import('./pages/admin/UtilisateursPage'));
 const ServicesPage = React.lazy(() => import('./pages/admin/ServicesPage'));
 const BatimentsPage = React.lazy(() => import('./pages/admin/BatimentsPage'));
@@ -276,6 +278,14 @@ export default function App() {
             }
           />
           <Route
+            path="/chef/dashboard"
+            element={
+              <ProtectedRoute requiredRole="chef_service">
+                <ChefDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/chef/demandes"
             element={
               <ProtectedRoute requiredRole="chef_service">
@@ -320,6 +330,14 @@ export default function App() {
             element={
               <ProtectedRoute requiredRole="chef_service">
                 <ChefPersonnelPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/financiere/dashboard"
+            element={
+              <ProtectedRoute requiredRole="service_financiere">
+                <FinanciereDashboardPage />
               </ProtectedRoute>
             }
           />
@@ -450,8 +468,8 @@ export default function App() {
             element={(() => {
               if (!isAuthenticated) return <Navigate to="/login" />;
               const role = user?.id_role?.nom_role ?? user?.role;
-              if (role === 'chef_service')        return <Navigate to="/chef/demandes" replace />;
-              if (role === 'service_financiere')  return <Navigate to="/financiere/marches" replace />;
+              if (role === 'chef_service')        return <Navigate to="/chef/dashboard" replace />;
+              if (role === 'service_financiere')  return <Navigate to="/financiere/dashboard" replace />;
               if (role === 'admin')                return <Navigate to="/admin/utilisateurs" replace />;
               return <Navigate to="/gestionnaire/dashboard" replace />;
             })()}

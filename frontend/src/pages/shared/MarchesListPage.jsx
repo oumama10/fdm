@@ -157,6 +157,30 @@ export default function MarchesListPage({ fixedType = null }) {
 
   return (
     <div style={{ display: 'grid', gap: 16, paddingBottom: 40 }}>
+      {/* Action Bar */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2 style={{ fontSize: 20, fontWeight: 700, color: T.textDark, margin: 0 }}>{pageTitle}</h2>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            style={btnSecondary}
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            <IconFilter /> {showFilters ? 'Masquer filtres' : 'Filtres'}
+          </button>
+          {canCreate && (
+            <button
+              style={btnPrimary}
+              onClick={() => {
+                const basePath = fixedType === 'bon_commande' ? 'bons-commande' : fixedType === 'donation' ? 'dons' : 'marches';
+                navigate(`${basePrefix}/${basePath}/nouveau`);
+              }}
+            >
+              + {buttonLabel}
+            </button>
+          )}
+        </div>
+      </div>
+
       <div style={tableShell}>
         {/* Toolbar / filters */}
         {showFilters && (

@@ -64,6 +64,7 @@ export default function UtilisateursPage() {
   const [filterRole, setFilterRole] = useState('');
   const [filterService, setFilterService] = useState('');
   const [filterActif, setFilterActif] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [formMode, setFormMode] = useState('closed');
   const [selectedUser, setSelectedUser] = useState(null);
   const [formError, setFormError] = useState('');
@@ -212,34 +213,50 @@ export default function UtilisateursPage() {
     }
   }
 
+  const IconFilter = () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}>
+      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+    </svg>
+  );
+
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1 style={{ margin: 0 }}>Utilisateurs</h1>
-        <button style={primaryButton} onClick={openCreate}>Nouvel utilisateur</button>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#111827' }}>Utilisateurs</h1>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button
+            style={secondaryButton}
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            <IconFilter /> {showFilters ? 'Masquer filtres' : 'Filtres'}
+          </button>
+          <button style={primaryButton} onClick={openCreate}>Nouvel utilisateur</button>
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-        <select style={inputStyle} value={filterRole} onChange={(e) => setFilterRole(e.target.value)}>
-          <option value="">Tous rôles</option>
-          {roles.map((role) => (
-            <option key={role.id_role} value={role.id_role}>{role.nom_role}</option>
-          ))}
-        </select>
+      {showFilters && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, padding: '12px 16px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 12 }}>
+          <select style={inputStyle} value={filterRole} onChange={(e) => setFilterRole(e.target.value)}>
+            <option value="">Tous rôles</option>
+            {roles.map((role) => (
+              <option key={role.id_role} value={role.id_role}>{role.nom_role}</option>
+            ))}
+          </select>
 
-        <select style={inputStyle} value={filterService} onChange={(e) => setFilterService(e.target.value)}>
-          <option value="">Tous services</option>
-          {services.map((service) => (
-            <option key={service.id_service} value={service.id_service}>{service.nom_service}</option>
-          ))}
-        </select>
+          <select style={inputStyle} value={filterService} onChange={(e) => setFilterService(e.target.value)}>
+            <option value="">Tous services</option>
+            {services.map((service) => (
+              <option key={service.id_service} value={service.id_service}>{service.nom_service}</option>
+            ))}
+          </select>
 
-        <select style={inputStyle} value={filterActif} onChange={(e) => setFilterActif(e.target.value)}>
-          <option value="">Actif + inactif</option>
-          <option value="true">Actif</option>
-          <option value="false">Inactif</option>
-        </select>
-      </div>
+          <select style={inputStyle} value={filterActif} onChange={(e) => setFilterActif(e.target.value)}>
+            <option value="">Actif + inactif</option>
+            <option value="true">Actif</option>
+            <option value="false">Inactif</option>
+          </select>
+        </div>
+      )}
 
       <div style={{ border: '1px solid #e5e7eb', borderRadius: 12, background: '#fff', overflow: 'hidden' }}>
         {utilisateursQuery.isLoading ? (
@@ -337,9 +354,13 @@ const primaryButton = {
 const secondaryButton = {
   border: '1px solid #d1d5db',
   borderRadius: 8,
-  padding: '6px 10px',
+  padding: '8px 12px',
   background: '#fff',
   cursor: 'pointer',
+  fontWeight: 600,
+  fontSize: 13,
+  display: 'inline-flex',
+  alignItems: 'center',
 };
 
 const thStyle = { padding: 10, fontWeight: 600 };
