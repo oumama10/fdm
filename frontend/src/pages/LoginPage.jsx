@@ -161,7 +161,7 @@ export default function LoginPage() {
         <div className="col-span-12 md:col-span-6 lg:col-span-5 flex flex-col justify-between p-8 sm:p-12 md:p-14 bg-white">
           
           {/* Top Logo / Header */}
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center justify-center mb-8">
             <div className="flex items-center gap-3">
               <img
                 src={logo}
@@ -177,10 +177,10 @@ export default function LoginPage() {
           {/* Middle: Login Form Content */}
           <div className="my-auto space-y-6">
             <div className="space-y-2">
-              <h1 className="font-bricolage text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight text-left">
+              <h1 className="font-bricolage text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight text-center">
                 Content de vous revoir
               </h1>
-              <p className="text-sm text-slate-500 text-left">
+              <p className="text-sm text-slate-500 text-center">
                 Saisissez votre email et mot de passe pour accéder à votre espace de travail.
               </p>
             </div>

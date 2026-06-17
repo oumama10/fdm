@@ -110,8 +110,8 @@ export default function UtilisateurFormModal({
       actif: initialData?.actif ?? true,
     };
 
-    if (isCreate && form.password.trim()) {
-      payload.password = form.password;
+    if (form.password.trim()) {
+      payload.password = form.password.trim();
     }
 
     if (form.id_service) payload.id_service = Number(form.id_service);
@@ -141,18 +141,24 @@ export default function UtilisateurFormModal({
             {errors.email ? <span style={errorTextStyle}>{errors.email}</span> : null}
           </label>
 
-          {isCreate ? (
-            <label style={labelStyle}>
-              Mot de passe
-              <input
-                style={inputStyle}
-                type="password"
-                value={form.password}
-                onChange={(e) => setField('password', e.target.value)}
-              />
-              {errors.password ? <span style={errorTextStyle}>{errors.password}</span> : null}
-            </label>
-          ) : null}
+          <label style={labelStyle}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>Mot de passe</span>
+              {!isCreate && (
+                <span style={{ fontSize: 11, color: '#6b7280', fontWeight: 400, fontStyle: 'italic' }}>
+                  (laisser vide pour ne pas modifier)
+                </span>
+              )}
+            </div>
+            <input
+              style={inputStyle}
+              type="password"
+              value={form.password}
+              placeholder={isCreate ? '' : 'Nouveau mot de passe'}
+              onChange={(e) => setField('password', e.target.value)}
+            />
+            {errors.password ? <span style={errorTextStyle}>{errors.password}</span> : null}
+          </label>
 
 
           <label style={labelStyle}>
@@ -291,7 +297,7 @@ const primaryButton = {
   border: 'none',
   borderRadius: 8,
   padding: '8px 12px',
-  background: '#111827',
+  background: '#2563EB',
   color: '#fff',
   cursor: 'pointer',
 };
