@@ -236,7 +236,7 @@ export default function ServicesPage() {
 
                     <td style={tdS}>
                       <div style={{ display: 'flex', gap: 8 }}>
-                        <button style={secBtn} onClick={() => open(svc)}>Edit</button>
+                        <button style={secBtn} onClick={() => open(svc)}>Modifier</button>
                         <button style={secBtn} onClick={() => handleDelete(svc)}>Supprimer</button>
                       </div>
                     </td>

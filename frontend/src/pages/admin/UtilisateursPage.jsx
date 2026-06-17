@@ -290,7 +290,7 @@ export default function UtilisateursPage() {
                     <td style={tdStyle}>{user.actif ? 'Oui' : 'Non'}</td>
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 8 }}>
-                        <button style={secondaryButton} onClick={() => openEdit(user)}>Edit</button>
+                        <button style={secondaryButton} onClick={() => openEdit(user)}>Modifier</button>
                         <button
                           style={secondaryButton}
                           onClick={() => toggleActif(user)}
@@ -346,7 +346,7 @@ const primaryButton = {
   border: 'none',
   borderRadius: 8,
   padding: '8px 12px',
-  background: '#111827',
+  background: '#2563EB',
   color: '#fff',
   cursor: 'pointer',
 };

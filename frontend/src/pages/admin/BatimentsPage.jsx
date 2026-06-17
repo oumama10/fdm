@@ -207,7 +207,7 @@ export default function BatimentsPage() {
                       <td style={tdS}>{getEtabName(b)}</td>
                       <td style={tdS}>
                         <div style={{ display: 'flex', gap: 8 }}>
-                          <button style={secBtn} onClick={() => open(b)}>Edit</button>
+                          <button style={secBtn} onClick={() => open(b)}>Modifier</button>
                           <button style={secBtn} onClick={() => handleDelete(b)}>Supprimer</button>
                         </div>
                       </td>
