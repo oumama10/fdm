@@ -59,9 +59,9 @@ def _get_nlp() -> Any:
                     disable=["parser", "ner"],
                 )
                 logger.info("nlp_normalizer: fr_core_news_sm loaded successfully")
-            except OSError:
+            except (ImportError, OSError):
                 logger.warning(
-                    "nlp_normalizer: fr_core_news_sm is not installed — "
+                    "nlp_normalizer: spaCy or fr_core_news_sm is not installed — "
                     "run 'python manage.py download_spacy_model'."
                     "Falling back to simple tokenisation."
                 )
