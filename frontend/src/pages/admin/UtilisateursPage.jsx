@@ -4,7 +4,7 @@ import Pagination from '../../components/ui/Pagination';
 
 // ── Design tokens ─────────────────────────────────────────────────────────
 const T = {
-  blue: '#0C447C', lightBlue: '#1a7abf',
+  blue: '#7C3AED', lightBlue: '#a855f7',
   textDark: '#0f172a', textMid: '#374151', textMuted: '#64748b',
   border: '#e2e8f0', bgWhite: '#ffffff', bgSubtle: '#f8fafc',
   radius: 12, radiusSm: 8,
