@@ -2404,18 +2404,19 @@
     <bcf:citekey order="28" intorder="1">yu2018spider</bcf:citekey>
     <bcf:citekey order="29" intorder="1">ollama2024</bcf:citekey>
     <bcf:citekey order="30" intorder="1">jiang2023mistral</bcf:citekey>
-    <bcf:citekey order="31" intorder="1">pdfplumber2024</bcf:citekey>
-    <bcf:citekey order="32" intorder="1">djangodocs2024</bcf:citekey>
+    <bcf:citekey order="31" intorder="1">schwaber2020scrum</bcf:citekey>
+    <bcf:citekey order="32" intorder="1">kimball2004</bcf:citekey>
     <bcf:citekey order="33" intorder="1">fowler2003patterns</bcf:citekey>
-    <bcf:citekey order="34" intorder="1">kleppmann2017designing</bcf:citekey>
-    <bcf:citekey order="35" intorder="1">docker2024</bcf:citekey>
-    <bcf:citekey order="36" intorder="1">schwaber2020scrum</bcf:citekey>
-    <bcf:citekey order="37" intorder="1">drfdocs2024</bcf:citekey>
-    <bcf:citekey order="38" intorder="1">simplejwt2024</bcf:citekey>
-    <bcf:citekey order="39" intorder="1">celery2024</bcf:citekey>
-    <bcf:citekey order="40" intorder="1">reportlab2024</bcf:citekey>
-    <bcf:citekey order="41" intorder="1">jiang2023mistral</bcf:citekey>
-    <bcf:citekey order="42" intorder="1">ollama2024</bcf:citekey>
+    <bcf:citekey order="34" intorder="1">drfdocs2024</bcf:citekey>
+    <bcf:citekey order="35" intorder="1">simplejwt2024</bcf:citekey>
+    <bcf:citekey order="36" intorder="1">celery2024</bcf:citekey>
+    <bcf:citekey order="37" intorder="1">reportlab2024</bcf:citekey>
+    <bcf:citekey order="38" intorder="1">ollama2024</bcf:citekey>
+    <bcf:citekey order="39" intorder="1">jiang2023mistral</bcf:citekey>
+    <bcf:citekey order="40" intorder="1">docker2024</bcf:citekey>
+    <bcf:citekey order="41" intorder="1">tanstackquery2024</bcf:citekey>
+    <bcf:citekey order="42" intorder="1">richardson2007restful</bcf:citekey>
+    <bcf:citekey order="43" intorder="1">kleppmann2017designing</bcf:citekey>
   </bcf:section>
   <!-- SORTING TEMPLATES -->
   <bcf:sortingtemplate name="none">

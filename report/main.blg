@@ -1,15 +1,15 @@
-[1] Config.pm:328> INFO - This is Biber 2.21
-[2] Config.pm:331> INFO - Logfile is 'C:\Users\hp\OneDrive\Bureau\fdm\report\main.blg'
-[471] biber-MSWIN64:342> INFO - === 
-[606] Biber.pm:421> INFO - Reading 'C:\Users\hp\OneDrive\Bureau\fdm\report\main.bcf'
-[1640] Biber.pm:1002> INFO - Found 32 citekeys in bib section 0
-[1732] Biber.pm:4487> INFO - Processing section 0
-[1786] Biber.pm:4678> INFO - Looking for bibtex file 'bibliography.bib' for section 0
-[2011] bibtex.pm:1713> INFO - LaTeX decoding ...
-[2157] bibtex.pm:1519> INFO - Found BibTeX data source 'C:\Users\hp\OneDrive\Bureau\fdm\report\bibliography.bib'
-[3720] UCollate.pm:68> INFO - Overriding locale 'en-US' defaults 'normalization = NFD' with 'normalization = prenormalized'
-[3720] UCollate.pm:68> INFO - Overriding locale 'en-US' defaults 'variable = shifted' with 'variable = non-ignorable'
-[3720] Biber.pm:4307> INFO - Sorting list 'none/global//global/global/global' of type 'entry' with template 'none' and locale 'en-US'
-[3721] Biber.pm:4313> INFO - No sort tailoring available for locale 'en-US'
-[3843] bbl.pm:676> INFO - Writing 'C:\Users\hp\OneDrive\Bureau\fdm\report\main.bbl' with encoding 'UTF-8'
-[3918] bbl.pm:779> INFO - Output to C:\Users\hp\OneDrive\Bureau\fdm\report\main.bbl
+[0] Config.pm:328> INFO - This is Biber 2.21
+[0] Config.pm:331> INFO - Logfile is 'main.blg'
+[278] biber-MSWIN64:342> INFO - === 
+[567] Biber.pm:421> INFO - Reading 'main.bcf'
+[1227] Biber.pm:1002> INFO - Found 33 citekeys in bib section 0
+[1324] Biber.pm:4487> INFO - Processing section 0
+[1385] Biber.pm:4678> INFO - Looking for bibtex file 'bibliography.bib' for section 0
+[1691] bibtex.pm:1713> INFO - LaTeX decoding ...
+[1838] bibtex.pm:1519> INFO - Found BibTeX data source 'bibliography.bib'
+[2657] UCollate.pm:68> INFO - Overriding locale 'en-US' defaults 'variable = shifted' with 'variable = non-ignorable'
+[2657] UCollate.pm:68> INFO - Overriding locale 'en-US' defaults 'normalization = NFD' with 'normalization = prenormalized'
+[2657] Biber.pm:4307> INFO - Sorting list 'none/global//global/global/global' of type 'entry' with template 'none' and locale 'en-US'
+[2657] Biber.pm:4313> INFO - No sort tailoring available for locale 'en-US'
+[2750] bbl.pm:676> INFO - Writing 'main.bbl' with encoding 'UTF-8'
+[2782] bbl.pm:779> INFO - Output to main.bbl

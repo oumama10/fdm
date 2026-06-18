@@ -1,11 +1,12 @@
 \babel@toc {english}{}\relax 
-\contentsline {chapter}{Acknowledgements}{i}{chapter*.1}%
-\contentsline {chapter}{Abstract}{ii}{chapter*.2}%
-\contentsline {chapter}{R\'{e}sum\'{e}}{iii}{chapter*.3}%
-\contentsline {chapter}{List of Figures}{iv}{chapter*.4}%
-\contentsline {chapter}{List of Tables}{v}{chapter*.5}%
-\contentsline {chapter}{List of Abbreviations}{vi}{chapter*.6}%
-\contentsline {chapter}{General Introduction}{xi}{chapter*.8}%
+\contentsline {chapter}{Dedication}{i}{section*.1}%
+\contentsline {chapter}{Acknowledgements}{ii}{section*.2}%
+\contentsline {chapter}{Abstract}{iii}{section*.3}%
+\contentsline {chapter}{R\'{e}sum\'{e}}{iv}{section*.4}%
+\contentsline {chapter}{List of Figures}{v}{section*.5}%
+\contentsline {chapter}{List of Tables}{vii}{section*.6}%
+\contentsline {chapter}{List of Abbreviations}{viii}{section*.7}%
+\contentsline {chapter}{General Introduction}{xiv}{section*.9}%
 \contentsline {chapter}{\numberline {1}General Context and Requirements Specification}{1}{chapter.1}%
 \contentsline {section}{\numberline {1.1}Host Organization Presentation}{1}{section.1.1}%
 \contentsline {subsection}{\numberline {1.1.1}The Faculty of Medicine, Pharmacy, and Dental Medicine of F\`{e}s (FMPDF)}{1}{subsection.1.1.1}%
@@ -13,8 +14,8 @@
 \contentsline {subsection}{\numberline {1.1.3}HAIM Center and CARE Research Unit}{3}{subsection.1.1.3}%
 \contentsline {section}{\numberline {1.2}Organizational Structure}{4}{section.1.2}%
 \contentsline {subsection}{\numberline {1.2.1}Faculty Organigram}{4}{subsection.1.2.1}%
-\contentsline {subsection}{\numberline {1.2.2}Position of the Warehouse Service}{4}{subsection.1.2.2}%
-\contentsline {section}{\numberline {1.3}Problem Statement}{4}{section.1.3}%
+\contentsline {subsection}{\numberline {1.2.2}Position of the Warehouse Service}{5}{subsection.1.2.2}%
+\contentsline {section}{\numberline {1.3}Problem Statement}{5}{section.1.3}%
 \contentsline {subsection}{\numberline {1.3.1}Current System Shortcomings}{5}{subsection.1.3.1}%
 \contentsline {section}{\numberline {1.4}Existing System Study}{6}{section.1.4}%
 \contentsline {subsection}{\numberline {1.4.1}SWOT Analysis of the Existing System}{6}{subsection.1.4.1}%
@@ -24,14 +25,14 @@
 \contentsline {subsection}{\numberline {1.6.1}Platform Actors and Permissions}{9}{subsection.1.6.1}%
 \contentsline {subsection}{\numberline {1.6.2}Main Platform Modules}{10}{subsection.1.6.2}%
 \contentsline {section}{\numberline {1.7}System Requirements}{10}{section.1.7}%
-\contentsline {subsection}{\numberline {1.7.1}Functional Requirements}{10}{subsection.1.7.1}%
+\contentsline {subsection}{\numberline {1.7.1}Functional Requirements}{11}{subsection.1.7.1}%
 \contentsline {subsection}{\numberline {1.7.2}Non-Functional Requirements}{12}{subsection.1.7.2}%
-\contentsline {section}{\numberline {1.8}Chapter Summary}{12}{section.1.8}%
+\contentsline {section}{\numberline {1.8}Chapter Summary}{13}{section.1.8}%
 \contentsline {chapter}{\numberline {2}Literature Review}{14}{chapter.2}%
 \contentsline {section}{\numberline {2.1}Warehouse Management Systems}{14}{section.2.1}%
 \contentsline {subsection}{\numberline {2.1.1}Enterprise Resource Planning Systems}{14}{subsection.2.1.1}%
 \contentsline {subsection}{\numberline {2.1.2}Open-Source Warehouse Management Solutions}{15}{subsection.2.1.2}%
-\contentsline {subsection}{\numberline {2.1.3}Positioning of the FMPDF Platform}{15}{subsection.2.1.3}%
+\contentsline {subsection}{\numberline {2.1.3}Positioning of the GestStock FMP Platform}{15}{subsection.2.1.3}%
 \contentsline {section}{\numberline {2.2}ETL Pipeline Design Patterns}{16}{section.2.2}%
 \contentsline {subsection}{\numberline {2.2.1}Human-in-the-Loop Data Validation}{16}{subsection.2.2.1}%
 \contentsline {subsection}{\numberline {2.2.2}Asynchronous Pipeline Execution}{16}{subsection.2.2.2}%
@@ -43,89 +44,131 @@
 \contentsline {section}{\numberline {2.4}Asset Tracking and Inventory Management Patterns}{18}{section.2.4}%
 \contentsline {subsection}{\numberline {2.4.1}The Resource-Instance Pattern}{18}{subsection.2.4.1}%
 \contentsline {subsection}{\numberline {2.4.2}Event Sourcing for Stock History}{18}{subsection.2.4.2}%
-\contentsline {section}{\numberline {2.5}Security and Access Control in Institutional Systems}{18}{section.2.5}%
+\contentsline {section}{\numberline {2.5}Security and Access Control in Institutional Systems}{19}{section.2.5}%
 \contentsline {subsection}{\numberline {2.5.1}Role-Based Access Control}{19}{subsection.2.5.1}%
 \contentsline {subsection}{\numberline {2.5.2}JSON Web Token Authentication}{19}{subsection.2.5.2}%
 \contentsline {subsection}{\numberline {2.5.3}Audit Trails and Non-Repudiation}{19}{subsection.2.5.3}%
 \contentsline {section}{\numberline {2.6}Conversational Interfaces for Data Querying}{19}{section.2.6}%
 \contentsline {section}{\numberline {2.7}Chapter Summary}{20}{section.2.7}%
 \contentsline {chapter}{\numberline {3}System Design and Proposed Methodology}{21}{chapter.3}%
-\contentsline {section}{\numberline {3.1}Functional Analysis}{21}{section.3.1}%
-\contentsline {subsection}{\numberline {3.1.1}Main Business Processes}{21}{subsection.3.1.1}%
-\contentsline {subsection}{\numberline {3.1.2}Use Case Diagram}{23}{subsection.3.1.2}%
-\contentsline {section}{\numberline {3.2}Data Flow Analysis}{28}{section.3.2}%
-\contentsline {subsection}{\numberline {3.2.1}Pipeline Stages}{29}{subsection.3.2.1}%
-\contentsline {section}{\numberline {3.3}ETL Pipeline Architecture}{30}{section.3.3}%
-\contentsline {subsection}{\numberline {3.3.1}Extract}{30}{subsection.3.3.1}%
-\contentsline {subsection}{\numberline {3.3.2}Transform}{31}{subsection.3.3.2}%
-\contentsline {subsection}{\numberline {3.3.3}Load}{31}{subsection.3.3.3}%
-\contentsline {section}{\numberline {3.4}Database Design}{32}{section.3.4}%
-\contentsline {subsection}{\numberline {3.4.1}Conceptual Overview}{32}{subsection.3.4.1}%
-\contentsline {subsection}{\numberline {3.4.2}Abstract Base Models}{32}{subsection.3.4.2}%
-\contentsline {subsection}{\numberline {3.4.3}Key Design Decisions}{32}{subsection.3.4.3}%
-\contentsline {subsection}{\numberline {3.4.4}Core Entity Relationships}{33}{subsection.3.4.4}%
-\contentsline {subsection}{\numberline {3.4.5}Resource Type Split}{36}{subsection.3.4.5}%
-\contentsline {section}{\numberline {3.5}Data Governance and Integrity}{36}{section.3.5}%
-\contentsline {subsection}{\numberline {3.5.1}Immutability and Auditability}{36}{subsection.3.5.1}%
-\contentsline {subsection}{\numberline {3.5.2}Transactional Safety}{36}{subsection.3.5.2}%
-\contentsline {subsection}{\numberline {3.5.3}Database Constraints}{37}{subsection.3.5.3}%
-\contentsline {subsection}{\numberline {3.5.4}Soft Delete}{38}{subsection.3.5.4}%
-\contentsline {section}{\numberline {3.6}System Architecture}{39}{section.3.6}%
-\contentsline {subsection}{\numberline {3.6.1}Docker Compose Topology}{39}{subsection.3.6.1}%
-\contentsline {subsection}{\numberline {3.6.2}Inter-Layer Communication}{39}{subsection.3.6.2}%
-\contentsline {section}{\numberline {3.7}Chapter Summary}{40}{section.3.7}%
+\contentsline {section}{\numberline {3.1}Development Methodology}{21}{section.3.1}%
+\contentsline {subsection}{\numberline {3.1.1}Scrum Framework}{21}{subsection.3.1.1}%
+\contentsline {subsection}{\numberline {3.1.2}Sprint Timeline}{21}{subsection.3.1.2}%
+\contentsline {subsection}{\numberline {3.1.3}Development and Collaboration Tools}{23}{subsection.3.1.3}%
+\contentsline {section}{\numberline {3.2}Functional Analysis}{24}{section.3.2}%
+\contentsline {subsection}{\numberline {3.2.1}Main Business Processes}{24}{subsection.3.2.1}%
+\contentsline {subsection}{\numberline {3.2.2}Use Case Diagram}{26}{subsection.3.2.2}%
+\contentsline {section}{\numberline {3.3}Data Flow Analysis}{32}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Pipeline Stages}{32}{subsection.3.3.1}%
+\contentsline {section}{\numberline {3.4}ETL Pipeline Architecture}{33}{section.3.4}%
+\contentsline {subsection}{\numberline {3.4.1}Extract}{33}{subsection.3.4.1}%
+\contentsline {subsection}{\numberline {3.4.2}Transform}{34}{subsection.3.4.2}%
+\contentsline {subsection}{\numberline {3.4.3}Human Validation Stage}{34}{subsection.3.4.3}%
+\contentsline {subsection}{\numberline {3.4.4}Load}{35}{subsection.3.4.4}%
+\contentsline {section}{\numberline {3.5}Database Design}{35}{section.3.5}%
+\contentsline {subsection}{\numberline {3.5.1}Conceptual Overview}{35}{subsection.3.5.1}%
+\contentsline {subsection}{\numberline {3.5.2}Shared Auditing Foundation}{35}{subsection.3.5.2}%
+\contentsline {subsection}{\numberline {3.5.3}Key Design Decisions}{36}{subsection.3.5.3}%
+\contentsline {subsection}{\numberline {3.5.4}Core Entity Relationships}{36}{subsection.3.5.4}%
+\contentsline {subsection}{\numberline {3.5.5}Resource Type Split}{38}{subsection.3.5.5}%
+\contentsline {section}{\numberline {3.6}Data Governance and Integrity}{38}{section.3.6}%
+\contentsline {subsection}{\numberline {3.6.1}Immutability and Auditability}{38}{subsection.3.6.1}%
+\contentsline {subsection}{\numberline {3.6.2}Transactional Safety}{38}{subsection.3.6.2}%
+\contentsline {subsection}{\numberline {3.6.3}Soft Delete Strategy}{39}{subsection.3.6.3}%
+\contentsline {section}{\numberline {3.7}System Architecture}{39}{section.3.7}%
+\contentsline {subsection}{\numberline {3.7.1}Deployment Architecture}{39}{subsection.3.7.1}%
+\contentsline {subsection}{\numberline {3.7.2}Inter-Layer Communication}{40}{subsection.3.7.2}%
+\contentsline {section}{\numberline {3.8}Chapter Summary}{40}{section.3.8}%
 \contentsline {chapter}{\numberline {4}Implementation}{41}{chapter.4}%
-\contentsline {section}{\numberline {4.1}Development Methodology}{41}{section.4.1}%
-\contentsline {subsection}{\numberline {4.1.1}Scrum Framework}{41}{subsection.4.1.1}%
-\contentsline {subsection}{\numberline {4.1.2}Sprint Timeline}{41}{subsection.4.1.2}%
-\contentsline {subsection}{\numberline {4.1.3}Development and Collaboration Tools}{43}{subsection.4.1.3}%
-\contentsline {section}{\numberline {4.2}Backend Architecture}{44}{section.4.2}%
-\contentsline {subsection}{\numberline {4.2.1}Django Modular Architecture}{44}{subsection.4.2.1}%
-\contentsline {subsection}{\numberline {4.2.2}REST API Architecture}{45}{subsection.4.2.2}%
-\contentsline {subsection}{\numberline {4.2.3}Authentication and RBAC}{45}{subsection.4.2.3}%
-\contentsline {section}{\numberline {4.3}Import Pipeline Implementation}{46}{section.4.3}%
-\contentsline {subsection}{\numberline {4.3.1}Step 1 --- File Upload}{46}{subsection.4.3.1}%
-\contentsline {subsection}{\numberline {4.3.2}Step 2 --- Asynchronous Extraction (Celery queue: \textit {ocr})}{46}{subsection.4.3.2}%
-\contentsline {subsection}{\numberline {4.3.3}Step 3 --- Staging Zone Population}{48}{subsection.4.3.3}%
-\contentsline {subsection}{\numberline {4.3.4}Step 3.5 --- Transfer to Warehouse Manager}{48}{subsection.4.3.4}%
-\contentsline {subsection}{\numberline {4.3.5}Step 4 --- Warehouse Manager Classification}{48}{subsection.4.3.5}%
-\contentsline {subsection}{\numberline {4.3.6}Step 5 --- Validation and Commit}{49}{subsection.4.3.6}%
-\contentsline {section}{\numberline {4.4}Asynchronous Distributed Processing}{50}{section.4.4}%
-\contentsline {subsection}{\numberline {4.4.1}Celery Worker Architecture}{51}{subsection.4.4.1}%
-\contentsline {subsection}{\numberline {4.4.2}Task Reliability}{51}{subsection.4.4.2}%
-\contentsline {subsection}{\numberline {4.4.3}Periodic Tasks}{51}{subsection.4.4.3}%
-\contentsline {section}{\numberline {4.5}Stock Event Processing}{52}{section.4.5}%
-\contentsline {subsection}{\numberline {4.5.1}MouvementStock as an Immutable Event Ledger}{52}{subsection.4.5.1}%
-\contentsline {subsection}{\numberline {4.5.2}Movement Types}{52}{subsection.4.5.2}%
-\contentsline {subsection}{\numberline {4.5.3}Reservation Mechanism}{53}{subsection.4.5.3}%
-\contentsline {section}{\numberline {4.6}Audit and Monitoring}{54}{section.4.6}%
-\contentsline {subsection}{\numberline {4.6.1}JournalAudit --- Append-Only Audit Trail}{54}{subsection.4.6.1}%
-\contentsline {subsection}{\numberline {4.6.2}AuditMiddleware}{54}{subsection.4.6.2}%
-\contentsline {subsection}{\numberline {4.6.3}Notification System}{54}{subsection.4.6.3}%
-\contentsline {section}{\numberline {4.7}PDF and Reporting Generation}{55}{section.4.7}%
-\contentsline {subsection}{\numberline {4.7.1}Discharge PDF Generation}{55}{subsection.4.7.1}%
-\contentsline {subsection}{\numberline {4.7.2}Discharge State Machine}{56}{subsection.4.7.2}%
-\contentsline {subsection}{\numberline {4.7.3}Reporting Endpoints}{56}{subsection.4.7.3}%
-\contentsline {section}{\numberline {4.8}Demand and Discharge Workflow}{57}{section.4.8}%
-\contentsline {subsection}{\numberline {4.8.1}Demand Lifecycle}{57}{subsection.4.8.1}%
-\contentsline {subsection}{\numberline {4.8.2}Stock Commitment at Validation}{58}{subsection.4.8.2}%
-\contentsline {subsection}{\numberline {4.8.3}Discharge PDF Generation}{59}{subsection.4.8.3}%
-\contentsline {subsection}{\numberline {4.8.4}Physical Delivery and Signature Confirmation}{59}{subsection.4.8.4}%
-\contentsline {section}{\numberline {4.9}Returns and Inventory Tracking}{59}{section.4.9}%
-\contentsline {subsection}{\numberline {4.9.1}Material Return Lifecycle}{60}{subsection.4.9.1}%
-\contentsline {subsection}{\numberline {4.9.2}Decision Handling and Stock Effects}{60}{subsection.4.9.2}%
-\contentsline {subsection}{\numberline {4.9.3}Inventory Instance Lifecycle}{61}{subsection.4.9.3}%
-\contentsline {subsection}{\numberline {4.9.4}Decommissioning Workflow}{61}{subsection.4.9.4}%
-\contentsline {section}{\numberline {4.10}Alerts and Notifications}{62}{section.4.10}%
-\contentsline {subsection}{\numberline {4.10.1}Stock Threshold Alerts}{62}{subsection.4.10.1}%
-\contentsline {subsection}{\numberline {4.10.2}Procurement Deadline Alerts}{62}{subsection.4.10.2}%
-\contentsline {subsection}{\numberline {4.10.3}Notification Deduplication}{62}{subsection.4.10.3}%
-\contentsline {section}{\numberline {4.11}Reporting and AI Assistant}{63}{section.4.11}%
-\contentsline {subsection}{\numberline {4.11.1}Reporting Aggregation Endpoints}{63}{subsection.4.11.1}%
-\contentsline {subsection}{\numberline {4.11.2}AI Conversational Assistant (POC)}{64}{subsection.4.11.2}%
-\contentsline {section}{\numberline {4.12}Chapter Summary}{64}{section.4.12}%
-\contentsline {chapter}{General Conclusion}{65}{chapter*.46}%
-\contentsline {chapter}{Bibliography}{68}{chapter*.47}%
-\contentsline {chapter}{\numberline {A}Docker Compose Configuration}{71}{appendix.A}%
-\contentsline {chapter}{\numberline {B}API Endpoint Reference}{73}{appendix.B}%
-\contentsline {chapter}{\numberline {C}Database Entity Summary}{74}{appendix.C}%
+\contentsline {section}{\numberline {4.1}Backend Architecture}{41}{section.4.1}%
+\contentsline {subsection}{\numberline {4.1.1}Django Modular Architecture}{41}{subsection.4.1.1}%
+\contentsline {subsection}{\numberline {4.1.2}REST API Architecture}{42}{subsection.4.1.2}%
+\contentsline {subsection}{\numberline {4.1.3}Authentication and RBAC}{42}{subsection.4.1.3}%
+\contentsline {section}{\numberline {4.2}Import Pipeline Implementation}{43}{section.4.2}%
+\contentsline {subsection}{\numberline {4.2.1}Step 1 --- File Upload}{43}{subsection.4.2.1}%
+\contentsline {subsection}{\numberline {4.2.2}Step 2 --- Asynchronous Extraction (Celery queue: \textit {ocr})}{44}{subsection.4.2.2}%
+\contentsline {subsection}{\numberline {4.2.3}Step 3 --- Staging Zone Population}{45}{subsection.4.2.3}%
+\contentsline {subsection}{\numberline {4.2.4}Step 3.5 --- Transfer to Warehouse Manager}{46}{subsection.4.2.4}%
+\contentsline {subsection}{\numberline {4.2.5}Step 4 --- Warehouse Manager Classification}{46}{subsection.4.2.5}%
+\contentsline {subsection}{\numberline {4.2.6}Step 5 --- Validation and Commit}{47}{subsection.4.2.6}%
+\contentsline {section}{\numberline {4.3}Asynchronous Distributed Processing}{49}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Celery Worker Architecture}{49}{subsection.4.3.1}%
+\contentsline {subsection}{\numberline {4.3.2}Task Reliability}{49}{subsection.4.3.2}%
+\contentsline {subsection}{\numberline {4.3.3}Periodic Tasks}{49}{subsection.4.3.3}%
+\contentsline {section}{\numberline {4.4}Stock Event Processing}{50}{section.4.4}%
+\contentsline {subsection}{\numberline {4.4.1}MouvementStock as an Immutable Event Ledger}{50}{subsection.4.4.1}%
+\contentsline {subsection}{\numberline {4.4.2}Movement Types}{51}{subsection.4.4.2}%
+\contentsline {subsection}{\numberline {4.4.3}Reservation Mechanism}{51}{subsection.4.4.3}%
+\contentsline {section}{\numberline {4.5}Audit and Monitoring}{52}{section.4.5}%
+\contentsline {subsection}{\numberline {4.5.1}JournalAudit --- Append-Only Audit Trail}{52}{subsection.4.5.1}%
+\contentsline {subsection}{\numberline {4.5.2}AuditMiddleware}{52}{subsection.4.5.2}%
+\contentsline {subsection}{\numberline {4.5.3}Notification System}{53}{subsection.4.5.3}%
+\contentsline {section}{\numberline {4.6}Discharge PDF Generation}{55}{section.4.6}%
+\contentsline {subsection}{\numberline {4.6.1}Discharge PDF Generation}{55}{subsection.4.6.1}%
+\contentsline {subsection}{\numberline {4.6.2}Discharge State Machine}{56}{subsection.4.6.2}%
+\contentsline {section}{\numberline {4.7}Demand and Discharge Workflow}{57}{section.4.7}%
+\contentsline {subsection}{\numberline {4.7.1}Demand Lifecycle}{57}{subsection.4.7.1}%
+\contentsline {subsection}{\numberline {4.7.2}Stock Commitment at Validation}{59}{subsection.4.7.2}%
+\contentsline {subsection}{\numberline {4.7.3}Discharge PDF Generation}{60}{subsection.4.7.3}%
+\contentsline {subsection}{\numberline {4.7.4}Physical Delivery and Signature Confirmation}{61}{subsection.4.7.4}%
+\contentsline {section}{\numberline {4.8}Returns and Inventory Tracking}{61}{section.4.8}%
+\contentsline {subsection}{\numberline {4.8.1}Material Return Lifecycle}{62}{subsection.4.8.1}%
+\contentsline {subsection}{\numberline {4.8.2}Decision Handling and Stock Effects}{62}{subsection.4.8.2}%
+\contentsline {subsection}{\numberline {4.8.3}Inventory Instance Lifecycle}{63}{subsection.4.8.3}%
+\contentsline {subsection}{\numberline {4.8.4}Decommissioning Workflow}{64}{subsection.4.8.4}%
+\contentsline {section}{\numberline {4.9}Alerts and Notifications}{64}{section.4.9}%
+\contentsline {subsection}{\numberline {4.9.1}Stock Threshold Alerts}{64}{subsection.4.9.1}%
+\contentsline {subsection}{\numberline {4.9.2}Procurement Deadline Alerts}{65}{subsection.4.9.2}%
+\contentsline {subsection}{\numberline {4.9.3}Notification Deduplication}{65}{subsection.4.9.3}%
+\contentsline {section}{\numberline {4.10}Reporting and AI Assistant}{65}{section.4.10}%
+\contentsline {subsection}{\numberline {4.10.1}Reporting Aggregation Endpoints}{65}{subsection.4.10.1}%
+\contentsline {subsection}{\numberline {4.10.2}AI Conversational Assistant}{67}{subsection.4.10.2}%
+\contentsline {subsubsection}{Motivation}{67}{subsection.4.10.2}%
+\contentsline {subsubsection}{Architecture}{68}{subsection.4.10.2}%
+\contentsline {subsubsection}{Available Tools}{69}{figure.caption.55}%
+\contentsline {subsubsection}{Deployment}{69}{table.caption.56}%
+\contentsline {subsubsection}{Implementation}{70}{lstnumber.4.11.3}%
+\contentsline {subsubsection}{Design Constraints Respected}{72}{lstnumber.4.13.14}%
+\contentsline {subsubsection}{Example Interactions}{72}{table.caption.57}%
+\contentsline {section}{\numberline {4.11}Chapter Summary}{73}{section.4.11}%
+\contentsline {chapter}{\numberline {5}Results, Evaluation, and Perspectives}{74}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Dockerized Infrastructure}{74}{section.5.1}%
+\contentsline {subsection}{\numberline {5.1.1}Containerization Strategy}{74}{subsection.5.1.1}%
+\contentsline {subsection}{\numberline {5.1.2}Persistent Volumes}{74}{subsection.5.1.2}%
+\contentsline {section}{\numberline {5.2}Testing Strategy}{75}{section.5.2}%
+\contentsline {subsection}{\numberline {5.2.1}Backend Testing}{75}{subsection.5.2.1}%
+\contentsline {subsection}{\numberline {5.2.2}Frontend Testing}{75}{subsection.5.2.2}%
+\contentsline {subsection}{\numberline {5.2.3}Integration Testing}{75}{subsection.5.2.3}%
+\contentsline {section}{\numberline {5.3}Performance Optimization}{76}{section.5.3}%
+\contentsline {subsection}{\numberline {5.3.1}Database Optimization}{76}{subsection.5.3.1}%
+\contentsline {subsection}{\numberline {5.3.2}Asynchronous Optimization}{76}{subsection.5.3.2}%
+\contentsline {subsection}{\numberline {5.3.3}Frontend Optimization}{77}{subsection.5.3.3}%
+\contentsline {section}{\numberline {5.4}Security}{77}{section.5.4}%
+\contentsline {subsection}{\numberline {5.4.1}Authentication Security}{77}{subsection.5.4.1}%
+\contentsline {subsection}{\numberline {5.4.2}Role-Based Access Control}{77}{subsection.5.4.2}%
+\contentsline {subsection}{\numberline {5.4.3}Data Integrity as a Security Layer}{78}{subsection.5.4.3}%
+\contentsline {subsection}{\numberline {5.4.4}Infrastructure Security}{78}{subsection.5.4.4}%
+\contentsline {section}{\numberline {5.5}Monitoring and Reliability}{78}{section.5.5}%
+\contentsline {subsection}{\numberline {5.5.1}Logging Strategy}{78}{subsection.5.5.1}%
+\contentsline {subsection}{\numberline {5.5.2}Failure Isolation}{78}{subsection.5.5.2}%
+\contentsline {subsection}{\numberline {5.5.3}Health Checks}{78}{subsection.5.5.3}%
+\contentsline {section}{\numberline {5.6}Achieved Results}{79}{section.5.6}%
+\contentsline {subsection}{\numberline {5.6.1}Platform Coverage}{79}{subsection.5.6.1}%
+\contentsline {section}{\numberline {5.7}Dashboard and Analytics}{79}{section.5.7}%
+\contentsline {subsection}{\numberline {5.7.1}KPI Dashboard}{80}{subsection.5.7.1}%
+\contentsline {subsection}{\numberline {5.7.2}Consumption Analysis}{80}{subsection.5.7.2}%
+\contentsline {section}{\numberline {5.8}Technical Evaluation}{86}{section.5.8}%
+\contentsline {subsection}{\numberline {5.8.1}Scalability}{86}{subsection.5.8.1}%
+\contentsline {subsection}{\numberline {5.8.2}Maintainability}{86}{subsection.5.8.2}%
+\contentsline {subsection}{\numberline {5.8.3}Reliability}{87}{subsection.5.8.3}%
+\contentsline {section}{\numberline {5.9}Limits of the Current System}{87}{section.5.9}%
+\contentsline {section}{\numberline {5.10}Future Perspectives}{87}{section.5.10}%
+\contentsline {subsection}{\numberline {5.10.1}Planned Extensions}{88}{subsection.5.10.1}%
+\contentsline {subsection}{\numberline {5.10.2}Data Engineering Maturity Summary}{89}{subsection.5.10.2}%
+\contentsline {section}{\numberline {5.11}Chapter Summary}{89}{section.5.11}%
+\contentsline {chapter}{General Conclusion}{90}{section*.81}%
+\contentsline {chapter}{Bibliography}{92}{section*.82}%
+\contentsline {chapter}{\numberline {A}Docker Compose Configuration}{95}{appendix.A}%
+\contentsline {chapter}{\numberline {B}API Endpoint Reference}{97}{appendix.B}%
+\contentsline {chapter}{\numberline {C}Database Entity Summary}{98}{appendix.C}%
+\contentsline {chapter}{\numberline {D}Complete Entity Relationship Diagram}{99}{appendix.D}%
