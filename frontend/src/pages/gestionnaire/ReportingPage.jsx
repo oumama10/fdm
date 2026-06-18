@@ -738,12 +738,12 @@ export default function ReportingPage() {
   // ── Inventaire derived data ───────────────────────────────────────────────
   const inventaireData = inventaireStatsQuery.data?.data || {};
   const inventaireKpis = inventaireData.kpis || {};
-  const distributionStatut = inventaireData.distribution_statut || [];
-  const distributionEtat = inventaireData.distribution_etat || [];
-  const valeurParCategorie = inventaireData.valeur_par_categorie || [];
-  const ageParc = inventaireData.age_parc || [];
-  const tauxUtilisationRessource = inventaireData.taux_utilisation_ressource || [];
-  const affectationParService = inventaireData.affectation_par_service || [];
+  const distributionStatut = inventaireData.distributionStatut ?? inventaireData.distribution_statut ?? [];
+  const distributionEtat = inventaireData.distributionEtat ?? inventaireData.distribution_etat ?? [];
+  const valeurParCategorie = inventaireData.valeurParCategorie ?? inventaireData.valeur_par_categorie ?? [];
+  const ageParc = inventaireData.ageParc ?? inventaireData.age_parc ?? [];
+  const tauxUtilisationRessource = inventaireData.tauxUtilisationRessource ?? inventaireData.taux_utilisation_ressource ?? [];
+  const affectationParService = inventaireData.affectationParService ?? inventaireData.affectation_par_service ?? [];
 
   const ressources = ressourcesQuery.data?.data || [];
   const activeTab = TABS.find((t) => t.key === mainTab);
@@ -1113,10 +1113,8 @@ export default function ReportingPage() {
                         <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                         <Tooltip content={<ChartTooltip />} />
                         <Legend wrapperStyle={{ fontSize: 12 }} />
-                        <Bar dataKey="generee" name="Générées" stackId="a" fill="#94a3b8" />
-                        <Bar dataKey="en_attente_signature" name="En attente signature" stackId="a" fill="#f59e0b" />
-                        <Bar dataKey="signee" name="Signées" stackId="a" fill="#3b82f6" />
-                        <Bar dataKey="livree" name="Livrées" stackId="a" fill="#10b981" />
+                        <Bar dataKey="generee" name="Générées (en attente)" stackId="a" fill="#f59e0b" />
+                        <Bar dataKey="signee" name="Signées" stackId="a" fill="#10b981" />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1417,33 +1415,33 @@ export default function ReportingPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 14 }}>
             <GlowKpiCard
               label="Total Instances"
-              value={inventaireKpis.total_instances || 0}
+              value={inventaireKpis.totalInstances ?? inventaireKpis.total_instances ?? 0}
               icon={Boxes}
               gradient="linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%)"
             />
             <GlowKpiCard
               label="Valeur Totale"
-              value={inventaireKpis.valeur_totale_parc || 0}
+              value={inventaireKpis.valeurTotalParc ?? inventaireKpis.valeur_totale_parc ?? 0}
               icon={ShoppingBag}
               gradient="linear-gradient(135deg, #0284c7 0%, #0ea5e9 50%, #38bdf8 100%)"
               suffix=" DH"
             />
             <GlowKpiCard
               label="Taux d'utilisation global"
-              value={inventaireKpis.taux_utilisation_global || 0}
+              value={inventaireKpis.tauxUtilisationGlobal ?? inventaireKpis.taux_utilisation_global ?? 0}
               icon={Target}
               gradient="linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #818cf8 100%)"
               suffix="%"
             />
             <GlowKpiCard
               label="En maintenance"
-              value={inventaireKpis.en_maintenance || 0}
+              value={inventaireKpis.enMaintenance ?? inventaireKpis.en_maintenance ?? 0}
               icon={Wrench}
               gradient="linear-gradient(135deg, #d97706 0%, #f59e0b 50%, #fbbf24 100%)"
             />
             <GlowKpiCard
               label="Au débarras"
-              value={inventaireKpis.au_debarras || 0}
+              value={inventaireKpis.auDebarras ?? inventaireKpis.au_debarras ?? 0}
               icon={XCircle}
               gradient="linear-gradient(135deg, #dc2626 0%, #ef4444 50%, #f87171 100%)"
             />
@@ -1591,9 +1589,9 @@ export default function ReportingPage() {
                       <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                       <Tooltip content={<ChartTooltip />} />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
-                      <Bar dataKey="en_stock" name="En stock" stackId="a" fill="#3b82f6" />
-                      <Bar dataKey="en_service" name="En service" stackId="a" fill="#10b981" />
-                      <Bar dataKey="en_maintenance" name="En maintenance" stackId="a" fill="#f59e0b" />
+                      <Bar dataKey="enStock" name="En stock" stackId="a" fill="#3b82f6" />
+                      <Bar dataKey="enService" name="En service" stackId="a" fill="#10b981" />
+                      <Bar dataKey="enMaintenance" name="En maintenance" stackId="a" fill="#f59e0b" />
                       <Bar dataKey="debarras" name="Au débarras" stackId="a" fill="#6b7280" />
                     </BarChart>
                   </ResponsiveContainer>
@@ -1846,7 +1844,6 @@ export default function ReportingPage() {
             <KpiCard label="Total sorties"       value={bilanSummary.totalSorties}      icon={ArrowUpFromLine} accent="#0C447C" soft="#E6F1FB" unit="unités" />
             <KpiCard label="Donations"           value={bilanSummary.totalDonations}   icon={Gift}           accent="#16a34a" soft="#f0fdf4" unit="lots" />
             <KpiCard label="Rebuts"              value={bilanSummary.rebuts}            icon={AlertTriangle}  accent="#b91c1c" soft="#fef2f2" unit="articles" />
-            <KpiCard label="Transferts"          value={bilanSummary.transferts}        icon={Activity}       accent="#0d9488" soft="#f0fdfa" unit="mouvements" />
           </div>
 
           {/* Charts */}
