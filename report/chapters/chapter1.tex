@@ -1,4 +1,4 @@
-% ============================================================
+﻿% ============================================================
 %  CHAPTER 1 — General Context and Requirements Specification
 % ============================================================
 \chapter{General Context and Requirements Specification}
@@ -29,7 +29,7 @@ milestone in the development of health sciences education in the F\`{e}s--Mekn\`
 \begin{figure}[H]
   \centering
   \vspace{0.4cm}
-  \includegraphics[height=2.5cm]{figures/logos_usmba_fmpdf.png}
+  \includegraphics[height=2.5cm]{figures/logos_usmba_FMPDF.png}
   \vspace{0.4cm}
   \caption{Official logos of USMBA and FMPDF}
   \label{fig:logos}
@@ -54,6 +54,15 @@ entirely manual: inventory management, order processing, resource allocation, an
 monitoring. This hybrid approach creates concrete operational limitations in terms of efficiency,
 traceability, resource optimisation, and decision support --- limitations that this project is
 designed to address.
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_login.png}
+  \vspace{0.3cm}
+  \caption{Platform login screen}
+  \label{fig:screenshot-login}
+\end{figure}
 
 \subsection{IT Department}
 
@@ -99,7 +108,7 @@ medicine, data science, artificial intelligence, and biomedical engineering.
   \vspace{0.4cm}
   \includegraphics[height=2.5cm]{figures/haim_center.png}
   \vspace{0.4cm}
-  \caption{The HAIM Center (Health Artificial Intelligence \& Medicine), FMPDF}
+  \caption{The HAIM Center, FMPDF}
   \label{fig:haim-center}
 \end{figure}
 
@@ -119,11 +128,10 @@ The center's key research areas include:
         modelling, virtual screening, and simulation of biological systems.
 \end{itemize}
 
-The present project --- the FMPDF intelligent warehouse platform --- falls directly within the
+The present project --- the GestStock FMP intelligent warehouse platform --- falls directly within the
 \textit{Health Data Engineering and Analytics} axis of the HAIM Center, demonstrating how
 structured data management and AI-assisted querying can be applied to institutional operational data.
 
-\clearpage
 % ─────────────────────────────────────────────────────────────
 \section{Organizational Structure}
 \label{sec:org-structure}
@@ -138,9 +146,9 @@ directorates and service units reporting beneath them.
 \begin{figure}[H]
   \centering
   \vspace{0.3cm}
-  \includegraphics[width=\textwidth, keepaspectratio]{figures/organigram_fmpdf.png}
+  \includegraphics[width=\textwidth, keepaspectratio]{figures/organigram_FMPDF.png}
   \vspace{0.3cm}
-  \caption{FMPDF organizational structure (source: Faculty of Medicine, F\`{e}s)}
+  \caption{FMPDF organizational structure}
   \label{fig:organigram}
 \end{figure}
 
@@ -148,7 +156,7 @@ directorates and service units reporting beneath them.
 Two units sit at the operational core of this project: the Financial Service, which initiates
 procurement flows upstream by managing contracts and purchase orders, and the Warehouse Manager,
 who receives physical deliveries and manages stock downstream. Together they form the backbone
-that the FMPDF platform is designed to serve.
+that the GestStock FMP platform is designed to serve.
 
 \subsection{Position of the Warehouse Service}
 
@@ -165,12 +173,9 @@ primary data producer and the primary beneficiary of a structured management pla
 \subsection{Current System Shortcomings}
 \label{subsec:shortcomings}
 
-It is important to note that the FMPDF warehouse service was not entirely without digital tools.
-A partial IT system existed that covered consumable acquisition and basic stock entry
-(\textit{saisie}). However, this partial coverage made the situation in some ways more
-problematic than a fully manual system: data existed in two parallel worlds --- a limited
-digital record and a separate paper reality --- with no reconciliation mechanism between them.
-The following pain points reflect this hybrid dysfunction:
+A partial IT system covered consumable acquisition and basic stock entry (\textit{saisie}),
+but this created a hybrid worse than a fully manual setup: data lived in two unreconciled
+worlds --- a limited digital record and a separate paper reality. Key pain points:
 
 \begin{enumerate}
   \item \textbf{Fragmented data sources}: The warehouse manager was solely responsible for
@@ -260,8 +265,9 @@ The 5W method (\textit{What, Why, Who, When, Where}) helps frame the problem pre
 \centering
 \caption{5W analysis of the warehouse management problem}
 \label{tab:5w}
-\begin{tabular}{|L{2cm}|L{11cm}|}
+\begin{tabular}{|L{2cm}|L{12.5cm}|}
 \hline
+\rowcolor{uemfblue!15}
 \textbf{Question} & \textbf{Answer} \\
 \hline
 \textbf{What} &
@@ -338,11 +344,13 @@ A React-based dashboard backed by read-only aggregation endpoints provides real-
 stock snapshots, movement histories, and periodic procurement reports. Queries that previously
 took days of spreadsheet cross-referencing are available in under a second.
 
-Finally, a proof-of-concept natural language query interface powered by a locally hosted
-large language model (Ollama + Mistral 7B) allows the Warehouse Manager to ask questions about
-live warehouse data in plain French, without writing SQL. This component demonstrates the
-data engineering maturity axis of the HAIM Center and serves as the foundation for future
-AI-driven analytics.
+Finally, a conversational AI assistant allows the Warehouse Manager to ask questions about
+live warehouse data in plain French, without writing SQL. Implemented as an
+OpenAI-compatible tool-calling agent with 11 registered tool functions and powered by a
+locally hosted large language model (Ollama + Mistral 7B), the assistant autonomously
+decides which tools to call --- including multiple tools for compound questions --- and
+synthesizes the results into a natural-language response. This component demonstrates the
+data engineering maturity axis of the HAIM Center.
 
 % ─────────────────────────────────────────────────────────────
 \section{Functional and Technical Specifications}
@@ -391,6 +399,14 @@ processing large volumes of supplier documents that previously required full man
 into the warehouse system. They share with the Warehouse Manager the ability to upload procurement documents and
 trigger the ETL import pipeline.
 
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_utilisateurs_page.png}
+  \vspace{0.3cm}
+  \caption{Administrator user management interface}
+  \label{fig:screenshot-utilisateurs}
+\end{figure}
 
 \subsection{Main Platform Modules}
 
@@ -402,6 +418,7 @@ trigger the ETL import pipeline.
 \small
 \begin{tabular}{|L{3cm}|L{7.5cm}|L{3cm}|}
 \hline
+\rowcolor{uemfblue!15}
 \textbf{Module} & \textbf{Description} & \textbf{Phase} \\
 \hline
 Import pipeline  & PDF/Excel procurement document ingestion, extraction, staging, and validation & Entries (\textit{Entries}) \\
@@ -416,7 +433,7 @@ Notifications    & In-app event alerts, stock threshold notifications, deadline 
 \hline
 Reporting        & KPI dashboard, stock snapshots, periodic reports, annual procurement bilan & Analytics \\
 \hline
-AI assistant (POC) & Natural language interface to warehouse data via local LLM & Analytics \\
+AI assistant & Tool-calling conversational interface to warehouse data via local LLM & Analytics \\
 \hline
 \end{tabular}
 \end{table}
@@ -486,8 +503,8 @@ Functional requirements describe the specific capabilities the platform must pro
     demands, stock alerts, active signatures, and recent movements.
   \item The system must provide point-in-time stock snapshots, periodic movement time-series,
     and annual procurement bilans.
-  \item The system must provide a natural language query interface (proof of concept) allowing
-    the Warehouse Manager to query warehouse data without writing SQL.
+  \item The system must provide a natural language query interface allowing the Warehouse
+    Manager to query warehouse data without writing SQL.
 \end{itemize}
 
 \subsection{Non-Functional Requirements}

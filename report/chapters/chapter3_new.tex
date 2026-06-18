@@ -1,16 +1,284 @@
-% ============================================================
+﻿% ============================================================
 %  CHAPTER 3 — System Design and Proposed Methodology
 % ============================================================
 \chapter{System Design and Proposed Methodology}
 \label{chap:design}
 
 \begin{infobox}[Chapter Overview]
-This chapter presents the system design of the FMPDF platform. It covers the functional
-analysis through use case diagrams, the data architecture across 32 models in eight
-applications, the ETL pipeline design, and the data governance mechanisms that ensure
-integrity and auditability. The architectural decisions documented here form the foundation
-for the implementation described in Chapter~4.
+This chapter presents the methodology adopted for the design and development of the GestStock FMP
+platform. It begins with the Scrum-based development approach and sprint timeline, then
+covers the functional analysis through use case diagrams, the proposed data architecture
+across 32 models, the ETL pipeline design, and the data governance mechanisms that ensure
+integrity and auditability.
 \end{infobox}
+
+% ─────────────────────────────────────────────────────────────
+\section{Development Methodology}
+\label{sec:dev-methodology}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Scrum Framework}
+
+The project was developed using the \textbf{Scrum} agile
+framework~\cite{schwaber2020scrum}, organized into six
+sprints covering the period from February to July 2026.
+Scrum was chosen for its ability to accommodate evolving
+requirements and its emphasis on incremental delivery and
+continuous feedback. Each sprint began with a planning
+session to select and refine backlog items, and ended
+with a review of the delivered increment.
+Figure~\ref{fig:gantt} illustrates the full sprint
+timeline across the development period.
+
+\subsection{Sprint Timeline}
+
+\begin{figure}[H]
+\centering
+\vspace{0.3cm}
+\setlength{\extrarowheight}{4pt}
+\setlength{\tabcolsep}{6pt}
+\small
+\begin{center}
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\rowcolor{uemfblue!15}
+\textbf{Sprint} &
+\textbf{Feb} &
+\textbf{Mar} &
+\textbf{Apr} &
+\textbf{May} &
+\textbf{Jun} &
+\textbf{Jul} \\
+\hline
+
+S1: Context \& Infrastructure &
+\cellcolor{uemfblue} & & & & & \\
+\hline
+
+S2: Procurement \& Pipeline & &
+\cellcolor{uemfblue} & & & & \\
+\hline
+
+S3: Catalog \& Stock Engine & &
+\cellcolor{uemfblue} &
+\cellcolor{uemfblue} & & & \\
+\hline
+
+S4: Demand \& Discharge & & &
+\cellcolor{uemfblue} &
+\cellcolor{uemfblue} & & \\
+\hline
+
+S5: Notifications \& Audit & & & &
+\cellcolor{uemfblue} & & \\
+\hline
+
+S6: Reporting, AI Assistant \& Deployment & & & & &
+\cellcolor{uemfteal!70} &
+\cellcolor{uemfteal!70} \\
+\hline
+
+\end{tabular}
+\end{center}
+
+\vspace{0.4cm}
+\noindent\hspace{2cm}
+\begin{tabular}{@{}llll@{}}
+\cellcolor{uemfblue}\hspace{0.8cm} &
+\hspace{0.2cm}\textbf{Completed sprint} &
+\hspace{1cm}
+\cellcolor{uemfteal!70}\hspace{0.8cm} &
+\hspace{0.2cm}\textbf{In progress}
+\end{tabular}
+
+\vspace{0.3cm}
+\caption{Scrum sprint Gantt chart (February -- July 2026)}
+\label{fig:gantt}
+\end{figure}
+
+\textbf{Sprint 1 (February 2026) ---}
+\textit{Context analysis, infrastructure setup, authentication, and RBAC.}
+
+Context analysis was conducted first --- the FMPDF warehouse workflow was studied across its
+four phases and requirements were formalized into a product backlog --- then the technical
+backbone was built: six Docker containers configured with a shared bridge network and named
+volumes. JWT authentication was implemented with httpOnly refresh token cookies and the four
+RBAC roles were enforced through custom DRF permission classes. This sprint delivered a fully
+containerized, authenticated, and role-secured platform skeleton.
+
+\medskip
+\textbf{Sprint 2 (March 2026) ---}
+\textit{Procurement models and import pipeline (extraction + staging).}
+
+The procurement domain models were designed (MarcheBC, MarcheEtape, ImportExcelBC, StagingItem, and LotArticle)
+covering the three procurement types. \textbf{MarcheEtape} auto-creates 10 ordered workflow steps on each
+MarcheBC creation, tracking the procurement process from contract signature to payment.
+The ETL import pipeline was built with asynchronous PDF/Excel extraction via the Celery \textit{ocr} queue.
+The deterministic rule-based \textbf{Extractor} parser was implemented to map raw extraction output to structured
+article lines, with a staging zone quarantine isolating extracted data pending warehouse manager
+validation. This sprint delivered a working import pipeline from document upload to populated
+\textbf{StagingItem} records awaiting human review.
+
+\medskip
+\textbf{Sprint 3 (March--April 2026) ---}
+\textit{Resource catalog, stock engine, and inventory instance management.}
+
+The three-level resource taxonomy (TypeArticle $\rightarrow$ Category $\rightarrow$
+Sous-category $\rightarrow$ Ressource) was implemented with soft-delete support,
+enforcing the consumable/bien\_inventaire split at both application and database layers. The
+\textbf{MouvementStock} immutable event ledger was built as the single source of truth for all
+stock changes, with \textbf{InstanceRessource} records carrying auto-generated
+\textit{INV-YYYY-XXXX} serial numbers for inventory assets. This sprint delivered a complete,
+type-safe resource catalog with a fully operational stock and inventory engine.
+
+\medskip
+\textbf{Sprint 4 (April--May 2026) ---}
+\textit{Demand workflow, discharge generation, and signature.}
+
+The demand workflow was implemented end-to-end: \textbf{Request} and \textbf{LigneDemande}
+models with race-condition-safe DEM-YYYY-XXXX numbering via \textit{select\_for\_update()},
+warehouse manager validation, and a Celery \textit{pdf} task generating institutional
+discharge PDFs via \textit{reportlab}. At demand validation, \textit{quantite\_disponible}
+is decremented immediately and \textbf{InstanceRessource} statut is set to \textit{en\_service}
+(Option~A: stock committed at validation, not at signature). A \textit{post\_save} signal on
+\textbf{SignatureDecharge} then releases the \textit{quantite\_reservee} reservation and
+notifies the department head when the physical signature is recorded. This sprint delivered a
+fully operational demand-to-delivery workflow with automated PDF generation and signal-driven
+delivery confirmation.
+
+\medskip
+\textbf{Sprint 5 (May 2026) ---}
+\textit{Notifications, audit trail, returns, and deadline alerts.}
+
+The in-app notification system was built with a deduplication guard covering all domain
+events, the \textbf{AuditMiddleware} was implemented for non-blocking append-only audit
+logging with full user attribution, and the \textbf{RetourMateriel} workflow was added for
+material returns. Celery Beat periodic tasks were configured for automated stock alert checks
+and procurement deadline monitoring with three severity levels (info, warning, critique). This
+sprint delivered a fully traceable and auditable platform with automated real-time alerting.
+
+\medskip
+\textbf{Sprint 6 (June--July 2026) ---}
+\textit{Reporting, dashboard, AI assistant, testing, and deployment hardening.}
+
+The first part of this sprint delivered the analytics layer and the project's primary AI
+contribution: read-only aggregation endpoints were built for dashboard KPIs, stock snapshots,
+and procurement reports, consumed by a React dashboard with Recharts visualizations, and the
+AI conversational assistant was implemented as a \textbf{chat} Django application using an
+OpenAI-compatible tool-calling architecture with 11 registered tool functions, powered by
+Ollama + Mistral 7B running entirely on-premises. The
+second part of the sprint, currently in progress, covers comprehensive testing (API tests,
+pipeline integration tests, frontend validation) and deployment hardening (composite database
+indexes and ORM query optimization). This sprint will deliver a complete, tested, and
+production-ready platform by end of July 2026.
+
+\subsection{Development and Collaboration Tools}
+
+\vspace{0.3cm}
+\noindent\textbf{\large Development Tools}
+\vspace{0.2cm}
+\hrule
+\vspace{0.3cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/Django_REST_Framework.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Django + DRF} --- Backend framework and REST API layer. Used to build all ViewSets, serializers, signals, and the ETL pipeline orchestration.
+\end{minipage}
+
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/React.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{React + Vite} --- Frontend SPA framework. Used to build all role-based pages, the staging classification interface, and the dashboard visualizations.
+\end{minipage}
+
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/PostgreSQL.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{PostgreSQL} --- Primary relational database. Hosts all 32 models across 8 applications with composite indexes for high-traffic queries.
+\end{minipage}
+
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/Redis.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Celery + Redis} --- Asynchronous distributed task processing. Used for PDF extraction, discharge generation, and notification dispatch across three named queues.
+\end{minipage}
+
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/Docker.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Docker + Docker Compose} --- Containerization and deployment. Six-container orchestration with shared volumes for the full development and production environment.
+\end{minipage}
+
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm, width=1.5cm, keepaspectratio]{figures/Ollama.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Ollama + Mistral} --- Local LLM inference engine. Powers the AI conversational assistant's tool-calling loop, running Mistral 7B entirely on-premises.
+\end{minipage}
+
+\vspace{0.5cm}
+\noindent\textbf{\large Collaboration Tools}
+\vspace{0.2cm}
+\hrule
+\vspace{0.3cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/github.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Git + GitHub} --- Version control, repository hosting, and sprint backlog management via GitHub Projects. Used for feature branches, pull requests, and tracking progress across all six Scrum sprints.
+\end{minipage}
+
+\par\vspace{0.4cm}
+
+\noindent
+\begin{minipage}[c]{2cm}
+  \centering
+  \includegraphics[height=1cm]{figures/vs_code.png}
+\end{minipage}%
+\hspace{0.3cm}
+\begin{minipage}[c]{0.78\textwidth}
+  \textbf{Visual Studio Code} --- Primary IDE throughout the project, used with GitHub Copilot Chat for AI-assisted development and scaffolding.
+\end{minipage}
+
+\vspace{0.4cm}
 
 % ─────────────────────────────────────────────────────────────
 \section{Functional Analysis}
@@ -19,7 +287,7 @@ for the implementation described in Chapter~4.
 
 \subsection{Main Business Processes}
 
-The FMPDF platform covers six main business processes that form the complete resource lifecycle
+The GestStock FMP platform covers six main business processes that form the complete resource lifecycle
 of the institution:
 
 \begin{enumerate}
@@ -108,56 +376,84 @@ of the institution:
 The following diagrams present the interactions between each actor and the
 platform, organized by role for clarity.
 
-\vspace{1cm}
-
 \begin{figure}[H]
   \centering
-  \vspace{0.3cm}
+  \parbox{\textwidth}{The Administrator manages system governance exclusively: user account
+  lifecycle (creation, activation, deactivation), role and department assignment,
+  organizational hierarchy (buildings and departments), recipient types, supplier records,
+  and the complete audit trail. The Administrator cannot perform any operational warehouse
+  actions.}
+  \vspace{0.8cm}
+
   \includegraphics[width=0.65\textwidth]{figures/ucd_admin.png}
   \vspace{0.3cm}
   \caption{Use case diagram --- Admin}
   \label{fig:ucd_admin}
 \end{figure}
 
-\begin{figure}[p]
+\begin{figure}[H]
   \centering
-  \vspace*{\fill}
+  \parbox{\textwidth}{The Warehouse Manager handles the full procurement ingestion workflow:
+  creating public contracts, purchase orders and donations, importing PDF and Excel
+  documents, reviewing and classifying extracted staging rows, confirming physical
+  reception, and managing the complete resource distribution cycle from request validation
+  to discharge signature confirmation.}
+  \vspace{0.4cm}
   \includegraphics[width=0.85\textwidth]{figures/UCD_gestionnaire_1.png}
-  \vspace*{\fill}
+  \vspace{0.3cm}
   \caption{Use case diagram --- Warehouse Manager (Part 1: Procurement \& Outputs)}
   \label{fig:ucd_gestionnaire}
 \end{figure}
 
-\begin{figure}[p]
+\begin{figure}[H]
   \centering
-  \vspace*{\fill}
-  \includegraphics[width=0.70\textwidth, height=0.75\textheight, keepaspectratio]{figures/UCD_gestionnaire_2.png}
-  \vspace*{\fill}
-  \caption{Use case diagram --- Warehouse Manager (Part 2: Stock, Returns, Structure \& AI)}
+  \parbox{\textwidth}{The Warehouse Manager manages the physical inventory: monitoring
+  consumable stock levels and alert thresholds, tracking inventory asset instances by
+  serial number, consulting stock movements, managing the resource catalog and category
+  hierarchy, processing material returns with formal decisions, and accessing the AI
+  conversational assistant.}
+  \vspace{0.8cm}
+  \includegraphics[width=0.70\textwidth, height=0.65\textheight, keepaspectratio]{figures/UCD_gestionnaire_2.png}
+  \vspace{0.3cm}
+  \caption{Use case diagram --- Warehouse Manager (Part 2)}
   \label{fig:ucd_gestionnaire_2}
 \end{figure}
 
-\begin{figure}[p]
+\begin{figure}[H]
   \centering
-  \vspace*{\fill}
-  \includegraphics[width=0.85\textwidth, height=0.75\textheight, keepaspectratio]{figures/UCD_gestionnaire_3.png}
-  \vspace*{\fill}
-  \caption{Use case diagram --- Warehouse Manager (Part 3: Reporting \& Notifications)}
+  \parbox{\textwidth}{The Warehouse Manager accesses all reporting and analytics endpoints:
+  the global KPI dashboard, point-in-time stock snapshots, periodic movement time-series,
+  annual procurement bilans, purchase statistics, and the full notification and deadline
+  alert management interface.}
+  \vspace{0.8cm}
+  \includegraphics[width=0.85\textwidth, height=0.65\textheight, keepaspectratio]{figures/UCD_gestionnaire_3.png}
+  \vspace{0.3cm}
+  \caption{Use case diagram --- Warehouse Manager (Part 3)}
   \label{fig:ucd_gestionnaire_3}
 \end{figure}
 
-\begin{figure}[p]
+\begin{figure}[H]
   \centering
-  \vspace*{\fill}
+  \parbox{\textwidth}{The Department Head interacts with the platform to manage their
+  department's resource needs: submitting resource requests with justification and urgency
+  level, tracking request status, downloading and physically signing discharge documents,
+  submitting material returns with a reason, and managing their department's recipients.}
+  \vspace{0.4cm}
   \includegraphics[width=0.50\textwidth]{figures/ucd_chef.png}
-  \vspace*{\fill}
+  \vspace{0.3cm}
   \caption{Use case diagram --- Department Head}
   \label{fig:ucd_chef}
 \end{figure}
 
 \begin{figure}[H]
   \centering
-  \vspace{0.3cm}
+  \parbox{\textwidth}{The Financial Service manages the upstream procurement lifecycle:
+  creating and monitoring public contracts, purchase orders and donations, uploading
+  procurement documents to trigger the ETL pipeline, reviewing extracted document headers,
+  sending imports for warehouse manager review, and accessing procurement statistics and
+  deadline alerts.}
+  \vspace{0.8cm}
+
   \includegraphics[width=0.85\textwidth]{figures/ucd_financiere.png}
   \vspace{0.3cm}
   \caption{Use case diagram --- Financial Service}
@@ -219,7 +515,7 @@ The data flow through the platform is the foundation of its data engineering des
   \vspace{0.3cm}
   \includegraphics[width=0.85\textwidth]{figures/Pipeline_Stages.png}
   \vspace{0.3cm}
-  \caption{ETL import pipeline --- sequential activity diagram with actor swimlanes}
+  \caption{ETL import pipeline activity diagram}
   \label{fig:pipeline-stages}
 \end{figure}
 
@@ -228,65 +524,80 @@ The data flow through the platform is the foundation of its data engineering des
 \label{sec:etl}
 % ─────────────────────────────────────────────────────────────
 
-The import pipeline is the platform's core data engineering component. It implements the classic
-ETL (Extract, Transform, Load) pattern with an additional human validation stage.
+The import pipeline is the platform's core data engineering component. It extends the classic
+Extract-Transform-Load (ETL) pattern~\cite{kimball2004} with an additional human validation
+stage positioned between transformation and loading. This extension is necessary because
+procurement documents arrive from external suppliers with inconsistent formatting and
+classification, making fully automated loading into the production catalog unreliable. The
+four-stage pipeline is illustrated in Figure~\ref{fig:pipeline-stages}.
 
 \subsection{Extract}
 
-The pipeline supports two input formats: PDF files (parsed by \textit{pdfplumber}) and Excel files (parsed by \textit{openpyxl}). Format detection is based on the uploaded file extension, and the appropriate Celery task is dispatched accordingly.
+The extraction stage supports two input formats reflecting the two document types used in
+Moroccan public procurement: digitally-generated PDF files produced by supplier systems,
+and Excel spreadsheets used for structured article lists. Format detection is automatic
+based on the uploaded file type, and each format follows a dedicated extraction path.
 
-\begin{description}
-  \item[\textbf{PDF Extraction}] \textit{pdfplumber}~\cite{pdfplumber2024} opens the uploaded
-    PDF file and extracts both structured tables (preferred) and raw text page by page. This handles
-    digitally-generated procurement PDFs from supplier systems.
+Both paths feed into a common rule-based parser (the \textit{Extractor}) that maps raw
+document content to structured article lines. The parser is deterministic and regex-based
+rather than ML-based --- a deliberate design choice justified in
+Section~\ref{sec:lit-extraction}: deterministic rules produce fully auditable, reproducible
+extractions with transparent failure modes, which is essential in an institutional context
+where traceability is a regulatory requirement.
 
-  \item[\textbf{Excel Extraction}] \textit{openpyxl} opens the uploaded \textit{.xlsx} file in
-    read-only mode and iterates row by row, joining non-empty cell values into a single pipe-delimited
-    text string that is then fed to the same \textit{Extractor} parser.
-
-  \item[\textbf{Rule-based Parser (\textit{Extractor})}] The \textit{Extractor} is a
-    deterministic parser using regular expressions. It is responsible for:
-    \begin{itemize}
-      \item Detecting document title, reference, and supplier details
-      \item Parsing article lines: designation, quantity, unit price, total price, unit
-    \end{itemize}
-\end{description}
+The parser identifies two categories of information from each document: document-level
+metadata (supplier identity, document reference, and contractual delivery deadline) and
+article-level data (designation, quantity, unit price, total price, and unit of measure).
+The concrete mapping of these fields to the data model is described in Chapter~4.
 
 \subsection{Transform}
 
-The transformation stage covers three operations:
+The transformation stage applies three automatic operations to each extracted article line
+before it enters the staging zone:
 
 \begin{itemize}
-  \item \textbf{Designation normalization} --- Raw designations are trimmed, leading and
-    trailing special characters are removed, repeated special characters are collapsed, and
-    the first letter is capitalized and the remainder is lowercased to produce a consistent
-    catalog format (\textit{normalize\_designation()} handles both PDF and Excel paths).
-    Model references or proper nouns preserved in supplier documents may be corrected
-    manually by the warehouse manager during the review step.
-  \item \textbf{Classification} --- The warehouse manager assigns \textit{type\_detecte}
-    (\textit{consommable} or \textit{bien\_inventaire}), category, and sub-category to each
-    staging item.
+  \item \textbf{Designation normalization} --- Raw supplier designations are cleaned and
+    standardized to produce consistent catalog labels, correcting capitalization
+    inconsistencies and removing extraneous characters.
+  \item \textbf{Unit normalization} --- Supplier unit strings are mapped to a controlled
+    vocabulary of standard unit values, resolving the inconsistencies that arise from
+    different suppliers using different abbreviations for the same unit.
+  \item \textbf{Type pre-classification} --- A keyword-based classifier attempts to pre-fill
+    the article type (consumable or inventory asset) based on the normalized designation.
+    This suggestion guides the warehouse manager during the validation stage but can always
+    be overridden.
 \end{itemize}
+
+These transformations are applied automatically to reduce the manual classification effort
+during the human validation stage. They do not commit any data to the production catalog
+--- all transformed records enter the staging zone in a pending state awaiting human
+confirmation.
+
+\subsection{Human Validation Stage}
+
+The staging zone acts as a quarantine table between transformation and loading. Each extracted and transformed record is held in the staging zone with a pending status
+until the warehouse manager has reviewed it. This design implements the
+human-in-the-loop validation pattern described in Section~\ref{sec:lit-etl}: it isolates
+unvalidated supplier data from the production catalog while preserving the original
+extracted values for audit comparison.
+
+During validation, the warehouse manager can correct the normalized designation, confirm
+or override the pre-classified article type, assign a category and subcategory, and
+optionally link the row to an existing catalog resource to prevent duplicate entries. Rows
+that cannot be classified are rejected with a written reason. Only fully classified rows
+proceed to the loading stage.
 
 \subsection{Load}
 
-The loading stage (the ``commit'' operation) creates the following records for each approved
-staging item:
+The loading stage commits all validated records to the production catalog. For each
+approved record, the platform resolves the corresponding catalog resource (creating it if
+it does not yet exist), updates the appropriate stock tracking structure based on the
+resource type, and permanently records the stock entry for audit purposes. The procurement
+document is closed once all records are committed.
 
-\begin{itemize}
-  \item \textbf{Ressource resolution} --- \textit{\_find\_or\_create\_ressource()} first attempts
-    to match an existing catalog entry by designation; if none is found and the item is fully
-    classified, a new \textit{Ressource} is created. Unit normalization via
-    \textit{normalize\_unite\_mesure()} is also applied here as a safety net --- the primary
-    normalization already ran inside the Celery extraction task, but this ensures consistency
-    for any item that bypassed the task pipeline.
-  \item For consumables: a \textit{Stock} record with the received quantity, or an increment
-    to an existing one
-  \item For inventory assets: one \textit{InstanceRessource} per received unit, with an
-    auto-generated \textit{INV-YYYY-XXXX} serial number
-  \item A \textit{LotArticle} linking the procurement document to the resource
-  \item A \textit{MouvementStock(type=entree)} for the immutable movement ledger
-\end{itemize}
+This stage is the point at which supplier data officially becomes part of the institutional
+resource catalog. The complete technical implementation of this commit operation is
+described in Chapter~4.
 
 % ─────────────────────────────────────────────────────────────
 \section{Database Design}
@@ -295,51 +606,30 @@ staging item:
 
 \subsection{Conceptual Overview}
 
-The database schema is organized into eight Django applications~\cite{djangodocs2024}
-containing \textbf{32 concrete models} and 2 abstract base models. Table~\ref{tab:apps} summarizes the applications and their
-model counts.
+The database schema is organized into eight Django applications, each responsible for a
+single bounded domain: user identity and access control, resource catalog management,
+procurement and import pipeline, service demand lifecycle, discharge generation and
+signature, material returns, alert and notification management, and read-only reporting
+aggregations. This bounded-domain organization enforces a clean separation of concerns:
+each application owns its models and exposes them through clean interfaces, while
+cross-application dependencies follow Django's standard import pattern rather than
+bypassing domain boundaries.
 
-\begin{table}[H]
-\centering
-\caption{Django application structure and model distribution}
-\label{tab:apps}
-\begin{tabular}{|L{3cm}|L{4cm}|L{6.5cm}|}
-\hline
-\textbf{Application} & \textbf{Models} & \textbf{Responsibility} \\
-\hline
-users       & 11 models & Identity, RBAC (Role, Permission, RolePermission, TypeService), organizational hierarchy, suppliers \\
-\hline
-resources   & 7 models & Catalog taxonomy, stock ledger, inventory instances, movement log \\
-\hline
-procurement & 5 models & Purchase orders, import pipeline, staging, lots \\
-\hline
-requests    & 2 models & Service demand lifecycle and line items \\
-\hline
-decharge    & 3 models & Delivery note generation and signature workflow \\
-\hline
-returns     & 1 model  & Material return processing \\
-\hline
-alerts      & 3 models & Deadline alerts, in-app notifications, audit trail \\
-\hline
-reporting   & 0 models & Read-only aggregation views for dashboard KPIs, stock snapshots, procurement statistics, and consumption analytics \\
-\hline
-\end{tabular}
-\end{table}
+The schema contains 32 concrete models distributed across these eight applications,
+supported by two abstract base models that provide shared auditing fields to all concrete
+models. The complete model distribution is detailed in Chapter~4.
 
-\subsection{Abstract Base Models}
+\subsection{Shared Auditing Foundation}
 
-Two abstract models provide consistent auditing fields across all concrete models:
-
-\begin{description}
-  \item[\textit{TimestampedModel}] Adds \textit{created\_at} (\textit{auto\_now\_add}) and
-    \textit{updated\_at} (\textit{auto\_now}) to all inheriting models.
-
-  \item[\textit{SoftDeleteModel}] Extends \textit{TimestampedModel} with \textit{actif}
-    (\textit{BooleanField}, \textit{db\_index}), \textit{deleted\_at}, and
-    \textit{deleted\_by}. The default manager (\textit{ActiveManager}) filters
-    \textit{actif=True} automatically, hiding deleted records from all standard queries without
-    requiring table-level filtering.
-\end{description}
+Two abstract base models provide consistent auditing fields to all concrete models without
+code duplication. The first adds creation and last-modification timestamps to every record
+automatically. The second extends this with soft-delete support: rather than permanently
+removing records, the platform marks them as inactive while preserving them in the
+database. This is critical for models that are referenced by historical records such as
+movement logs, audit entries, and delivery receipts --- hard deletion would break those
+references and destroy institutional history. Six models use this mechanism: the resource
+catalog, category hierarchy, department structure, recipient records, and procurement
+contracts.
 
 \subsection{Key Design Decisions}
 
@@ -362,10 +652,14 @@ are human-readable sequential identifiers. A simple \textit{MAX(numero) + 1} app
 produce duplicates under concurrent writes. \textit{select\_for\_update()} inside
 \textit{transaction.atomic()} serializes the generation process in PostgreSQL.
 
+Business rules are enforced at both the application layer and the PostgreSQL database layer
+through check constraints and model validation methods, as detailed in Chapter~4.
+
 \subsection{Core Entity Relationships}
 
 Figure~\ref{fig:erd_core} presents the core entity relationships across the main domains.
-The complete ERD covering all 32 models is provided in Figure~\ref{fig:erd_full}.
+The complete ERD covering all 32 models across eight applications is provided in
+Appendix~\ref{app:erd}.
 
 \begin{landscape}
 \begin{figure}[H]
@@ -373,42 +667,26 @@ The complete ERD covering all 32 models is provided in Figure~\ref{fig:erd_full}
   \vspace{0.3cm}
   \includegraphics[width=0.95\linewidth]{figures/ERD_core.png}
   \vspace{0.3cm}
-  \caption{Core entity relationship diagram --- main domains and key associations}
+  \caption{Simplified entity relationship diagram}
   \label{fig:erd_core}
 \end{figure}
 \end{landscape}
 
-\begin{landscape}
-\begin{figure}[H]
-  \centering
-  \vspace{0.3cm}
-  \includegraphics[width=0.95\linewidth]{figures/ERD_full.png}
-  \vspace{0.3cm}
-  \caption{Complete entity relationship diagram --- all 32 models across 8 applications}
-  \label{fig:erd_full}
-\end{figure}
-\end{landscape}
 
 
 \subsection{Resource Type Split}
 
-Every resource in the system is classified as one of two mutually exclusive types via
-\textit{TypeArticle.nom\_categorie}:
+Every resource in the system belongs to one of two mutually exclusive types that determine
+how it is tracked throughout its lifecycle. Consumables --- such as paper, ink cartridges,
+and medical supplies --- are interchangeable and tracked by aggregate quantity: the system
+records how many units are available and alerts the warehouse manager when the level falls
+below a configured threshold. Inventory assets --- such as computers, projectors, and
+laboratory equipment --- are unique physical units that must be tracked individually by
+serial number, location, condition, and lifecycle state.
 
-\begin{table}[H]
-\centering
-\caption{The fundamental resource type split and its tracking implications}
-\label{tab:resource-types}
-\begin{tabular}{|L{3.5cm}|L{2.5cm}|L{3.5cm}|L{3.5cm}|}
-\hline
-\textbf{Type} & \textbf{French term} & \textbf{Tracking model} & \textbf{Example items} \\
-\hline
-\textit{consommable}      & Consommable     & \textit{Stock} (aggregate qty)        & Paper, ink cartridges, cleaning products \\
-\hline
-\textit{bien\_inventaire} & Bien Inventaire & \textit{InstanceRessource} (per unit)  & Computers, projectors, lab equipment \\
-\hline
-\end{tabular}
-\end{table}
+This split is enforced at both the application and database layers: a consumable resource
+cannot have individual asset instances, and an inventory asset cannot have an aggregate
+stock record. The enforcement mechanism is described in Chapter~4.
 
 % ─────────────────────────────────────────────────────────────
 \section{Data Governance and Integrity}
@@ -417,207 +695,102 @@ Every resource in the system is classified as one of two mutually exclusive type
 
 \subsection{Immutability and Auditability}
 
-The platform applies two complementary immutability patterns:
+Two complementary immutability mechanisms ensure that the complete operational history of
+the platform is permanently preserved and tamper-evident.
 
-\begin{itemize}
-  \item \textbf{Immutable movement ledger} --- \textit{MouvementStock} records are never updated
-    or deleted after creation~\cite{kleppmann2017designing}. Every stock change (entry, exit,
-    return, transfer, scrapping) produces a new ledger entry. Current stock quantities can always
-    be reconstructed from the ledger, making it the single source of truth for stock history.
-    Each record also carries a \textit{source} generic foreign key that links the movement to its
-    originating business object (for example a \textit{Decharge} or a \textit{LotArticle}), making
-    every quantity change traceable to its business cause.
+The first is an immutable stock movement ledger: every change to stock quantity or
+inventory instance state is recorded as a new, append-only event rather than overwriting
+the previous value. This means current stock levels can always be reconstructed from the
+ledger independently of the stock table itself, and every quantity change is traceable to
+its originating business document. This implements the event sourcing pattern described in
+Section~\ref{sec:lit-assets}.
 
-  \item \textbf{Structured audit trail} --- Every write operation in the platform
-    (\textit{POST}, \textit{PUT}, \textit{PATCH}, \textit{DELETE}) is automatically logged to the
-    append-only \textit{JournalAudit} table by the \textit{AuditMiddleware}. Each record captures
-    who performed the action (authenticated user and IP address), what was changed (HTTP method
-    and endpoint path), which specific record was affected (target model and primary key via
-    Django's \textit{ContentType} framework), and what changed (the complete before-state in
-    \textit{ancienne\_valeur} and the after-state in \textit{nouvelle\_valeur} as JSON). No
-    endpoint exposes a \textit{DELETE} method on audit records, making the trail permanently
-    append-only. The logging runs in a background daemon thread and adds no latency to the
-    request cycle.
-\end{itemize}
+The second is a structured audit trail: every write operation on the platform is
+automatically logged to an append-only table capturing who performed the action, which
+record was affected, and the complete before and after state. No interface exposes a
+deletion endpoint on audit records, making the trail structurally permanent. Logging runs
+asynchronously in a background thread and adds no latency to the request cycle. Together
+these two mechanisms provide the non-repudiation and regulatory traceability that the
+previous paper-based system could never guarantee.
 
 \subsection{Transactional Safety}
 
-The platform auto-generates sequential reference numbers for two models:
-\textit{DEM-YYYY-XXXX} for demands and \textit{DCH-YYYY-XXXX} for discharges.
-To prevent two concurrent requests from receiving the same number, both models use
-\textit{select\_for\_update()} inside \textit{transaction.atomic()} --- PostgreSQL locks
-the relevant rows while the number is calculated and the record is saved, making the
-entire operation indivisible.
+Two sequential reference number series are generated by the platform for human-readable
+identification of requests and discharges. Generating these numbers correctly under
+concurrent requests is a classic database race condition: if two users submit requests
+simultaneously, a naive maximum-plus-one approach would assign the same number to both.
 
-\begin{lstlisting}[language=Python, caption={Race-condition-safe sequential numbering}]
-with transaction.atomic():
-    last = Demande.objects.select_for_update()\
-           .filter(numero__startswith=f"DEM-{year}-")\
-           .order_by('-numero').first()
-    seq = int(last.numero.split('-')[-1]) + 1 \
-          if last else 1
-    self.numero = f"DEM-{year}-{seq:04d}"
-    super().save(*args, **kwargs)
-\end{lstlisting}
+The platform resolves this by combining PostgreSQL row-level locking with atomic
+transactions --- the number generation and record creation are indivisible operations, so
+concurrent requests are serialized rather than producing duplicates. This guarantees
+collision-free sequential identifiers without requiring a separate counter table or
+application-level locking. The implementation is described in Chapter~4.
 
-The \textit{Decharge} model applies the same pattern with a \textit{DCH-} prefix.
+\subsection{Soft Delete Strategy}
 
-\subsection{Database Constraints}
-
-Business rules in the platform are enforced at two levels simultaneously. The first is the
-Django application layer: every model defines a \textit{clean()} method that validates data
-before it is saved through the normal application flow. The second is the PostgreSQL database
-layer: \textit{CheckConstraint} rules are embedded directly in the database schema and fire on
-every INSERT or UPDATE, regardless of where the data comes from. This means that even if data
-enters through a migration script, a management command, or a direct admin operation,
-bypassing Django entirely, the database will still reject any value that violates a business
-rule.
-
-\begingroup
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.3}
-\begin{table}[H]
-\centering
-\small
-\caption{Key database and application-layer integrity constraints}
-\label{tab:constraints}
-\begin{tabular}{|>{\raggedright\arraybackslash}m{3.5cm}|>{\raggedright\arraybackslash}m{7.5cm}|>{\raggedright\arraybackslash}m{1.8cm}|}
-\hline
-\textbf{Constraint} & \textbf{Rule enforced} & \textbf{Layer} \\
-\hline
-Stock qty non-negative         & \texttt{quantite\_disponible >= 0}                                                                                         & DB            \\
-\hline
-Stock reservation bound        & \texttt{quantite\_reservee <= quantite\_disponible}                                                                        & DB            \\
-\hline
-\texttt{LigneDecharge} type consistency & \texttt{bien\_inventaire} lines must have \texttt{id\_instance\_ressource}; consumable lines must not                     & DB + App      \\
-\hline
-One \texttt{Decharge} per \texttt{Request}       & \texttt{OneToOneField} on \texttt{Decharge.id\_demande}                                                                    & DB            \\
-\hline
-Unique \texttt{InstanceRessource} numbers       & \texttt{unique=True} on \texttt{InstanceRessource.numero\_inventaire}                                                      & DB            \\
-\hline
-Unique \texttt{Decharge} reference      & \texttt{unique=True} on \texttt{Decharge.numero\_decharge}                                                                 & DB            \\
-\hline
-\texttt{Stock} on consumable only       & \texttt{Stock.clean()} raises \texttt{ValidationError} if resource is \texttt{bien\_inventaire}                            & App           \\
-\hline
-\texttt{InstanceRessource} on bien inventaire only & \texttt{InstanceRessource.clean()} raises \texttt{ValidationError} if resource is \texttt{consommable}         & App           \\
-\hline
-\end{tabular}
-\end{table}
-\endgroup
-
-\subsection{Soft Delete}
-
-When a record is deleted in most systems it disappears permanently from the database. The
-FMPDF platform uses a different approach called \textbf{soft delete}: instead of removing the
-row, the system simply marks it as inactive by setting \textit{actif=False} and recording the
-deletion timestamp (\textit{deleted\_at}) and the user who deleted it (\textit{deleted\_by}).
-The row remains in the database, invisible to normal queries but fully intact.
-
-Six models use this mechanism --- \textit{Ressource}, \textit{Categorie},
-\textit{SousCategorie}, \textit{Service}, \textit{Beneficiaire}, and \textit{MarcheBC} --- via
-the shared \textit{SoftDeleteModel} abstract base. This is important because these models are
-referenced by historical records such as movement logs, audit entries, and delivery receipts.
-Hard-deleting them would break those references; soft-deleting them hides them from the
-interface while keeping the history intact.
-
-Two managers control visibility. The default \textit{ActiveManager} automatically filters
-\textit{actif=True}, so deleted records never appear in normal queries. A second manager,
-\textit{all\_objects}, bypasses this filter and exposes all records including soft-deleted
-ones, used exclusively by admin and audit views. Finally, both single-record deletion
-(\textit{instance.delete()}) and bulk deletion (\textit{queryset.delete()}) are overridden to
-ensure no code path can accidentally perform a hard \texttt{DELETE}.
+When institutional records are removed from active use, the platform retains them in the
+database rather than deleting them permanently. This soft-delete strategy is essential
+because operational records --- movement logs, audit entries, delivery receipts ---
+reference master data records such as resources, departments, and procurement contracts.
+Permanent deletion would silently break these historical references and undermine the
+platform's traceability guarantees. The implementation detail of how soft delete is applied
+across the six affected models is described in Chapter~4.
 
 % ─────────────────────────────────────────────────────────────
 \section{System Architecture}
 \label{sec:sys-architecture}
 % ─────────────────────────────────────────────────────────────
 
-\subsection{Docker Compose Topology}
+\subsection{Deployment Architecture}
 
-The platform is fully containerized using Docker Compose~\cite{docker2024}, isolating each
-service in its own container while sharing a common bridge network. This ensures reproducible
-deployments across development and production environments. The six containers are:
+The platform is fully containerized, isolating each service in its own independent runtime
+environment while sharing a common internal network. This containerization strategy ensures
+that the platform is reproducibly deployable across development and production environments
+without environment-specific configuration.
 
-\begin{table}[H]
-\centering
-\caption{Docker Compose service topology}
-\label{tab:docker}
-\begin{tabular}{|L{3cm}|L{3.5cm}|L{1.5cm}|L{5.5cm}|}
-\hline
-\textbf{Container} & \textbf{Image} & \textbf{Port} & \textbf{Role} \\
-\hline
-\textit{db}             & postgres:15-alpine    & 5432 & Primary relational store \\
-\hline
-\textit{redis}          & redis:7-alpine        & 6379 & Celery broker and result backend \\
-\hline
-\textit{backend}        & ./backend/Dockerfile  & 8000 & Django API server \\
-\hline
-\textit{frontend}       & ./frontend/Dockerfile & 5173 & Vite dev server (React) \\
-\hline
-\textit{celery\_worker} & ./backend/Dockerfile  & ---  & Async task worker (queues: ocr, pdf, alerts) \\
-\hline
-\textit{celery\_beat}   & ./backend/Dockerfile  & ---  & Periodic task scheduler \\
-\hline
-\end{tabular}
-\end{table}
+Six services form the deployment topology: a relational database, a message broker, a REST
+API server, a frontend development server, an asynchronous task worker, and a periodic task
+scheduler. The separation of the task worker and scheduler into dedicated containers provides
+independent scalability --- the number of worker instances can be increased without affecting
+the API server, which is important for handling peaks in document ingestion workload.
 
-Beyond the service list, three architectural decisions shape how the containers interact at runtime.
-
-First, \textit{backend}, \textit{celery\_worker}, and \textit{celery\_beat} all mount a shared
-named volume \textit{media\_data} at \textit{/app/media}. This is required for PDF generation:
-when a Celery worker generates a discharge PDF it writes to this volume, and the Django
-backend can immediately serve it to the frontend without any inter-container file transfer.
-
-Second, \textit{celery\_beat} uses \textit{django\_celery\_beat.schedulers:DatabaseScheduler},
-which stores periodic task schedules in PostgreSQL rather than a static file. This means
-schedules can be created and modified at runtime through the Django admin without restarting
-any container.
-
-Third, the \textit{db} service exposes a \textit{pg\_isready} healthcheck, and both
-\textit{backend} and \textit{celery\_worker} declare \textit{condition: service\_healthy} on
-their \textit{db} dependency. The full startup chain is:
-\textit{db} (healthy) $\rightarrow$ \textit{redis} $\rightarrow$ \textit{backend}
-$\rightarrow$ \textit{celery\_worker} $\rightarrow$ \textit{celery\_beat}, preventing any
-worker from attempting a database connection before PostgreSQL is ready. This prevents a
-common failure mode where a worker tries to run database migrations or query models before
-PostgreSQL has finished initializing.
+Three architectural decisions shape how the containers interact at runtime. First, the API
+server, task worker, and scheduler share a common media volume, allowing generated PDF files
+to be written by a worker and immediately served by the API server without inter-container
+file transfer. Second, periodic task schedules are stored in the database rather than static
+configuration files, allowing schedules to be modified at runtime without restarting any
+container. Third, the database service exposes a health check, and all dependent services
+wait for a healthy database before starting --- preventing a common failure mode where a
+worker attempts to run database queries before the database has finished initializing. The
+complete container configuration is provided in Chapter~4.
 
 \subsection{Inter-Layer Communication}
 
-\begin{itemize}
-  \item \textbf{Frontend $\rightarrow$ Backend}:
-    The React frontend communicates with Django exclusively through a Vite proxy --- all
-    \textit{/api/} and \textit{/media/} requests are forwarded to \textit{http://localhost:8000}
-    so the frontend never hardcodes a backend address. Every protected request attaches
-    a JWT token via an Axios request interceptor. A response interceptor handles token expiry
-    silently: if a 401 is received, the client pauses all concurrent requests, obtains a
-    new token via \textit{/auth/refresh/}, retries the queued requests, and redirects
-    to login only if the refresh itself fails.
+The React frontend communicates with the Django backend exclusively through a proxy layer,
+so the frontend never hardcodes a backend address. Authentication is enforced on every
+protected request via JWT tokens, with silent token refresh handled transparently on the
+client side so users are never interrupted by session expiry.
 
-  \item \textbf{Backend $\rightarrow$ Database}: Django ORM over \textit{psycopg2} to
-    PostgreSQL 15.
+The backend communicates with PostgreSQL through Django's ORM layer and dispatches
+long-running tasks to Celery workers via the Redis message broker. The broker and result
+storage are kept isolated to prevent task dispatching traffic from interfering with result
+retrieval. Celery workers access the database directly through the same ORM layer as the
+API server, operating as separate processes on the same codebase.
 
-  \item \textbf{Backend $\rightarrow$ Redis}: Celery task dispatch uses
-    \textit{redis://redis:6379/0} as the broker. Task results are stored in a separate Redis
-    logical database at \textit{redis://redis:6379/1}, keeping broker traffic and result
-    storage isolated.
+Every mutating HTTP request additionally triggers a fire-and-forget audit log write in a
+background thread, ensuring the audit trail is complete without adding latency to the
+request cycle. The concrete configuration of each communication channel is described in
+Chapter~4.
 
-  \item \textbf{Celery Worker $\rightarrow$ Database}: Direct Django ORM access (same
-    codebase, separate process). The \textit{/media} proxy also serves generated PDF files:
-    the worker writes décharge PDFs to the shared \textit{media\_data} volume, Django serves
-    them at \textit{/media/\ldots}, and Vite forwards the request transparently to the
-    frontend.
-
-  \item \textbf{AuditMiddleware $\rightarrow$ Database}: Fire-and-forget daemon thread writing
-    to \textit{JournalAudit} on every mutating HTTP request.
-\end{itemize}
+The inter-layer communication diagram in Figure~\ref{fig:communication} summarizes the
+runtime data flows between all platform components.
 
 \begin{figure}[H]
   \centering
   \vspace{0.3cm}
   \includegraphics[width=0.85\textwidth]{figures/Communication.png}
   \vspace{0.3cm}
-  \caption{Inter-layer communication diagram --- runtime data flows between platform components}
+  \caption{Inter-layer communication diagram}
   \label{fig:communication}
 \end{figure}
 
@@ -626,12 +799,17 @@ PostgreSQL has finished initializing.
 \label{sec:chap3-summary}
 % ─────────────────────────────────────────────────────────────
 
-This chapter presented the complete data engineering architecture of the FMPDF platform. The
-functional analysis identified five main business processes. The data flow analysis described
-the seven-stage pipeline from document upload to analytics. The ETL architecture was detailed
-with a clear distinction between rule-based extraction (the \textit{Extractor}) and model-based
-normalization features. The database design across 32 models in eight applications was presented, with key
-design decisions explained. Data governance mechanisms --- immutability, append-only audit,
-transactional safety, and soft delete --- were described and justified.
+This chapter presented the design methodology and proposed architecture of the GestStock FMP
+platform. The Scrum framework structured development into six sprints from February to July
+2026, with each sprint delivering a testable increment of the platform. The functional
+analysis identified six institutional business processes and modeled actor interactions
+through role-based use case diagrams. A four-stage ETL pipeline was proposed to automate
+procurement document ingestion, extending the classic ETL pattern with a human validation
+stage designed to handle the variability of supplier documents. A database architecture
+spanning 32 models across eight bounded-domain applications was designed, with governance
+mechanisms --- immutable movement ledger, append-only audit trail, transactional safety,
+and soft delete --- chosen to meet the traceability and accountability requirements of the
+institutional context.
 
-The next chapter covers the concrete implementation of these architectural components.
+The following chapter details the concrete technical implementation of this proposed
+design.

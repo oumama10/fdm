@@ -1,6 +1,6 @@
-% !TEX root = main.tex
+﻿% !TEX root = main.tex
 % ============================================================
-%  FMPDF — End of Studies Project Report
+%  GestStock FMP — End of Studies Project Report
 %  Euromed University of Fes — ESIDE
 %  Academic Year 2025-2026
 % ============================================================
@@ -29,7 +29,7 @@
 \fancyhf{}
 \renewcommand{\headrulewidth}{0.5pt}
 \fancyhead[L]{\small\nouppercase{\leftmark}}
-\fancyhead[R]{\small FMPDF Platform}
+\fancyhead[R]{\small GestStock FMP Platform}
 \fancyfoot[C]{\thepage}
 
 % ── Colors ───────────────────────────────────────────────────
@@ -55,6 +55,7 @@
 \usepackage{tabularx}
 \usepackage{multirow}
 \usepackage{array}
+\setlength{\arrayrulewidth}{0.6pt}   % thicker grid lines so they survive PDF-viewer rendering/zoom
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 \newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
@@ -103,7 +104,7 @@
   linkcolor=uemfblue,
   citecolor=uemfteal,
   urlcolor=uemfteal,
-  pdftitle={FMPDF - Intelligent Warehouse and Resource Management System},
+  pdftitle={GestStock FMP - Intelligent Warehouse and Resource Management System},
   pdfauthor={[Author Name]},
   pdfsubject={End of Studies Project Report - UEMF ESIDE 2025-2026},
 ]{hyperref}
@@ -133,9 +134,9 @@
 % School rules: Chapter 16pt bold, Section 14pt bold,
 %               Subsection 12pt bold, Sub-sub 10pt bold run-in
 \titleformat{\chapter}[display]
-  {\normalfont\fontsize{16}{20}\selectfont\bfseries\color{uemfblue}}
+  {\normalfont\fontsize{16}{20}\selectfont\bfseries\color{uemfblue}\centering}
   {\chaptertitlename\ \thechapter}{10pt}
-  {\fontsize{16}{20}\selectfont\bfseries}
+  {\fontsize{16}{20}\selectfont\bfseries\centering}
 \titlespacing{\chapter}{0pt}{-10pt}{20pt}
 
 \titleformat{\section}
@@ -146,13 +147,22 @@
   {\normalfont\fontsize{12}{15}\selectfont\bfseries\color{darkgray}}
   {\thesubsection}{1em}{}
 
-\titleformat{\subsubsection}[runin]
+\titleformat{\subsubsection}
   {\normalfont\fontsize{10}{12}\selectfont\bfseries\color{darkgray}}
-  {}{0pt}{}[.]
+  {\thesubsubsection}{1em}{}
 
 \titleformat{\paragraph}[runin]
   {\normalfont\fontsize{10}{12}\selectfont\itshape}
   {}{0pt}{}[.]
+
+% ── Front-matter Title Style ─────────────────────────────────
+\newcommand{\frontmattertitle}[1]{%
+  \begingroup
+  \centering
+  {\color{uemfblue}\rule{\linewidth}{1pt}}\\[0.6cm]
+  {\fontsize{22}{26}\selectfont\bfseries #1}\\[0.8cm]
+  \endgroup
+}
 
 % ── Custom Boxes ─────────────────────────────────────────────
 \newtcolorbox{infobox}[1][]{
@@ -190,71 +200,21 @@
 
 % ── COVER PAGE ───────────────────────────────────────────────
 \hypersetup{pageanchor=false}
-\begin{titlepage}
-  \newgeometry{top=1.5cm, bottom=1.5cm, left=2cm, right=2cm}
-  \begin{center}
+\includepdf[pages=1, pagecommand={\thispagestyle{empty}}]
+  {figures/page_de_garde.pdf}
+\hypersetup{pageanchor=true}
 
-    % University logo — place uemf_logo.png in figures/
-    % Uncomment once you have the logo file:
-    % \includegraphics[width=4cm]{uemf_logo}\\[0.3cm]
-
-    {\color{uemfblue}\rule{\linewidth}{2pt}}\\[0.2cm]
-
-    {\Large\bfseries\color{uemfblue} EUROMED UNIVERSITY OF FES}\\[0.1cm]
-    {\large\bfseries\color{uemfblue} EUROMED SCHOOL OF DIGITAL ENGINEERING}\\
-    {\large\bfseries\color{uemfblue} AND ARTIFICIAL INTELLIGENCE}\\[0.3cm]
-
-    {\color{uemfblue}\rule{\linewidth}{0.5pt}}\\[0.5cm]
-
-    {\normalsize\bfseries Academic Year 2025--2026}\\[0.2cm]
-    {\normalsize\bfseries State Engineering Cycle in Computer Science}\\[0.4cm]
-
-    \begin{tcolorbox}[
-      colback=lightgray, colframe=uemfblue,
-      boxrule=1pt, arc=6pt,
-      width=0.9\textwidth,
-    ]
-      \centering
-      {\large\bfseries END OF STUDIES PROJECT}\\[0.3cm]
-      {\Huge\bfseries\color{uemfblue}
-        FMPDF --- Intelligent Warehouse\\[0.2cm]
-        and Resource Management System\\[0.1cm]
-      }
-      {\large\color{darkgray}
-        Design and Implementation of a Full-Stack\\
-        Data Engineering Platform for Institutional Resource Management
-      }
-    \end{tcolorbox}
-
-    \vspace{0.8cm}
-    {\normalsize\bfseries Presented by:}\\[0.15cm]
-    {\large \textbf{[Your First \& Last Name]}}\\[1cm]
-
-    % Bottom info box — supervisor / jury
-    \begin{tcolorbox}[
-      colback=white, colframe=uemfblue!50,
-      boxrule=0.5pt, arc=4pt,
-      width=0.9\textwidth,
-    ]
-      \begin{tabular}{@{}p{0.45\textwidth}p{0.45\textwidth}@{}}
-        \textbf{Supervised by:}           & \textbf{Company Supervisor:}\\
-        Prof.\ Zakariae ALAMI MERROUNI    & Mr/Ms \_\_\_\_\_\_\_\_\_\_\_\_\\[0.4cm]
-        \textbf{Defended in:} \_\_\_\_\_  & \textbf{Hosting Institution:}\\
-                                          & FMPDF --- F\`{e}s\\[0.4cm]
-        \multicolumn{2}{@{}l}{\textbf{Jury Members:} \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_}\\
-      \end{tabular}
-    \end{tcolorbox}
-
-    \vfill
-    {\color{uemfblue}\rule{\linewidth}{2pt}}\\[0.1cm]
-    {\scriptsize
-      Universit\'{e} Euromed de F\`{e}s $\cdot$ Route de Mekn\`{e}s (Rond-Point de Bensouda), 30\,000 F\`{e}s --- MAROC\\
-      T\'{e}l: +212 (0)5 38 90 32 19 $\cdot$ Fax: +212 (0)5 38 90 31 38 $\cdot$ www.ueuromed.org
-    }
-
-  \end{center}
-  \restoregeometry
-\end{titlepage}
+% ── BISMILLAH PAGE ───────────────────────────────────────────
+\newpage
+\thispagestyle{empty}
+\null
+\vfill
+\begin{center}
+  \includegraphics[width=0.85\textwidth]{figures/Bismillah.png}
+\end{center}
+\vfill
+\null
+\newpage
 
 % ── FRONT MATTER ─────────────────────────────────────────────
 \hypersetup{pageanchor=true}
@@ -264,49 +224,137 @@
 % Blank verso page (professional standard)
 \cleardoublepage
 
+% ── Dedication ───────────────────────────────────────────────
+\newpage
+\thispagestyle{plain}
+\phantomsection
+\addcontentsline{toc}{chapter}{Dedication}
+\markboth{Dedication}{Dedication}
+\frontmattertitle{Dedication}
+
+First and foremost, I thank Allah for the health, strength, and patience that
+carried me through every page of this journey.
+
+To my grandfather, Mohamed, this work carries a piece of you in it. Your
+presence alone has always felt like a quiet kind of strength, the kind that
+does not need many words to be felt. I hope that seeing this finished work
+brings you even a fraction of the pride and joy your own life has brought to
+all of us. May Allah grant you many more years in good health, so you may
+keep watching over us the way you always have.
+
+To my mother, Fatima, the heart of everything I have built. Behind every
+late night, every moment of doubt, every small victory, there was your
+silent prayer holding me together. Your love asked for nothing in return,
+and yet it gave me everything. This work is, in so many ways, yours before
+it is mine.
+
+To my father, Mohammed, my first protector. You taught me, without ever
+needing to say it out loud, what quiet confidence and steady sacrifice look
+like. Your belief in me has been a compass I did not always notice I was
+following, until I looked back and realized it had guided every step.
+
+To my grandmother, Yamina, for the warmth of your prayers and the love that
+has surrounded me for as long as I can remember.
+
+To my sisters, Nadia and Maria, thank you for carrying me through this
+journey in your own way, with patience for my bad days and genuine joy for
+my good ones. To my little brother, Omar, whose laughter has a way of
+making even the heaviest days feel lighter. To my brother-in-law, Mustafa,
+for your kindness and steady support. And to my nephew, Sohaib, whose
+innocent joy reminded me, more than once, why all of this hard work is
+worth it.
+
+To my two best friends, Hoda and Oumaima, thank you for being the people I
+could fall apart in front of and still feel safe. You listened when I
+needed to talk, pushed me when I needed to move, and simply stayed when I
+needed company. This journey would have been so much heavier without you
+both beside me.
+
+To my extended family, thank you for every quiet gesture of faith in me,
+even from a distance.
+
+And finally, to myself: for the nights I wanted to quit and didn't, for the
+doubt I carried and outworked anyway, and for choosing, every single time,
+to keep going. This work stands as proof of that.
+
+\cleardoublepage
+
 % ── Acknowledgements ─────────────────────────────────────────
-\chapter*{Acknowledgements}
+\newpage
+\thispagestyle{plain}
+\phantomsection
 \addcontentsline{toc}{chapter}{Acknowledgements}
+\markboth{Acknowledgements}{Acknowledgements}
+\frontmattertitle{Acknowledgements}
 
-I would like to express my sincere gratitude to \textbf{Prof.\ Zakariae Alami Merrouni} for his
-invaluable guidance, constructive feedback, and continuous support throughout this project.
-His expertise in data engineering and software architecture was instrumental in shaping the
-direction of this work.
+First and foremost, I would like to thank Allah for granting me the strength,
+patience, and perseverance needed to complete this work.
 
-I extend my thanks to the faculty and staff of the \textbf{Euromed School of Digital Engineering
-and Artificial Intelligence} at Euromed University of F\`{e}s for providing the academic environment
-and resources that made this project possible.
+I would like to express my sincere gratitude to all those who, in their own way,
+made this project possible.
 
-I am grateful to the \textbf{Faculty of Medicine, Pharmacy, and Dental Medicine of F\`{e}s (FMPDF)}
-for welcoming this project and for the institutional context that motivated its design.
+My deepest thanks go to my academic supervisor, \textbf{Professor Hiba Sekkat}, for
+her guidance, patience, and constant availability throughout this journey. Her
+insightful feedback consistently pushed me to think more rigorously about my
+choices, and her encouragement during the more difficult stretches of this project
+made all the difference. It has been a privilege to work under her supervision.
 
-Finally, I thank my family and friends for their unwavering encouragement and patience throughout
-this intensive period of study and development.
+I am equally grateful to my internship supervisor, \textbf{Professor Zakariae Alami
+Merrouni}, for entrusting me with this project and for his continuous support from
+its earliest design decisions to its final details. His expertise, his attentiveness
+to every question I brought to him, and his genuine investment in seeing this work
+succeed shaped not only the platform itself but also how I approached problem-solving
+throughout. I could not have asked for a more committed mentor.
+
+My thanks also go to the entire teaching team of the \textbf{School of Digital
+Engineering and Artificial Intelligence (EIDIA)} at the Euromed University of F\`{e}s,
+whose teaching over these years built the foundation this project stands on.
+
+Finally, I would like to thank the members of the jury, \textbf{Professor Oumaima Moutik}
+and \textbf{Professor Sara Bakkali}, for the time and attention they have given to
+evaluating this work. I hope it reflects the effort invested in it.
 
 \cleardoublepage
 
 % ── Abstract ─────────────────────────────────────────────────
-\chapter*{Abstract}
+\newpage
+\thispagestyle{plain}
+\phantomsection
 \addcontentsline{toc}{chapter}{Abstract}
+\markboth{Abstract}{Abstract}
+\frontmattertitle{Abstract}
 
-This report presents the design and implementation of \textbf{FMPDF}, an intelligent warehouse and
-resource management platform developed for the Faculty of Medicine, Pharmacy, and Dental Medicine
-of F\`{e}s. The platform addresses critical shortcomings in the institution's existing resource
-management workflow, which relied on disconnected paper forms, handwritten delivery receipts, and
-ad-hoc spreadsheets with no centralized traceability.
+Public institutions that manage large volumes of physical resources often find themselves
+caught between two worlds: a partial digital system covering only the simplest transactions,
+and a parallel paper reality absorbing everything else. This was the situation at the Faculty
+of Medicine, Pharmacy, and Dental Medicine of F\`{e}s, where the warehouse service relied on
+disconnected paper forms, handwritten delivery receipts, and ad-hoc spreadsheets with no
+centralized traceability.
 
-The system is architected as a full-stack data engineering platform built on \textbf{Django REST
-Framework}, \textbf{React 18}, \textbf{PostgreSQL 15}, \textbf{Redis 7}, and \textbf{Celery 5},
-deployed via Docker Compose. At its core lies a multi-stage \textbf{ETL pipeline} that ingests
-procurement documents (PDF and Excel), extracts structured data through rule-based parsing, routes
-extracted items through a staging and validation zone, and commits approved records to the
-warehouse catalog with full audit traceability.
+This report presents the design and implementation of \textbf{GestStock FMP}, an intelligent
+warehouse and resource management platform built to close that gap. Rather than digitizing
+existing paperwork in place, the project rethinks the institution's resource lifecycle as a
+data engineering problem: procurement documents are ingested automatically, structured data
+is extracted, every line is reviewed by a human before entering the official catalog, and
+every stock movement is recorded permanently. The system is built on \textbf{Django REST
+Framework}, \textbf{React}, \textbf{PostgreSQL}, \textbf{Redis}, and \textbf{Celery},
+deployed as a reproducible Docker Compose stack.
 
-Key contributions include: a staged import pipeline with quarantine and human-in-the-loop
-validation; an immutable stock movement ledger inspired by event sourcing; asynchronous distributed
-processing via named Celery queues; an append-only audit trail; and an AI conversational assistant
-proof-of-concept that enables natural language querying of live warehouse data using a locally
-hosted large language model (Ollama + Mistral 7B).
+At its core lies a multi-stage \textbf{ETL pipeline}: procurement documents in PDF and Excel
+format are parsed using rule-based extractors chosen for auditability, then routed into a
+staging zone where the warehouse manager reviews and classifies each line before commit. This
+human-in-the-loop step is a deliberate choice: a misclassified resource carries real
+operational consequences in an institutional setting.
+
+Beyond the pipeline, the project contributes an immutable stock movement ledger inspired by
+event sourcing, asynchronous distributed processing across three Celery queues, an append-only
+audit trail attributing every change to a specific user, and an AI conversational assistant
+allowing the warehouse manager to query live data in plain French through a tool-calling agent
+running entirely on a locally hosted large language model (Ollama and Mistral~7B).
+
+Together, these contributions turn a fragmented, paper-dependent workflow into a structured,
+traceable system, while demonstrating how disciplined data engineering practices can be
+applied to a domain as essential as institutional warehouse management.
 
 \bigskip
 \noindent\textbf{Keywords:} Data Engineering, ETL Pipeline, Warehouse Management System,
@@ -315,40 +363,86 @@ Django REST Framework, Celery, Event Sourcing, Audit Trail, Local LLM, Ollama, M
 \cleardoublepage
 
 % ── Résumé (French) ──────────────────────────────────────────
-\chapter*{R\'{e}sum\'{e}}
+\newpage
+\thispagestyle{plain}
+\phantomsection
 \addcontentsline{toc}{chapter}{R\'{e}sum\'{e}}
+\markboth{R\'{e}sum\'{e}}{R\'{e}sum\'{e}}
+\frontmattertitle{R\'{e}sum\'{e}}
 
-Ce rapport pr\'{e}sente la conception et l'impl\'{e}mentation de \textbf{FMPDF}, une plateforme intelligente
-de gestion des stocks et des ressources d\'{e}velopp\'{e}e pour la Facult\'{e} de M\'{e}decine, de Pharmacie et de
-M\'{e}decine Dentaire de F\`{e}s. La plateforme r\'{e}pond aux lacunes de l'existant : formulaires papier
-fragment\'{e}s, bons de livraison manuscrits, tableurs Excel d\'{e}connect\'{e}s et absence totale de tra\c{c}abilit\'{e}.
+Les institutions publiques qui g\`{e}rent un volume important de ressources se retrouvent
+souvent prises entre deux mondes : un syst\`{e}me num\'{e}rique partiel ne couvrant que les
+op\'{e}rations les plus simples, et une r\'{e}alit\'{e} papier parall\`{e}le absorbant tout le
+reste. C'\'{e}tait la situation au sein de la Facult\'{e} de M\'{e}decine, de Pharmacie et de
+M\'{e}decine Dentaire de F\`{e}s, o\`{u} le service du magasin s'appuyait sur des formulaires
+papier fragment\'{e}s, des bons de livraison manuscrits et des tableurs Excel d\'{e}connect\'{e}s,
+sans aucune tra\c{c}abilit\'{e} centralis\'{e}e.
 
-Le syst\`{e}me est con\c{c}u comme une plateforme de \textit{data engineering} full-stack reposant sur
-\textbf{Django REST Framework}, \textbf{React 18}, \textbf{PostgreSQL 15}, \textbf{Redis 7} et
-\textbf{Celery 5}, d\'{e}ploy\'{e}e via Docker Compose. Son c\oe{}ur est un pipeline \textbf{ETL multi-\'{e}tapes}
-qui ing\`{e}re des documents d'achat (PDF et Excel), en extrait des donn\'{e}es structur\'{e}es par analyse
-\`{a} base de r\`{e}gles, les achemine via une zone de staging et de validation, puis les int\`{e}gre dans le
-catalogue du magasin avec une tra\c{c}abilit\'{e} compl\`{e}te.
+Ce rapport pr\'{e}sente la conception et l'impl\'{e}mentation de \textbf{GestStock FMP}, une
+plateforme intelligente de gestion des stocks con\c{c}ue pour combler cet \'{e}cart. Plut\^{o}t
+que de num\'{e}riser les processus papier existants, ce projet repense le cycle de vie des
+ressources comme un probl\`{e}me de data engineering : les documents d'achat sont ing\'{e}r\'{e}s
+automatiquement, des donn\'{e}es structur\'{e}es en sont extraites, chaque ligne est revue par
+un humain avant int\'{e}gration au catalogue officiel, et chaque mouvement de stock est
+enregistr\'{e} de mani\`{e}re permanente. Le syst\`{e}me repose sur \textbf{Django REST
+Framework}, \textbf{React}, \textbf{PostgreSQL}, \textbf{Redis} et \textbf{Celery},
+d\'{e}ploy\'{e} via Docker Compose.
+
+Au c\oe{}ur de la plateforme se trouve un \textbf{pipeline ETL multi-\'{e}tapes} : les
+documents d'achat sont analys\'{e}s par des extracteurs \`{a} base de r\`{e}gles, choisis pour
+leur auditabilit\'{e}, puis achemin\'{e}s vers une zone de staging o\`{u} le gestionnaire
+v\'{e}rifie et classe chaque ligne avant son int\'{e}gration. Cette validation humaine est un
+choix d\'{e}lib\'{e}r\'{e} : une ressource mal class\'{e}e a de r\'{e}elles cons\'{e}quences
+op\'{e}rationnelles.
+
+Au-del\`{a} du pipeline, le projet apporte un journal de mouvements de stock immuable inspir\'{e}
+du patron \textit{event sourcing}, un traitement distribu\'{e} asynchrone via trois files
+Celery, un journal d'audit en ajout uniquement, et un assistant conversationnel IA permettant
+d'interroger les donn\'{e}es du magasin en fran\c{c}ais courant gr\^{a}ce \`{a} un grand
+mod\`{e}le de langage h\'{e}berg\'{e} localement (Ollama et Mistral~7B).
+
+Ces apports transforment un processus fragment\'{e} et d\'{e}pendant du papier en un syst\`{e}me
+structur\'{e} et tra\c{c}able, tout en d\'{e}montrant comment des pratiques rigoureuses de data
+engineering peuvent s'appliquer \`{a} un domaine aussi essentiel que la gestion d'un magasin
+institutionnel.
 
 \bigskip
-\noindent\textbf{Mots-cl\'{e}s :} G\'{e}nie des donn\'{e}es, Pipeline ETL, Gestion de Stock, Django REST
-Framework, Celery, Event Sourcing, Journal d'audit, LLM local, Ollama, Mistral.
+\noindent\textbf{Mots-cl\'{e}s :} G\'{e}nie des donn\'{e}es, Pipeline ETL, Gestion de Stock,
+Django REST Framework, Celery, Event Sourcing, Journal d'audit, LLM local, Ollama, Mistral.
 
 \cleardoublepage
 
 % ── List of Figures ──────────────────────────────────────────
-\listoffigures
+\cleardoublepage
+\thispagestyle{plain}
+\phantomsection
 \addcontentsline{toc}{chapter}{List of Figures}
+\markboth{List of Figures}{List of Figures}
+\frontmattertitle{List of Figures}
+\makeatletter
+\@starttoc{lof}
+\makeatother
 \cleardoublepage
 
 % ── List of Tables ───────────────────────────────────────────
-\listoftables
+\cleardoublepage
+\thispagestyle{plain}
+\phantomsection
 \addcontentsline{toc}{chapter}{List of Tables}
+\markboth{List of Tables}{List of Tables}
+\frontmattertitle{List of Tables}
+\makeatletter
+\@starttoc{lot}
+\makeatother
 \cleardoublepage
 
 % ── List of Abbreviations ────────────────────────────────────
-\chapter*{List of Abbreviations}
+\cleardoublepage
+\thispagestyle{plain}
+\phantomsection
 \addcontentsline{toc}{chapter}{List of Abbreviations}
+\markboth{List of Abbreviations}{List of Abbreviations}
+\frontmattertitle{List of Abbreviations}
 
 \begin{longtable}{@{}L{3.5cm} L{10cm}@{}}
 \toprule
@@ -361,7 +455,7 @@ CORS    & Cross-Origin Resource Sharing \\
 CRUD    & Create, Read, Update, Delete \\
 DRF     & Django REST Framework \\
 ETL     & Extract, Transform, Load \\
-FMPDF   & Facult\'{e} de M\'{e}decine, Pharmacie et M\'{e}decine Dentaire de F\`{e}s \\
+FMPDF           & Facult\'{e} de M\'{e}decine, Pharmacie et M\'{e}decine Dentaire de F\`{e}s \\
 HTTP    & Hypertext Transfer Protocol \\
 JSON    & JavaScript Object Notation \\
 JWT     & JSON Web Token \\
@@ -390,9 +484,12 @@ URL     & Uniform Resource Locator \\
 \cleardoublepage
 
 % ── General Introduction ─────────────────────────────────────
-\chapter*{General Introduction}
+\cleardoublepage
+\thispagestyle{plain}
+\phantomsection
 \addcontentsline{toc}{chapter}{General Introduction}
 \markboth{General Introduction}{General Introduction}
+\frontmattertitle{General Introduction}
 
 Public institutions such as the \textbf{Faculty of Medicine, Pharmacy, and Dental Medicine
 of F\`{e}s (FMPDF)} generate continuous flows of procurement, stock, and logistics data that
@@ -425,14 +522,12 @@ records with no automated analytics, as illustrated in Figure~\ref{fig:magasin-f
   \vspace{0.3cm}
   \includegraphics[width=0.85\textwidth]{magasin_flowchart.png}
   \vspace{0.3cm}
-  \caption{Operational workflow of the FMPDF warehouse service
-  (\textit{Magasin}) --- resource flows between internal and external
-  actors (source: FMPDF)}
+  \caption{Operational workflow of the FMPDF warehouse service}
   \label{fig:magasin-flow}
 \end{figure}
 
 This end-of-studies project responds directly to these four operational limitations by designing
-and implementing \textbf{FMPDF}, a full-stack data engineering platform that digitizes and
+and implementing \textbf{GestStock FMP}, a full-stack data engineering platform that digitizes and
 automates the complete warehouse lifecycle across all four phases. For \textit{Entr\'{e}es},
 the platform introduces an automated ETL pipeline that ingests procurement documents in PDF and
 Excel formats, extracts their content using rule-based parsers, and commits approved items to a
@@ -505,61 +600,69 @@ and perspectives for future evolution.
 \input{chapters/chapter2}
 \input{chapters/chapter3_new}
 \input{chapters/chapter4_new}
-% \input{chapters/chapter5}  % chapter5 merge (chapter5_part1 + chapter5_part2) to follow
+\input{chapters/chapter5}
 
 % ── General Conclusion ───────────────────────────────────────
-\chapter*{General Conclusion}
+\cleardoublepage
+\thispagestyle{plain}
+\phantomsection
 \addcontentsline{toc}{chapter}{General Conclusion}
 \markboth{General Conclusion}{General Conclusion}
+\frontmattertitle{General Conclusion}
 
 This project delivered a complete, production-ready data engineering platform for institutional
-warehouse management. Starting from a fully paper-based process with no digital traceability,
-the FMPDF platform introduces a structured ETL pipeline, immutable event ledger, asynchronous
-distributed processing, role-based access control, and automated PDF reporting.
+warehouse management. The GestStock FMP platform replaces a fully paper-based process --- with no
+digital traceability --- with a structured ETL pipeline, an immutable event ledger, asynchronous
+distributed processing, role-based access control, and automated PDF reporting, all deployed as a
+single reproducible Docker Compose stack.
 
-The platform's most technically significant contribution is the \textbf{multi-stage import
-pipeline}: procurement documents in PDF and Excel format are ingested, parsed by deterministic
-rule-based extractors, quarantined in a staging zone for human review, and committed to the catalog
-only after gestionnaire validation. This design deliberately avoids full automation in favor of
-\textit{human-in-the-loop} validation, which is appropriate for institutional data where
-misclassified items carry real operational consequences.
+The platform's most technically significant contribution is its \textbf{multi-stage import
+pipeline}. Procurement documents in PDF and Excel format are ingested, parsed by deterministic
+rule-based extractors, quarantined in a staging zone for human review, and committed to the
+production catalog only after gestionnaire validation. By deliberately choosing
+\textit{human-in-the-loop} validation over full automation, the design acknowledges that
+misclassified items carry real operational consequences in an institutional context.
 
-A second key contribution is the \textbf{AI conversational assistant proof-of-concept}: a
-lightweight natural language interface that allows gestionnaires to query live warehouse data
-using a locally hosted LLM (Ollama + Mistral 7B), with no data leaving the institution's
-infrastructure. This demonstrates a viable path toward semantic access to pipeline outputs.
+A second contribution is the \textbf{AI conversational assistant}: a lightweight natural-language
+interface backed by a locally hosted LLM (Ollama + Mistral 7B) that allows gestionnaires to
+query live warehouse data through an OpenAI-compatible tool-calling loop, with 11 registered
+functions covering stock, demands, discharges, returns, and alerts --- all without data leaving
+the institution's infrastructure.
 
 \subsection*{Technical Achievements}
 \begin{itemize}
   \item Full-stack platform: Django REST Framework + React 18 + PostgreSQL 15 + Redis + Celery
-  \item Six-step ETL pipeline with staging, validation, and audit trail
-  \item Immutable stock movement ledger (event sourcing pattern)
+  \item Six-step ETL pipeline with staging, human validation, and append-only audit trail
+  \item Immutable stock movement ledger implementing the event sourcing pattern
   \item Asynchronous distributed processing across three named Celery queues
   \item Role-based access control for four distinct actor profiles
   \item Automated d\'{e}charge generation (reportlab + openpyxl)
-  \item AI conversational assistant POC (Ollama + Mistral 7B, local inference)
+  \item AI conversational assistant (Ollama + Mistral 7B, 11 tool functions, local inference)
   \item Fully containerized deployment via Docker Compose
 \end{itemize}
 
 \subsection*{Limitations and Future Work}
-The current system uses deterministic regex-based extraction. Future versions should incorporate
-NLP-based entity extraction for more robust procurement document parsing. The AI assistant POC
-is limited to a small set of intent patterns; a full implementation would benefit from a
-vector-search RAG pipeline. Longer-term perspectives include a data warehouse layer, BI dashboards,
-predictive stock forecasting, and Apache Kafka for real-time event streaming.
+The regex-based extractor handles well-structured documents reliably but struggles with
+scanned PDFs and non-standard layouts; incorporating an NLP-based entity extraction model
+would broaden coverage. The conversational assistant is stateless across sessions and
+constrained to its 11 tool functions; future work would add session persistence and a
+vector-search RAG pipeline over procurement archives. Longer-term perspectives include an
+OLAP data warehouse layer, BI dashboards, predictive stock forecasting, and Apache Kafka for
+real-time event streaming.
 
-This project demonstrated that a well-architected data engineering platform can transform a
-fragmented paper-based institutional workflow into a reliable, traceable, and automated system ---
-while remaining grounded in the practical constraints of a public institution's deployment
-environment.
-
-\cleardoublepage
-
-% ── Glossary (add \newglossaryentry / \newacronym in preamble) ─
-\printglossaries
+This project demonstrated that a thoughtfully architected data engineering platform can
+transform a fragmented, paper-based institutional workflow into a reliable, traceable, and
+automated system --- while remaining grounded in the practical constraints of a public
+institution's deployment environment.
 
 % ── Bibliography ─────────────────────────────────────────────
-\printbibliography[heading=bibintoc, title={Bibliography}]
+\cleardoublepage
+\thispagestyle{plain}
+\phantomsection
+\addcontentsline{toc}{chapter}{Bibliography}
+\markboth{Bibliography}{Bibliography}
+\frontmattertitle{Bibliography}
+\printbibliography[heading=none]
 \cleardoublepage
 
 % ── Annexes ──────────────────────────────────────────────────
@@ -647,21 +750,21 @@ volumes:
 \chapter{API Endpoint Reference}
 \label{annex:api}
 
-\begin{longtable}{@{}L{4cm} L{2cm} L{4cm} L{4cm}@{}}
-\toprule
+\begin{longtable}{|L{5cm}|L{2.2cm}|L{3.8cm}|L{3.5cm}|}
+\hline
+\rowcolor{uemfblue!15}
 \textbf{Endpoint} & \textbf{Method} & \textbf{Permission} & \textbf{Description} \\
-\midrule
+\hline
 \endhead
-\textit{/api/users/login/}         & POST   & Public             & Obtain JWT tokens \\
-\textit{/api/users/me/}            & GET    & Authenticated      & Current user profile \\
-\textit{/api/resources/stocks/}    & GET    & Gestionnaire/Admin & Stock levels list \\
-\textit{/api/procurement/marches/} & GET,POST & Gest/Financi\`{e}re & March\'{e}s management \\
-\textit{/api/procurement/imports/} & POST   & Financi\`{e}re/Gest & Upload document \\
-\textit{/api/requests/demandes/}   & GET,POST & Authenticated    & Demand workflow \\
-\textit{/api/decharge/decharges/}  & GET,POST & Gestionnaire     & D\'{e}charge management \\
-\textit{/api/chat/query/}          & POST   & Authenticated      & AI assistant query \\
-\textit{/api/reporting/dashboard/} & GET    & Gestionnaire/Admin & KPI dashboard \\
-\bottomrule
+\path{/api/users/login/}         & POST      & Public              & Obtain JWT tokens \\ \hline
+\path{/api/users/me/}            & GET       & Authenticated       & Current user profile \\ \hline
+\path{/api/resources/stocks/}    & GET       & Gestionnaire/Admin  & Stock levels list \\ \hline
+\path{/api/procurement/marches/} & GET, POST & Gest/Financi\`{e}re & March\'{e}s management \\ \hline
+\path{/api/procurement/imports/} & POST      & Financi\`{e}re/Gest & Upload procurement document \\ \hline
+\path{/api/requests/demandes/}   & GET, POST & Authenticated       & Demand workflow \\ \hline
+\path{/api/decharge/decharges/}  & GET, POST & Gestionnaire        & D\'{e}charge management \\ \hline
+\path{/api/chat/query/}          & POST      & Authenticated       & AI assistant query \\ \hline
+\path{/api/reporting/dashboard/} & GET       & Gestionnaire/Admin  & KPI dashboard \\ \hline
 \caption{Key API endpoints}
 \end{longtable}
 
@@ -669,30 +772,34 @@ volumes:
 \chapter{Database Entity Summary}
 \label{annex:db}
 
-\begin{longtable}{@{}L{3.5cm} L{2.5cm} L{7.5cm}@{}}
-\toprule
+\begin{longtable}{|L{3.5cm}|L{2.5cm}|L{9cm}|}
+\hline
+\rowcolor{uemfblue!15}
 \textbf{Model} & \textbf{App} & \textbf{Purpose} \\
-\midrule
+\hline
 \endhead
-Utilisateur       & users       & Custom auth user with RBAC \\
-Role              & users       & Four application roles \\
-Service           & users       & Organizational department unit \\
-Ressource         & resources   & Catalog item definition \\
-Stock             & resources   & Aggregate quantity ledger (consumables) \\
-InstanceRessource & resources   & Per-unit asset tracking \\
-MouvementStock    & resources   & Immutable movement ledger \\
-MarcheBC          & procurement & Procurement contract / purchase order \\
-ImportExcelBC     & procurement & Import session tracker \\
-StagingItem       & procurement & Quarantine row for extracted data \\
-LotArticle        & procurement & Committed procurement line \\
-Demande           & requests    & Service resource demand \\
-Decharge          & decharge    & Delivery receipt document \\
-SignatureDecharge  & decharge   & Physical signature record \\
-RetourMateriel    & returns     & Material return processing \\
-JournalAudit      & alerts      & Append-only audit trail \\
-Notification      & alerts      & In-app notification \\
-\bottomrule
+Utilisateur        & users       & Custom user with role-based access control \\ \hline
+Role               & users       & Four application roles (Admin, Gestionnaire, Chef, Financière) \\ \hline
+Service            & users       & Organizational department unit \\ \hline
+Ressource          & resources   & Catalog item definition (consumable or inventory asset) \\ \hline
+Stock              & resources   & Aggregate quantity ledger for consumables \\ \hline
+InstanceRessource  & resources   & Per-unit asset tracking with serial number \\ \hline
+MouvementStock     & resources   & Immutable stock movement ledger (event sourcing) \\ \hline
+MarcheBC           & procurement & Procurement contract, purchase order, or donation \\ \hline
+MarcheEtape        & procurement & Ordered workflow step within a procurement contract \\ \hline
+ImportExcelBC      & procurement & Import session tracker (one per uploaded document) \\ \hline
+StagingItem        & procurement & Quarantine row for extracted, unvalidated article data \\ \hline
+LotArticle         & procurement & Committed procurement line after warehouse validation \\ \hline
+Demande            & requests    & Service resource demand with urgency and justification \\ \hline
+LigneDemande       & requests    & Individual article line within a demand \\ \hline
+Decharge           & decharge    & Delivery receipt document (PDF generated) \\ \hline
+SignatureDecharge   & decharge    & Physical signature record closing the delivery cycle \\ \hline
+RetourMateriel     & returns     & Material return with inspection decision \\ \hline
+JournalAudit       & alerts      & Append-only audit trail entry \\ \hline
+Notification       & alerts      & In-app notification dispatched to relevant actor \\ \hline
 \caption{Core database models by application}
 \end{longtable}
+
+\input{appendix}
 
 \end{document}

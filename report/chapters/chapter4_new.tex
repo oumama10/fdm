@@ -1,283 +1,16 @@
-% ============================================================
+﻿% ============================================================
 %  CHAPTER 4 — Implementation
 % ============================================================
 \chapter{Implementation}
 \label{chap:implementation}
 
 \begin{infobox}[Chapter Overview]
-This chapter covers the concrete technical implementation of the FMPDF platform. It details
+This chapter covers the concrete technical implementation of the GestStock FMP platform. It details
 the modular backend architecture, the import pipeline from document upload to catalog commit,
 asynchronous distributed processing, the stock event engine, audit and monitoring, and the
 complete business workflows covering procurement, resource distribution, returns, alerts, and
 reporting.
 \end{infobox}
-
-% ─────────────────────────────────────────────────────────────
-\section{Development Methodology}
-\label{sec:dev-methodology}
-% ─────────────────────────────────────────────────────────────
-
-\subsection{Scrum Framework}
-
-The project was developed using the \textbf{Scrum} agile
-framework~\cite{schwaber2020scrum}, organized into six
-sprints covering the period from February to July 2026.
-Scrum was chosen for its ability to accommodate evolving
-requirements and its emphasis on incremental delivery and
-continuous feedback. Each sprint began with a planning
-session to select and refine backlog items, and ended
-with a review of the delivered increment.
-Figure~\ref{fig:gantt} illustrates the full sprint
-timeline across the development period.
-
-\subsection{Sprint Timeline}
-
-\begin{figure}[H]
-\centering
-\vspace{0.3cm}
-\setlength{\extrarowheight}{4pt}
-\setlength{\tabcolsep}{6pt}
-\small
-\begin{center}
-\begin{tabular}{|l|c|c|c|c|c|c|}
-\hline
-\rowcolor{uemfblue!15}
-\textbf{Sprint} &
-\textbf{Feb} &
-\textbf{Mar} &
-\textbf{Apr} &
-\textbf{May} &
-\textbf{Jun} &
-\textbf{Jul} \\
-\hline
-
-S1: Context \& Infrastructure &
-\cellcolor{uemfblue} & & & & & \\
-\hline
-
-S2: Procurement \& Pipeline & &
-\cellcolor{uemfblue} & & & & \\
-\hline
-
-S3: Catalog \& Stock Engine & &
-\cellcolor{uemfblue} &
-\cellcolor{uemfblue} & & & \\
-\hline
-
-S4: Demand \& Discharge & & &
-\cellcolor{uemfblue} &
-\cellcolor{uemfblue} & & \\
-\hline
-
-S5: Notifications \& Audit & & & &
-\cellcolor{uemfblue} & & \\
-\hline
-
-S6: Reporting, AI POC \& Deployment & & & & &
-\cellcolor{uemfteal!70} &
-\cellcolor{uemfteal!70} \\
-\hline
-
-\end{tabular}
-\end{center}
-
-\vspace{0.4cm}
-\noindent\hspace{2cm}
-\begin{tabular}{@{}llll@{}}
-\cellcolor{uemfblue}\hspace{0.8cm} &
-\hspace{0.2cm}\textbf{Completed sprint} &
-\hspace{1cm}
-\cellcolor{uemfteal!70}\hspace{0.8cm} &
-\hspace{0.2cm}\textbf{In progress}
-\end{tabular}
-
-\vspace{0.3cm}
-\caption{Scrum sprint Gantt chart (February -- July 2026)}
-\label{fig:gantt}
-\end{figure}
-
-\textbf{Sprint 1 (February 2026) ---}
-\textit{Context analysis, infrastructure setup, authentication, and RBAC.}
-
-Context analysis was conducted first --- the FMPDF warehouse workflow was studied across its
-four phases and requirements were formalized into a product backlog --- then the technical
-backbone was built: six Docker containers configured with a shared bridge network and named
-volumes. JWT authentication was implemented with httpOnly refresh token cookies and the four
-RBAC roles were enforced through custom DRF permission classes. This sprint delivered a fully
-containerized, authenticated, and role-secured platform skeleton.
-
-\medskip
-\textbf{Sprint 2 (March 2026) ---}
-\textit{Procurement models and import pipeline (extraction + staging).}
-
-The procurement domain models were designed (MarcheBC, MarcheEtape, ImportExcelBC, StagingItem, and LotArticle)
-covering the three procurement types. \textbf{MarcheEtape} auto-creates 10 ordered workflow steps on each
-MarcheBC creation, tracking the procurement process from contract signature to payment.
-The ETL import pipeline was built with asynchronous PDF/Excel extraction via the Celery \textit{ocr} queue.
-The deterministic rule-based \textbf{Extractor} parser was implemented to map raw extraction output to structured
-article lines, with a staging zone quarantine isolating extracted data pending warehouse manager
-validation. This sprint delivered a working import pipeline from document upload to populated
-\textbf{StagingItem} records awaiting human review.
-
-\medskip
-\textbf{Sprint 3 (March--April 2026) ---}
-\textit{Resource catalog, stock engine, and inventory instance management.}
-
-The three-level resource taxonomy (TypeArticle $\rightarrow$ Category $\rightarrow$
-Sous-category $\rightarrow$ Ressource) was implemented with soft-delete support,
-enforcing the consumable/bien\_inventaire split at both application and database layers. The
-\textbf{MouvementStock} immutable event ledger was built as the single source of truth for all
-stock changes, with \textbf{InstanceRessource} records carrying auto-generated
-\textit{INV-YYYY-XXXX} serial numbers for inventory assets. This sprint delivered a complete,
-type-safe resource catalog with a fully operational stock and inventory engine.
-
-\medskip
-\textbf{Sprint 4 (April--May 2026) ---}
-\textit{Demand workflow, discharge generation, and signature.}
-
-The demand workflow was implemented end-to-end: \textbf{Request} and \textbf{LigneDemande}
-models with race-condition-safe DEM-YYYY-XXXX numbering via \textit{select\_for\_update()},
-warehouse manager validation, and a Celery \textit{pdf} task generating institutional
-discharge PDFs via \textit{reportlab}. At demand validation, \textit{quantite\_disponible}
-is decremented immediately and \textbf{InstanceRessource} statut is set to \textit{en\_service}
-(Option~A: stock committed at validation, not at signature). A \textit{post\_save} signal on
-\textbf{SignatureDecharge} then releases the \textit{quantite\_reservee} reservation and
-notifies the department head when the physical signature is recorded. This sprint delivered a
-fully operational demand-to-delivery workflow with automated PDF generation and signal-driven
-delivery confirmation.
-
-\medskip
-\textbf{Sprint 5 (May 2026) ---}
-\textit{Notifications, audit trail, returns, and deadline alerts.}
-
-The in-app notification system was built with a deduplication guard covering all domain
-events, the \textbf{AuditMiddleware} was implemented for non-blocking append-only audit
-logging with full user attribution, and the \textbf{RetourMateriel} workflow was added for
-material returns. Celery Beat periodic tasks were configured for automated stock alert checks
-and procurement deadline monitoring with three severity levels (info, warning, critique). This
-sprint delivered a fully traceable and auditable platform with automated real-time alerting.
-
-\medskip
-\textbf{Sprint 6 (June--July 2026) ---}
-\textit{Reporting, dashboard, AI assistant POC, testing, and deployment hardening.}
-
-The first part of this sprint delivered the analytics layer and the project's primary AI
-contribution: read-only aggregation endpoints were built for dashboard KPIs, stock snapshots,
-and procurement reports, consumed by a React dashboard with Recharts visualizations, and the
-AI conversational assistant proof-of-concept was implemented as a \textbf{chat} Django
-application with an intent parser and Ollama + Mistral 7B running entirely on-premises. The
-second part of the sprint, currently in progress, covers comprehensive testing (API tests,
-pipeline integration tests, frontend validation) and deployment hardening (composite database
-indexes and ORM query optimization). This sprint will deliver a complete, tested, and
-production-ready platform by end of July 2026.
-
-\subsection{Development and Collaboration Tools}
-
-\vspace{0.3cm}
-\noindent\textbf{\large Development Tools}
-\vspace{0.2cm}
-\hrule
-\vspace{0.3cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/Django_REST_Framework.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Django + DRF} --- Backend framework and REST API layer. Used to build all ViewSets, serializers, signals, and the ETL pipeline orchestration.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/React.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{React + Vite} --- Frontend SPA framework. Used to build all role-based pages, the staging classification interface, and the dashboard visualizations.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/PostgreSQL.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{PostgreSQL} --- Primary relational database. Hosts all 32 models across 8 applications with composite indexes for high-traffic queries.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/Redis.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Celery + Redis} --- Asynchronous distributed task processing. Used for PDF extraction, discharge generation, and notification dispatch across three named queues.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/Docker.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Docker + Docker Compose} --- Containerization and deployment. Six-container orchestration with shared volumes for the full development and production environment.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm, width=1.5cm, keepaspectratio]{figures/Ollama.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Ollama + Mistral} --- Local LLM inference engine. Used for the AI conversational assistant POC, running Mistral 7B entirely on-premises.
-\end{minipage}
-
-\vspace{0.5cm}
-\noindent\textbf{\large Collaboration Tools}
-\vspace{0.2cm}
-\hrule
-\vspace{0.3cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/github.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Git + GitHub} --- Version control, repository hosting, and sprint backlog management via GitHub Projects. Used for feature branches, pull requests, and tracking progress across all six Scrum sprints.
-\end{minipage}
-
-\par\vspace{0.4cm}
-
-\noindent
-\begin{minipage}[c]{2cm}
-  \centering
-  \includegraphics[height=1cm]{figures/vs_code.png}
-\end{minipage}%
-\hspace{0.3cm}
-\begin{minipage}[c]{0.78\textwidth}
-  \textbf{Visual Studio Code} --- Primary IDE throughout the project, used with GitHub Copilot Chat for AI-assisted development and scaffolding.
-\end{minipage}
-
-\vspace{0.4cm}
 
 % ─────────────────────────────────────────────────────────────
 \section{Backend Architecture}
@@ -295,6 +28,7 @@ application is responsible for a single bounded domain:
 \label{tab:django-apps}
 \begin{tabular}{|L{3cm}|L{9.5cm}|}
 \hline
+\rowcolor{uemfblue!15}
 \textbf{Application} & \textbf{Responsibility} \\
 \hline
 \textit{users}        & Authentication, RBAC, organizational hierarchy (\'{E}tablissement $\rightarrow$ Building $\rightarrow$ Service), supplier management \\
@@ -323,10 +57,11 @@ The API is built on \textbf{Django REST Framework (DRF)}~\cite{drfdocs2024} usin
 auto-generates standard CRUD endpoints. The \textit{decharge} app additionally uses
 a \textit{NestedDefaultRouter} (\textit{drf-nested-routers}) to nest the signature
 sub-resource under its parent discharge at
-\textit{/api/decharge/decharges/\{id\}/signature/}, enforcing the constraint that a
+\path|/api/decharge/decharges/{id}/signature/|, enforcing the constraint that a
 signature cannot exist independently. Domain-specific operations beyond CRUD are
-handled by \textit{@action} decorators --- for example, \textit{valider} triggers
-stock decrement and PDF generation in one atomic step, while
+handled by \textit{@action} decorators --- for example, \textit{valider}
+atomically decrements stock within a single database transaction and
+dispatches PDF generation as an asynchronous background task, while
 \textit{signature/confirmer} fires the delivery signal chain.
 
 Key architectural decisions:
@@ -340,11 +75,11 @@ Key architectural decisions:
     \textit{quantiteDisponible} automatically --- transparent to both sides.
   \item \textbf{API documentation}: \textit{drf-spectacular} auto-generates an
     OpenAPI~3 schema with an interactive Swagger UI at
-    \textit{/api/schema/swagger-ui/} and ReDoc at \textit{/api/schema/redoc/},
+    \texttt{/api/schema/swagger-ui/} and ReDoc at \texttt{/api/schema/redoc/},
     requiring no manual maintenance.
   \item \textbf{Query-parameter filtering}: List endpoints expose server-side
     filters via \textit{get\_queryset()} overrides. For example,
-    \textit{GET /api/alerts/alertes/?acquitte=false\&niveau\_alerte=critique}
+    \nolinkurl{GET /api/alerts/alertes/?acquitte=false&niveau_alerte=critique}
     returns only unacknowledged critical alerts, avoiding full-dataset
     transfers to the client.
 \end{itemize}
@@ -404,6 +139,15 @@ The Financial Service (or Warehouse Manager) uploads a PDF or Excel file via the
 #   execution (.run(retry_enabled=False)) so the upload
 #   endpoint remains functional
 \end{lstlisting}
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_import_upload.png}
+  \vspace{0.3cm}
+  \caption{Procurement document upload interface}
+  \label{fig:screenshot-import-upload}
+\end{figure}
 
 \subsection{Step 2 --- Asynchronous Extraction (Celery queue: \textit{ocr})}
 
@@ -484,7 +228,7 @@ Each \textit{StagingItem} holds:
 \subsection{Step 3.5 --- Transfer to Warehouse Manager}
 
 Before sending the import, the Financial Service (or the Warehouse Manager) can correct the
-extracted header via \textit{PATCH /api/procurement/import/\{id\}/}. The editable
+extracted header via \texttt{PATCH /api/procurement/import/\{id\}/}. The editable
 \textit{ImportExcelBC} header fields are: \textit{titre\_fichier}, \textit{reference\_document},
 \textit{fournisseur\_denomination}, \textit{fournisseur\_telephone}, \textit{fournisseur\_email},
 \textit{fournisseur\_adresse}, \textit{delai\_execution}, and \textit{observations}. In addition,
@@ -495,28 +239,49 @@ three \textit{MarcheBC} fields are exposed through the same endpoint: \textit{da
 Once the header is correct, the Financial Service sends the import to the Warehouse Manager:
 
 \begin{itemize}
-  \item \textit{POST /api/procurement/import/\{id\}/envoyer-warehouse manager/}
+  \item \texttt{POST /api/procurement/import/\{id\}/envoyer-gestionnaire/}
   \item Effect: \textit{statut\_import $\rightarrow$ en\_revision}
   \item A \textit{IMPORT\_STAGING} notification is sent to every active warehouse manager user
 \end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_marche_detail.png}
+  \vspace{0.3cm}
+  \caption{Contract detail page}
+  \label{fig:screenshot-marche-detail}
+\end{figure}
 
 \subsection{Step 4 --- Warehouse Manager Classification}
 
 The warehouse manager opens the \textit{MarcheDetailPage} and classifies each staging row using the
 inline \textit{StagingClassificationTable} component. Each row is edited in place and saved
-individually via \textit{PATCH /api/procurement/staging/\{id\}/}. The fields sent per row are:
+individually via \texttt{PATCH /api/procurement/staging/\{id\}/}. The fields sent per row are:
 
 \begin{itemize}
   \item \textit{designation\_normalisee} --- the warehouse manager can correct the normalized label
   \item \textit{quantite} --- editable quantity
   \item \textit{type\_detecte} --- selected from \{\textit{consommable}, \textit{bien\_inventaire}\};
     pre-filled by \textit{suggest\_type()} but can be overridden
+  \item \textit{id\_type\_suggeree} --- selected via the first cascading dropdown
+    (resource type within the \textit{type\_detecte} category); resets when
+    \textit{type\_detecte} changes
   \item \textit{id\_categorie\_suggeree} --- selected via the second cascading dropdown
-    (category); resets when \textit{type\_detecte} changes
+    (category); resets when \textit{id\_type\_suggeree} changes
   \item \textit{id\_sous\_categorie\_suggeree} --- selected via the third cascading dropdown;
     resets when the category changes
   \item \textit{seuil\_alerte} --- optional stock alert threshold
 \end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_staging_classification.png}
+  \vspace{0.3cm}
+  \caption{Staging classification table}
+  \label{fig:screenshot-staging}
+\end{figure}
 
 \noindent The fields \textit{designation\_brute}, \textit{id\_import}, and \textit{id\_staging}
 are read-only. Whenever any of the tracked classification fields (\textit{designation\_normalisee},
@@ -594,14 +359,17 @@ queues provide independent scalability:
 \centering
 \caption{Celery named queues and their task assignments}
 \label{tab:queues}
-\begin{tabular}{@{}L{2.5cm} L{10cm}@{}}
-\toprule
+\begin{tabular}{|L{2.5cm}|L{10cm}|}
+\hline
+\rowcolor{uemfblue!15}
 \textbf{Queue} & \textbf{Tasks handled} \\
-\midrule
+\hline
 \textit{ocr}    & PDF extraction (\textit{pdfplumber}), Excel extraction (\textit{openpyxl}), Extractor parsing \\
+\hline
 \textit{pdf}    & Discharge PDF generation (\textit{reportlab}) only \\
+\hline
 \textit{alerts} & Stock alert checks, deadline alert generation, bulk notification dispatch \\
-\bottomrule
+\hline
 \end{tabular}
 \end{table}
 
@@ -623,20 +391,22 @@ Tasks are configured with:
 \centering
 \caption{Celery Beat periodic tasks}
 \label{tab:periodic}
-\begin{tabular}{@{}L{4.5cm} L{3cm} L{5.5cm}@{}}
-\toprule
+\begin{tabular}{|L{4.5cm}|L{3cm}|L{5.5cm}|}
+\hline
+\rowcolor{uemfblue!15}
 \textbf{Task} & \textbf{Schedule} & \textbf{Action} \\
-\midrule
+\hline
 Deadline alert check  & Daily at 08:00 & Checks \textit{MarcheBC.date\_livraison\_prevue} proximity; creates \textit{AlerteDelai} with niveau: info / warning / critique \\
-\bottomrule
+\hline
 \end{tabular}
 \end{table}
 
 \begin{infobox}[Stock Threshold Alerts]
-Stock threshold alerts are triggered reactively via the \textbf{\textit{Stock.est\_en\_alerte}}
-property when stock data is queried, rather than through a dedicated periodic task. When
-\textit{quantite\_disponible <= seuil\_alerte}, the property returns \textit{True} and the
-API response flags the resource as in alert state, which drives the frontend indicator.
+Stock threshold alerts are triggered reactively at stock decrement time, not through a
+dedicated periodic task. When \textit{quantite\_disponible <= seuil\_alerte},
+\textit{\_notify\_gestionnaires\_for\_stock()} dispatches an \textit{ALERTE\_STOCK}
+notification immediately. The \textit{Stock.est\_en\_alerte} property additionally flags
+the resource in every API response, driving the frontend low-stock indicator.
 \end{infobox}
 
 % ─────────────────────────────────────────────────────────────
@@ -662,22 +432,36 @@ This design provides:
     per document type.
 \end{itemize}
 
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_stock_page.png}
+  \vspace{0.3cm}
+  \caption{Full stock list with alert indicators per resource}
+  \label{fig:screenshot-stock-page}
+\end{figure}
+
 \subsection{Movement Types}
 
 \begin{table}[H]
 \centering
 \caption{Stock movement types and their effects}
 \label{tab:movements}
-\begin{tabular}{@{}L{3cm} L{4cm} L{6.5cm}@{}}
-\toprule
+\begin{tabular}{|L{3cm}|L{4cm}|L{6.5cm}|}
+\hline
+\rowcolor{uemfblue!15}
 \textbf{Type} & \textbf{Trigger} & \textbf{Effect} \\
-\midrule
+\hline
 \textit{entree}    & Procurement reception (commit phase) & \textit{quantite\_disponible} += qty \\
+\hline
 \textit{sortie}    & Demand validation (\textit{valider})       & Two paths: \textit{decrement\_stock()} for consommables; inline \textit{create()} for biens inventaire. See note below. \\
-\textit{return}    & Return reception by warehouse manager      & \textit{quantite\_disponible} += qty (consumable); instance statut updated (bien inventaire) \\
+\hline
+\textit{retour}    & Return reception by warehouse manager      & \textit{quantite\_disponible} += qty (consumable); instance statut updated (bien inventaire) \\
+\hline
 \textit{transfert} & Instance reassignment between services & Instance \textit{id\_service\_actuel} updated \\
-\textit{rebut}     & Decommissioning (\textit{decommissioning})   & Instance \textit{statut $\rightarrow$ debarras} \\
-\bottomrule
+\hline
+\textit{rebut}     & Decommissioning (\textit{debarras} decision) & Instance \textit{statut $\rightarrow$ debarras} \\
+\hline
 \end{tabular}
 \end{table}
 
@@ -737,7 +521,7 @@ The \textit{JournalAudit} model records every write operation on the platform:
 
 \begin{itemize}
   \item \textbf{type\_action}: HTTP method + endpoint path (for example,
-    \textit{POST /api/requests/requests/})
+    \texttt{POST /api/requests/requests/})
   \item \textbf{objet}: Polymorphic FK to the modified entity (via \textit{GenericForeignKey})
   \item \textbf{ancienne\_valeur / nouvelle\_valeur}: JSONField diffs of the entity state
   \item \textbf{id\_utilisateur}: The authenticated user who triggered the action
@@ -761,10 +545,12 @@ In-app notifications are created via a \textit{create\_notification()} factory f
 
 \begin{lstlisting}[language=Python, caption={Notification deduplication guard}]
 def create_notification(destinataire, type, message, **kwargs):
-    window = timedelta(minutes=5)  # 24h for ALERTE_STOCK
+    window = timedelta(minutes=5)  # 24h for ALERTE_STOCK (see note below)
     recent = Notification.objects.filter(
         destinataire=destinataire,
         type=type,
+        content_type=kwargs.get("content_type"),
+        objet_id=kwargs.get("objet_id"),
         created_at__gte=timezone.now() - window
     ).exists()
     if not recent:
@@ -774,32 +560,57 @@ def create_notification(destinataire, type, message, **kwargs):
         )
 \end{lstlisting}
 
-Table~\ref{tab:notif-types} lists the main notification event types.
+The listing above is simplified for readability. The actual implementation
+selects the deduplication window based on the notification type --- 5 minutes
+by default, extended to 24 hours for \textit{ALERTE\_STOCK} --- and keys the
+guard on the full tuple \textit{(destinataire, type, content\_type, objet\_id)},
+as detailed in Section~\ref{subsec:notif-dedup}.
+
 
 \begin{table}[H]
 \centering
 \caption{Main notification event types}
 \label{tab:notif-types}
-\begin{tabular}{@{}L{4.5cm} L{3cm} L{5.5cm}@{}}
-\toprule
+\begin{tabular}{|L{4.5cm}|L{3cm}|L{5.5cm}|}
+\hline
+\rowcolor{uemfblue!15}
 \textbf{Type} & \textbf{Recipient} & \textbf{Trigger} \\
-\midrule
+\hline
 \textit{DEMANDE\_SOUMISE}    & Warehouse Manager                          & Chef submits a demand \\
+\hline
 \textit{DEMANDE\_VALIDEE}   & Department Head                       & Warehouse Manager validates a demand \\
+\hline
 \textit{DEMANDE\_REJETEE}   & Department Head                       & Warehouse Manager rejects a demand \\
+\hline
 \textit{DECHARGE\_GENEREE}  & Department Head                       & Warehouse Manager generates a discharge \\
+\hline
 \textit{DECHARGE\_SIGNEE}   & Department Head                       & Warehouse Manager records physical signature \\
+\hline
 \textit{RETOUR\_ENREGISTRE} & All warehouse managers                     & Chef or warehouse manager records a return \\
+\hline
 \textit{RETOUR\_TRAITE}     & Department Head (or all warehouse managers) & Warehouse Manager issues return decision \\
+\hline
 \textit{ALERTE\_STOCK}      & All warehouse managers                     & Stock level falls below \textit{seuil\_alerte} \\
+\hline
 \textit{ALERTE\_DELAI}      & Warehouse Managers, Financial Service & Public Contract approaching or exceeding delivery deadline \\
+\hline
 \textit{IMPORT\_STAGING}    & All warehouse managers                     & Financial Service sends import for review \\
-\bottomrule
+\hline
 \end{tabular}
 \end{table}
 
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_notification_panel.png}
+  \vspace{0.3cm}
+  \caption{In-app notification panel}
+  \label{fig:screenshot-notif-panel}
+\end{figure}
+
+\newpage
 % ─────────────────────────────────────────────────────────────
-\section{PDF and Reporting Generation}
+\section{Discharge PDF Generation}
 \label{sec:pdf}
 % ─────────────────────────────────────────────────────────────
 
@@ -812,45 +623,60 @@ Discharge PDFs are generated by a Celery \textit{pdf} queue task using
   \item \textbf{Institutional header}: Renders \textit{decharge\_header.png} as a full-width
     image (18\,cm $\times$ 3\,cm). Falls back to \textit{decharge/logo\_center.png}; silently
     omitted if neither file exists.
-  \item \textbf{Title block}: ``STOCK ET MAGASIN $\vert$ F\`{e}s, le DD/MM/YYYY'' row and a styled
-    ``D\'{E}CHARGE'' title.
+  \item \textbf{Title block}: A row displaying the discharge reference number
+    (\textit{N°: DCH-YYYY-XXXX}) and the date (\textit{F\`{e}s, le DD/MM/YYYY}), followed by a
+    styled title --- a category-specific label when the PDF covers a single resource category, or
+    ``D\'{E}CHARGE'' when multiple categories are present.
   \item \textbf{Articles table}: Column headers adapt to article type:
     \begin{itemize}
       \item Consumables: ARTICLE $\vert$ QUANTIT\'{E} $\vert$ AFFECTATION
-      \item Inventory assets: D\'{E}SIGNATION $\vert$ N\textdegree{} INV $\vert$ QTE $\vert$ AFFECTATION
+      \item Inventory assets: DESIGNATION DU MATERIEL $\vert$ N\textdegree{} INVENTAIRE $\vert$ QTE $\vert$ AFFECTATION
     \end{itemize}
-  \item \textbf{Signature footer}: ``SIGN\'{E} : CHEF DE SERVICE'' block.
+
+    For discharges containing both consumable and inventory asset lines, the platform generates
+    \textbf{two separate PDFs} rather than a single mixed table. The frontend first queries
+    \texttt{GET /api/decharge/decharges/\{id\}/types/} to determine whether the discharge is
+    mixed, then fetches \textit{GET .../pdf/?type=consommable} and
+    \textit{GET .../pdf/?type=bien\_inventaire} in parallel, triggering two browser downloads.
+    Each PDF contains only the lines of its corresponding type, correctly formatted with the
+    appropriate column layout. A single \textit{Decharge} record still exists per demand ---
+    the type-filtered PDFs are generated on demand at download time rather than stored separately.
+  \item \textbf{Signature footer}: ``SIGNE : CHEF DE SERVICE'' block, followed by the name of
+    the department head.
   \item \textbf{Storage}: PDF bytes saved to \textit{Decharge.fichier\_pdf} (in the
     \textit{media\_data} Docker volume).
 \end{enumerate}
 
-\subsection{Discharge State Machine}
-
 \begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  state/.style={draw, rectangle, rounded corners=6pt, fill=uemfblue!10,
-                minimum width=3.5cm, minimum height=0.9cm, font=\small\bfseries},
-  >=Latex, node distance=1.8cm
-]
-  \node[state] (gen)  {generee};
-  \node[state, right=2.5cm of gen]  (att)  {en\_attente\_signature};
-  \node[state, right=2.5cm of att]  (sign) {signee};
-  \node[state, right=2.5cm of sign] (livr) {livree};
-
-  \draw[->] (gen)  -- (att)  node[midway,above,font=\tiny] {PDF generated};
-  \draw[->] (att)  -- (sign) node[midway,above,font=\tiny] {warehouse manager confirms};
-  \draw[->] (sign) -- (livr) node[midway,above,font=\tiny] {date\_livraison set};
-\end{tikzpicture}
-\caption{Discharge status state machine}
-\label{fig:decharge-states}
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_discharge_pdf.png}
+  \vspace{0.3cm}
+  \caption{Generated discharge PDF}
+  \label{fig:screenshot-discharge-pdf}
 \end{figure}
 
-The \textit{en\_attente\_signature} state represents the period during which the warehouse manager
-has printed and physically handed the discharge document to the department head for
-handwritten signature. Once the chef has signed, the warehouse manager records this in the system
-via the \textit{confirmer} action (\textit{POST .../signature/confirmer/}), which sets
-\textit{SignatureDecharge.statut} to \textit{signe} and triggers a \textit{post\_save} signal.
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_decharges_mixed.png}
+  \vspace{0.3cm}
+  \caption{Mixed-type discharge PDF downloads}
+  \label{fig:screenshot-decharges-mixed}
+\end{figure}
+
+\subsection{Discharge State Machine}
+
+
+\textit{Decharge.statut} transitions directly from \textit{generee} to \textit{signee} ---
+there is no intermediate status value at this level. The period during which the warehouse manager
+has printed and physically handed the discharge to the department head for handwritten signature is
+instead tracked by a separate \textit{SignatureDecharge} record, created with
+\textit{statut=non\_signe} alongside the discharge. This is the value the frontend reads to
+display the \textit{Non sign\'{e}} status badge. Once the chef has signed, the warehouse manager
+records this in the system via the \textit{confirmer} action
+(\textit{POST .../signature/confirmer/}), which sets \textit{SignatureDecharge.statut} to
+\textit{signe} and triggers a \textit{post\_save} signal.
 
 The signal (\textit{on\_signature\_valide} in \textit{decharge/signals.py}) then:
 \begin{itemize}
@@ -864,22 +690,6 @@ Note: stock decrement (\textit{quantite\_disponible}), \textit{InstanceRessource
 update, and \textit{MouvementStock} creation all happen earlier, at demand validation time
 (\textit{valider()} in \textit{requests/views.py}). The \textit{confirmer} action additionally
 releases the \textit{quantite\_reservee} reservation on consommable lines.
-
-\subsection{Reporting Endpoints}
-
-Reporting data is provided by read-only aggregation endpoints that perform SQL-level aggregation
-without dedicated reporting models:
-
-\begin{itemize}
-  \item \textit{GET /api/reporting/dashboard/} --- KPI summary: total demands, stock alerts,
-    pending signatures, recent movements
-  \item \textit{GET /api/reporting/stock/instantane/} --- Point-in-time stock snapshot per
-    resource
-  \item \textit{GET /api/reporting/stock/periodique/} --- Stock evolution over a date range
-  \item \textit{GET /api/reporting/bilan\_annuel/} --- Annual procurement and consumption bilan
-  \item \textit{GET /api/reporting/statistiques\_achats/} --- Purchase statistics by type,
-    supplier, and period
-\end{itemize}
 
 % ─────────────────────────────────────────────────────────────
 \section{Demand and Discharge Workflow}
@@ -901,10 +711,21 @@ material request to physical delivery and signature confirmation.
 \subsection{Demand Lifecycle}
 
 A demand (\textit{Request}) is submitted by a Department Head via
-\textit{POST /api/requests/requests/}. On submission, a \textit{DEMANDE\_SOUMISE}
+\texttt{POST /api/requests/requests/}. On submission, a \textit{DEMANDE\_SOUMISE}
 notification is dispatched to all active warehouse managers. A guard blocks submission if
 the chef has an unsigned discharge older than 48~hours. References follow the
-format \textit{DEM-\{YYYY\}-\{id:04d\}}.
+format \textit{DEM-\{YYYY\}-\{NNNN\}}, where \textit{NNNN} is a per-year sequential
+counter generated via \textit{select\_for\_update()} --- independent of the database
+primary key \textit{id\_demande}.
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_nouvelle_demande_modal.png}
+  \vspace{0.3cm}
+  \caption{New demand submission form}
+  \label{fig:screenshot-nouvelle-demande}
+\end{figure}
 
 \begin{figure}[H]
 \centering
@@ -932,8 +753,26 @@ format \textit{DEM-\{YYYY\}-\{id:04d\}}.
 \label{fig:request-states}
 \end{figure}
 
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_demande_detail_1.png}
+  \vspace{0.3cm}
+  \caption{Demand detail page (1/2) --- requested lines and quantities}
+  \label{fig:screenshot-demande-detail-1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_demande_detail_2.png}
+  \vspace{0.3cm}
+  \caption{Demand detail page (2/2) --- warehouse manager validation actions}
+  \label{fig:screenshot-demande-detail-2}
+\end{figure}
+
 All transitions go through a single endpoint,
-\textit{POST /api/requests/requests/\{id\}/valider/}
+\texttt{POST /api/requests/requests/\{id\}/valider/}
 (permission: \textit{IsGestionnaireOrAdmin}), with a required \textit{decision}
 field: \textit{total}, \textit{partiel}, \textit{refus}, or \textit{en\_instance}.
 
@@ -997,9 +836,10 @@ After the atomic block commits, \textit{generate\_decharge\_pdf.delay(decharge.p
 dispatches PDF rendering to the \textit{pdf} Celery queue (see
 Section~\ref{sec:pdf} for renderer details). Once the PDF is stored, a
 \textit{DECHARGE\_GENEREE} notification is sent to the department head who
-submitted the demand. The \textit{SignatureDecharge} created inside the transaction
-places the discharge in \textit{en\_attente\_signature} state
-(see Figure~\ref{fig:decharge-states}).
+submitted the demand. The \textit{SignatureDecharge} created inside the transaction, with
+\textit{statut=non\_signe}, represents the discharge awaiting physical signature;
+\textit{Decharge.statut} itself remains \textit{generee} until the \textit{confirmer} action
+transitions it directly to \textit{signee}.
 
 \subsection{Physical Delivery and Signature Confirmation}
 
@@ -1008,13 +848,22 @@ places the discharge in \textit{en\_attente\_signature} state
     the department head.
   \item The chef signs the paper document by hand.
   \item The warehouse manager records the signature via
-    \textit{POST /api/decharge/decharges/\{id\}/signature/confirmer/}
+    \path|POST /api/decharge/decharges/{id}/signature/confirmer/|
     (permission: \textit{gestionnaire\_magasin} or \textit{admin}).
   \item The \textit{confirmer} action sets
     \textit{SignatureDecharge.statut = signe} and saves, firing the
     \textit{on\_signature\_valide} \textit{post\_save} signal in
     \textit{decharge/signals.py}.
 \end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_chef_signature.png}
+  \vspace{0.3cm}
+  \caption{Discharge signature confirmation}
+  \label{fig:screenshot-chef-signature}
+\end{figure}
 
 The signal executes three effects atomically:
 \begin{itemize}
@@ -1030,9 +879,9 @@ The signal executes three effects atomically:
 \label{sec:returns}
 % ─────────────────────────────────────────────────────────────
 
-Material returns arise from three situations: breakdown, non-use, or damage. The chef
+Material returns arise from four situations: breakdown, non-use, damage, or other reason. The chef
 physically returns the item to the warehouse and records the reason in the platform. The
-warehouse manager inspects the item and applies a decision --- restock, repair, reassign, or
+warehouse manager inspects the item and applies a decision --- repair, reassign, or
 permanently decommission --- each requiring a written justification that is sent back to
 the chef as an in-app notification.
 
@@ -1042,11 +891,20 @@ physical lifecycle of inventory asset instances.
 \subsection{Material Return Lifecycle}
 
 A \textit{RetourMateriel} is created by a Department Head (or Warehouse Manager) via
-\textit{POST /api/returns/returns/}. Each return optionally links to the original
+\texttt{POST /api/returns/returns/}. Each return optionally links to the original
 \textit{LigneDecharge} and carries a \textit{motif\_retour}:
 \textit{panne}, \textit{inutilise}, \textit{endommage}, or \textit{autre}.
 A \textit{RETOUR\_ENREGISTRE} notification is dispatched to all active warehouse managers
 on creation.
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_retours_page.png}
+  \vspace{0.3cm}
+  \caption{Pending material returns}
+  \label{fig:screenshot-retours}
+\end{figure}
 
 \begin{figure}[H]
 \centering
@@ -1056,56 +914,41 @@ on creation.
   >=Latex, node distance=1.5cm
 ]
   \node[state] (ea) {en\_attente};
-  \node[state, right=3.5cm of ea] (rc) {receptionne};
-  \node[state, right=3.5cm of rc] (tr) {traite};
+  \node[state, right=4cm of ea] (tr) {traite};
 
-  \draw[->] (ea) -- (rc) node[midway,above,font=\tiny] {receptionner};
-  \draw[->] (rc) -- (tr) node[midway,above,font=\tiny] {decision};
+  \draw[->] (ea) -- (tr)
+    node[midway,above,font=\tiny] {decision};
 \end{tikzpicture}
 \caption{Return (\textit{RetourMateriel}) status state machine}
 \label{fig:return-states}
 \end{figure}
 
-The \textit{receptionner} action (\textit{POST .../receptionner/}) applies an
-intermediate state to the inventory instance based on the motif, before the
-warehouse manager issues a formal decision:
-
-\begin{table}[H]
-\centering
-\caption{Intermediate instance state applied by \textit{receptionner}}
-\label{tab:motif-etat}
-\begin{tabular}{@{}L{3cm} L{3.5cm} L{6cm}@{}}
-\toprule
-\textbf{motif\_retour} & \textbf{Instance statut} & \textbf{Instance \'{e}tat} \\
-\midrule
-\textit{panne}      & en\_maintenance & hors\_service \\
-\textit{inutilise}  & en\_stock       & retourne      \\
-\textit{endommage}  & en\_maintenance & endommage     \\
-\textit{autre}      & en\_stock       & retourne      \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 \subsection{Decision Handling and Stock Effects}
 
-The warehouse manager issues a final decision via \textit{POST .../decision/} with a
-mandatory \textit{justification\_decision}. If the return is still
-\textit{en\_attente}, the decision action auto-receptiones it first.
-Three decisions are available:
+The warehouse manager closes a return with a single action: \textit{POST .../decision/},
+with a mandatory \textit{justification\_decision}. Until this action is taken, the returned
+\textit{InstanceRessource} remains at \textit{statut=en\_service}, unchanged from its
+delivered state --- the return's \textit{motif\_retour} (\textit{panne},
+\textit{endommage}, \textit{inutilise}, \textit{autre}) is recorded for informational and
+reporting purposes but does not itself alter the instance's status. Three decisions are
+available, each producing the same outcome regardless of the original motif:
 
 \begin{table}[H]
 \centering
 \caption{Decision outcomes and inventory effects}
 \label{tab:decisions}
-\begin{tabular}{@{}L{2.5cm} L{2.5cm} L{2.5cm} L{5cm}@{}}
-\toprule
-\textbf{Decision} & \textbf{Instance \'{e}tat} & \textbf{Instance statut} &
-  \textbf{MouvementStock} \\
-\midrule
-\textit{repare}    & bon\_etat     & en\_stock & type = \textit{return} \\
-\textit{reaffecte} & retourne      & en\_stock & type = \textit{return} \\
-\textit{debarras}  & hors\_service & debarras  & type = \textit{rebut}  \\
-\bottomrule
+\begin{tabular}{|L{2.5cm}|L{3.5cm}|L{4.5cm}|}
+\hline
+\rowcolor{uemfblue!15}
+\textbf{Decision} & \textbf{Instance statut} & \textbf{MouvementStock} \\
+\hline
+\textit{repare}    & en\_stock & type = \textit{retour} \\
+\hline
+\textit{reaffecte} & en\_stock & type = \textit{retour} \\
+\hline
+\textit{debarras}  & debarras  & type = \textit{rebut}  \\
+\hline
 \end{tabular}
 \end{table}
 
@@ -1121,6 +964,15 @@ Each physical unit of a \textit{bien\_inventaire} resource is tracked as an
 format. The instance travels through four statut states driven by platform events:
 
 \begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_instance_detail.png}
+  \vspace{0.3cm}
+  \caption{Inventory asset instance detail}
+  \label{fig:screenshot-instance-detail}
+\end{figure}
+
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}[
   state/.style={draw, rectangle, rounded corners=6pt, fill=uemfblue!10,
@@ -1129,22 +981,17 @@ format. The instance travels through four statut states driven by platform event
 ]
   \node[state]                    (es)  {en\_stock};
   \node[state, right=4.5cm of es] (esv) {en\_service};
-  \node[state, below=2.2cm of esv](em)  {en\_maintenance};
-  \node[state, below=2.2cm of es] (db)  {debarras};
+  \node[state, below=2cm of esv]  (db)  {debarras};
 
-  \draw[->] (es) to[bend left=12]
+  \draw[->] (es) to[bend left=15]
     node[midway,above,font=\tiny] {demand validated}
     (esv);
-  \draw[->] (esv) to[bend left=12]
-    node[midway,below,font=\tiny] {return: inutilise / autre}
-    (es);
-  \draw[->] (esv) -- (em)
-    node[midway,right,font=\tiny] {return: panne / endommage};
-  \draw[->] (em) to[bend left=30]
+  \draw[->] (esv) to[bend left=15]
     node[midway,below,font=\tiny] {decision: repare / reaffecte}
     (es);
-  \draw[->] (em) -- (db)
-    node[midway,below,font=\tiny] {decision: debarras};
+  \draw[->] (esv) --
+    node[midway,right,font=\tiny] {decision: debarras}
+    (db);
 \end{tikzpicture}
 \caption{\textit{InstanceRessource} statut state machine}
 \label{fig:instance-states}
@@ -1184,7 +1031,7 @@ MouvementStock.objects.create(
 % ─────────────────────────────────────────────────────────────
 
 The alert and notification system replaces manual monitoring with automated proactive
-warnings. Stock threshold alerts fire the moment a consumable drops below its minimum
+warnings. Stock threshold alerts fire the moment a resource drops below its minimum
 level. Procurement deadline alerts escalate daily as contract deadlines approach. All
 domain events --- from demand submission to return processing --- generate targeted
 in-app notifications so every actor is informed without manual communication.
@@ -1200,6 +1047,10 @@ When a consommable's \textit{quantite\_disponible} falls to or below its
 \textit{ALERTE\_STOCK} in-app notification to all active warehouse managers.
 The deduplication window for this notification type is 24~hours
 (see Section~\ref{subsec:notif-dedup}).
+Inventory assets follow the same threshold concept via
+\textit{Ressource.est\_en\_alerte} (computed from the count of instances with
+\textit{statut=en\_stock}), exposed in every API response as a passive indicator ---
+but, unlike consumables, no push notification is dispatched for inventory assets.
 
 \subsection{Procurement Deadline Alerts}
 
@@ -1215,21 +1066,22 @@ Alert thresholds are type-dependent:
 \centering
 \caption{Deadline alert thresholds by acquisition type}
 \label{tab:alert-thresholds}
-\begin{tabular}{@{}L{3.5cm} L{3cm} L{3cm} L{3.5cm}@{}}
-\toprule
+\begin{tabular}{|L{3.5cm}|L{3cm}|L{3cm}|L{3.5cm}|}
+\hline
+\rowcolor{uemfblue!15}
 \textbf{Acquisition type} & \textbf{Warning} & \textbf{Critique} & \textbf{Overdue} \\
-\midrule
+\hline
 \textit{marche}        & $\leq 10$ days & $\leq 5$ days & $< 0$ days \\
+\hline
 \textit{bon\_commande} & $\leq 3$ days  & $\leq 1$ day  & $< 0$ days \\
-\bottomrule
+\hline
 \end{tabular}
 \end{table}
 
 An \textit{AlerteDelai} record is created idempotently via \textit{get\_or\_create}
 at the appropriate \textit{niveau\_alerte}. Overdue contracts additionally set
-\textit{penalite\_applicable=True}. Warning-level alerts create in-app notifications
-for warehouse managers; critical and overdue events also trigger an email via
-\textit{send\_alert\_email()} to all warehouse managers and financial service users.
+\textit{penalite\_applicable=True}. Warning-level alerts additionally create in-app
+notifications for warehouse managers.
 Alerts can be acquitted (\textit{AlerteDelai.acquitte = True}) by a warehouse manager
 or financial service.
 
@@ -1263,7 +1115,7 @@ is created.
 
 \subsection{Reporting Aggregation Endpoints}
 
-Reporting data is served by six read-only \textit{APIView} endpoints, all protected
+Reporting data is served by ten read-only \textit{APIView} endpoints, all protected
 by \textit{IsGestionnaireOrAdmin}. No dedicated reporting models exist; all figures
 are derived via SQL-level aggregation (\textit{Sum}, \textit{Count},
 \textit{TruncMonth}) directly over the operational tables.
@@ -1272,78 +1124,324 @@ are derived via SQL-level aggregation (\textit{Sum}, \textit{Count},
 \centering
 \caption{Reporting API endpoints}
 \label{tab:reporting-endpoints}
-\begin{tabular}{@{}L{5.5cm} L{7cm}@{}}
-\toprule
+\begin{tabular}{|L{9cm}|L{4cm}|}
+\hline
+\rowcolor{uemfblue!15}
 \textbf{Endpoint} & \textbf{Purpose} \\
-\midrule
-\textit{GET /api/reporting/dashboard/} &
-  Full KPI board: stock counts, demand pipeline, monthly movement chart, recent
-  activity feed, active deadline alerts \\
-\textit{GET /api/reporting/dashboard-summary/} &
-  Lightweight KPI snapshot: six counters for page-header widgets \\
-\textit{GET /api/reporting/stock/instantane/} &
-  Point-in-time stock per resource --- consommables: quantity available; biens:
-  instance counts by statut \\
-\textit{GET /api/reporting/stock/periodique/} &
-  Movement time-series for one resource, grouped by
-  \textit{jour} / \textit{mois} / \textit{ann\'{e}e} \\
-\textit{GET /api/reporting/bilan\_annuel/} &
-  Annual bilan: entries and exits by category, public contract statistics,
-  consumption per service entity \\
-\textit{GET /api/reporting/statistiques\_achats/} &
-  Monthly purchase statistics, filterable by acquisition type and entity \\
-\bottomrule
+\hline
+\texttt{GET /api/reporting/dashboard/} &
+  Full KPI dashboard with stock, demand, and movement overview \\
+\hline
+\texttt{GET /api/reporting/dashboard-summary/} &
+  Lightweight KPI counters for page-header widgets \\
+\hline
+\texttt{GET /api/reporting/stock/instantane/} &
+  Point-in-time stock snapshot per resource \\
+\hline
+\texttt{GET /api/reporting/stock/periodique/} &
+  Stock movement time-series for one resource \\
+\hline
+\texttt{GET /api/reporting/bilan\_annuel/} &
+  Annual procurement and consumption bilan \\
+\hline
+\texttt{GET /api/reporting/statistiques\_achats/} &
+  Monthly purchase statistics by acquisition type \\
+\hline
+\texttt{GET /api/reporting/statistiques\_demandes/} &
+  Demand processing and satisfaction analytics \\
+\hline
+\texttt{GET /api/reporting/statistiques\_decharges/} &
+  Discharge and signature delay analytics \\
+\hline
+\texttt{GET /api/reporting/statistiques\_retours/} &
+  Material return analytics \\
+\hline
+\texttt{GET /api/reporting/statistiques\_inventaire/} &
+  Inventory asset fleet analytics \\
+\hline
 \end{tabular}
 \end{table}
 
+
+\noindent\textbf{Dashboard and Snapshot Endpoints:} The main dashboard returns stock counts, the demand pipeline, a 12-month stock movement
+chart, the consumable/inventory category distribution, a recent demand list, the top~5
+low-stock consumables, active deadline alerts, and a recent activity feed. The lightweight
+summary variant returns six counters --- consumables, inventory assets, active alerts,
+pending demands, pending returns, and imports under review --- for page-header widgets.
+The two stock snapshot endpoints provide a point-in-time view per resource (quantity
+available for consumables, instance counts by status for inventory assets) and a movement
+time-series for a single resource grouped by day, month, or year.
+
+
+\noindent\textbf{Procurement and Financial Reporting:} The annual bilan reports entries and exits by category, public contract statistics, and
+consumption per department. The purchase statistics endpoint provides monthly figures
+filterable by acquisition type (public contract, purchase order, or donation) and by entity.
+
+
+\noindent\textbf{Workflow Analytics Endpoints:} Four endpoints provide deeper analytics over each core workflow. Demand analytics covers
+the processing rate, satisfaction rate, average processing delay, monthly evolution by
+status, a breakdown by urgency and department, and the top~10 most-requested resources.
+Discharge analytics covers the pending-signature count, the delivered-this-month count,
+the average signing delay, monthly status evolution, a breakdown by destination department,
+the consumable vs.\ inventory line distribution, and the generation-to-delivery funnel.
+Return analytics covers monthly return volume, the pending count, the repair rate, the
+reuse rate, monthly evolution, a breakdown by return reason and decision type, and the
+top~10 most-returned resources. Inventory asset analytics covers the total instance count,
+the fleet's acquisition value, the global utilisation rate, the distribution by status
+(\textit{en\_stock}/\textit{en\_service}/\textit{en\_maintenance}/\textit{debarras})
+and condition, the age profile of the fleet, per-resource utilisation rates, and
+allocation by department.
+
 \begin{infobox}[No Dedicated Reporting Models]
-  All six views aggregate directly over \textit{MouvementStock},
-  \textit{LigneDemande}, \textit{Ressource}, \textit{Stock}, \textit{AlerteDelai},
-  and \textit{MarcheBC} via Django ORM annotations. There is no separate data
-  warehouse, materialized view, or reporting schema. Query performance relies on
-  the indexes defined on the operational models.
+  All ten views aggregate directly over \textit{MouvementStock},
+  \textit{LigneDemande}, \textit{Demande}, \textit{Decharge}, \textit{LigneDecharge},
+  \textit{SignatureDecharge}, \textit{RetourMateriel}, \textit{Ressource},
+  \textit{Stock}, \textit{AlerteDelai}, \textit{MarcheBC}, and
+  \textit{InstanceRessource} via Django ORM annotations.
+  There is no separate data warehouse, materialized view, or reporting schema.
+  Query performance relies on the indexes defined on the operational models.
 \end{infobox}
 
-\subsection{AI Conversational Assistant (POC)}
+\subsection{AI Conversational Assistant}
+\label{subsec:ai-assistant}
 
-\begin{warningbox}[Development Status]
-  The AI assistant is a proof-of-concept currently under active development.
-  The architecture described here represents the planned design; the feature is
-  not yet deployed in production.
-\end{warningbox}
+\subsubsection{Motivation}
 
-The platform includes a planned conversational assistant allowing warehouse managers to
-query stock and procurement data in natural language. The architecture runs entirely
-on-premises to avoid exposing operational data to external services:
+The platform includes a \textbf{conversational assistant} that allows warehouse managers to
+query live warehouse data in natural language, without writing SQL or navigating multiple
+interface pages. All inference runs locally via \textbf{Ollama}~\cite{ollama2024} with
+\textbf{Mistral 7B}~\cite{jiang2023mistral}, keeping institutional data off external cloud
+APIs.
 
-\begin{enumerate}
-  \item \textbf{Language model}: Mistral 7B~\cite{jiang2023mistral} served locally
-    via \textit{Ollama}~\cite{ollama2024}, accessible within the Docker Compose
-    internal network.
-  \item \textbf{Intent parser}: Classifies the user query into one of several intent
-    categories (stock query, demand summary, deadline check, supplier lookup, etc.).
-  \item \textbf{Dynamic ORM query builder}: Translates the classified intent and
-    extracted entities (resource name, date range, service unit) into a Django ORM
-    query executed against the live operational database.
-  \item \textbf{Response formatter}: Serializes the query result and passes it back
-    to the model for natural-language rendering before returning it to the frontend.
-\end{enumerate}
+The assistant targets the OpenAI-compatible \texttt{/v1/chat/completions} endpoint exposed
+by Ollama. The backend is configured entirely through three environment variables
+(\textit{LLM\_BASE\_URL}, \textit{LLM\_API\_KEY}, \textit{LLM\_MODEL}), so the underlying
+model can be swapped without touching application code.
 
-The planned endpoint is \textit{POST /api/chat/query/} accepting
-\texttt{\{"message": "...\}}. All processing --- model inference, ORM queries,
-response formatting --- runs within the Docker Compose stack with no outbound
-network calls.
+\subsubsection{Architecture}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/ai_arch.png}
+\caption{AI Chat Assistant --- tool-calling architecture (Ollama + Mistral 7B)}
+\label{fig:ai-arch}
+\end{figure}
+
+The assistant uses the OpenAI-compatible function-calling protocol exposed by Ollama. On
+each turn, the LLM receives the user message, a system prompt, and the schema of 11
+available tools. It decides which tools to call --- potentially multiple in parallel for
+compound questions --- and executes them against the live PostgreSQL database via Django
+ORM. The results are then synthesized into a final natural-language response in French.
+The loop runs for up to 4 rounds to support multi-step reasoning (for example:
+\textit{get\_stock} returns nothing $\rightarrow$ \textit{search\_resources} identifies
+a \textit{bien\_inventaire} $\rightarrow$ \textit{search\_inventory\_assets} returns a
+count breakdown).
+
+\subsubsection{Available Tools}
+
+\begin{table}[H]
+\centering
+\caption{AI assistant tool functions}
+\label{tab:ai-tools}
+\begin{tabular}{|L{4.5cm}|L{8cm}|}
+\hline
+\rowcolor{uemfblue!15}
+\textbf{Tool} & \textbf{Data returned} \\
+\hline\hline
+\textit{get\_stock}                & Available quantity, unit, reserved amount, and alert status for a consumable resource \\ \hline
+\textit{search\_resources}         & Resource names and types (\textit{consommable} / \textit{bien\_inventaire}) matching a search term; supports singular/plural fallback \\ \hline
+\textit{search\_inventory\_assets} & Count of inventory asset instances grouped by status (\textit{en\_stock} / \textit{en\_service} / \textit{en\_maintenance} / \textit{debarras}); singular/plural fallback applied \\ \hline
+\textit{get\_instance\_by\_serial} & Status, condition, and assigned department for a specific asset by inventory number (\textit{INV-YYYY-NNNN}) \\ \hline
+\textit{get\_movement\_history}    & Last 10 stock movements for a resource (type, quantity, date); singular/plural fallback applied \\ \hline
+\textit{get\_pending\_decharges}   & Discharge receipts awaiting signature, with discharge number, service, and date \\ \hline
+\textit{get\_pending\_demands}     & Open demands (statut: \textit{en\_cours} or \textit{en\_instance}) with service and urgency \\ \hline
+\textit{get\_pending\_returns}     & Material returns awaiting warehouse manager decision \\ \hline
+\textit{get\_deadline\_alerts}     & Active procurement deadline alerts (\textit{acquitte=False}) with severity and days remaining \\ \hline
+\textit{get\_stock\_alerts\_list}  & Consumable resources currently at or below their alert threshold \\ \hline
+\textit{get\_dashboard\_summary}   & Five KPI counters: stock alerts, pending demands, unsigned discharges, pending returns, active deadline alerts \\ \hline
+\end{tabular}
+\end{table}
+
+All tool functions are read-only --- they call only \textit{.filter()},
+\textit{.select\_related()}, \textit{.values()}, and \textit{.annotate()} --- and are
+registered in an \textit{AVAILABLE\_TOOLS} dispatch dict in \textit{chat/tools.py}.
+
+\subsubsection{Deployment}
+
+The \textit{ollama} service is declared in \textit{docker-compose.yml} alongside the other
+platform services:
+
+\begin{lstlisting}[language=docker,
+  caption={Ollama service in docker-compose.yml}]
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - ollama_models:/root/.ollama
+    ports:
+      - "11434:11434"
+    restart: unless-stopped
+\end{lstlisting}
+
+The Mistral 7B model is pulled on first startup:
+
+\begin{lstlisting}[language=bash,
+  caption={Pull Mistral 7B into the Ollama container}]
+docker exec -it ollama ollama pull mistral
+\end{lstlisting}
+
+The three environment variables that wire the Django chat app to Ollama:
+
+\begin{lstlisting}[language=bash,
+  caption={Chat assistant environment configuration}]
+LLM_BASE_URL=http://ollama:11434/v1
+LLM_API_KEY=ollama
+LLM_MODEL=mistral
+\end{lstlisting}
+
+\subsubsection{Implementation}
+
+A new \textit{chat} Django application provides the API endpoint. The core
+\textit{chat\_with\_tools()} function implements the tool-calling loop:
+
+\begin{lstlisting}[language=Python,
+  caption={Tool-calling loop in chat\_with\_tools() (chat/services.py, simplified)}]
+def chat_with_tools(user_message):
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user",   "content": user_message},
+    ]
+    for _ in range(4):   # Mistral 7B via Ollama
+        response = requests.post(
+            f"{settings.LLM_BASE_URL}/chat/completions",
+            headers={"Authorization":
+                f"Bearer {settings.LLM_API_KEY}"},
+            json={"model": settings.LLM_MODEL,
+                  "messages": messages,
+                  "tools": TOOLS,
+                  "tool_choice": "auto"},
+            timeout=30,
+        )
+        msg = response.json()["choices"][0]["message"]
+        if not msg.get("tool_calls"):
+            return msg["content"]        # final answer
+        messages.append(msg)
+        for tc in msg["tool_calls"]:
+            result = AVAILABLE_TOOLS[
+                tc["function"]["name"]
+            ](json.loads(tc["function"]["arguments"]))
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tc["id"],
+                "content": json.dumps(result),
+            })
+    return "Je n'ai pas pu traiter votre demande."
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python,
+  caption={ChatQueryView (chat/views.py)}]
+class ChatQueryView(APIView):
+    permission_classes = [IsGestionnaireOrAdmin]
+
+    def post(self, request):
+        message = request.data.get(
+            "message", "").strip()
+        if not message:
+            return Response(
+                {"error": "Message requis."},
+                status=400)
+        return Response({
+            "message":  message,
+            "response": chat_with_tools(message),
+        })
+\end{lstlisting}
+
+\subsubsection{Design Constraints Respected}
+
+\begin{table}[H]
+\centering
+\caption{AI assistant design constraints and their implementation}
+\label{tab:ai-constraints}
+\begin{tabular}{|L{4cm}|L{9cm}|}
+\hline
+\rowcolor{uemfblue!15}
+\textbf{Constraint} & \textbf{How it is met} \\
+\hline\hline
+Local inference only             & Ollama runs Mistral 7B entirely on the institution's
+                                   server inside a Docker container. No inference request
+                                   leaves the internal Docker network. The client uses the
+                                   OpenAI-compatible \texttt{/v1/chat/completions} endpoint
+                                   exposed by Ollama on port~11434. \\ \hline
+Read-only data access            & Tool functions call only \textit{.filter()},
+                                   \textit{.select\_related()}, \textit{.values()}, and
+                                   \textit{.annotate()} ---
+                                   never \textit{.create()}, \textit{.update()}, or \textit{.delete()} \\ \hline
+Tool-based data retrieval        & Tool functions return structured JSON results that the LLM
+                                   reasons over directly. No vector database or embedding
+                                   layer is required. \\ \hline
+Scoped to warehouse data         & The system prompt explicitly instructs the LLM to answer
+                                   only from tool results and refuse off-topic queries \\ \hline
+Autonomous multi-step reasoning  & The tool-calling loop allows the LLM to chain up to 4
+                                   rounds of tool calls autonomously --- for example,
+                                   discovering that a resource is a \textit{bien\_inventaire}
+                                   and switching to the appropriate tool without user
+                                   intervention. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Example Interactions}
+
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_chat_multi_tool.png}
+  \vspace{0.3cm}
+  \caption{AI assistant handling a compound query}
+  \label{fig:screenshot-chat-real}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tcolorbox}[
+  colback=white, colframe=uemfblue!40, arc=6pt,
+  title={\small\bfseries AI Chat Assistant --- Example Session},
+  fonttitle=\small
+]
+  \textbf{User:} stock de papier A4\\[4pt]
+  \textbf{Assistant:} Il y a 95 unit\'{e}s de Ramette de papier A4 80g/m\textsuperscript{2}
+  disponibles au magasin. 1 unit\'{e} est actuellement r\'{e}serv\'{e}e.\\[8pt]
+
+  \textbf{User:} stock d'ordinateurs\\[4pt]
+  \textit{[LLM calls \textit{get\_stock} (found=false) $\rightarrow$
+  \textit{search\_resources} $\rightarrow$ \textit{search\_inventory\_assets} autonomously]}\\[2pt]
+  \textbf{Assistant:} Nous avons 24 ordinateurs au total~: 5 Ordinateurs de bureau
+  Intel i5-7400T en stock, 4 Ordinateurs portables en stock, et 15 Ordinateurs portables
+  Dell Latitude~5540 en stock.\\[8pt]
+
+  \textbf{User:} stock de stylos et r\'{e}sum\'{e} du tableau de bord\\[4pt]
+  \textit{[LLM calls \textit{get\_stock} AND \textit{get\_dashboard\_summary} in parallel]}\\[2pt]
+  \textbf{Assistant:} Il y a 60 stylos bille r\'{e}tractables bleus disponibles.
+  Le tableau de bord indique 2 alertes de stock, 1 d\'{e}charge en attente de
+  signature et 9 retours en attente.
+\end{tcolorbox}
+\caption{Example AI assistant interaction}
+\label{fig:ai-example}
+\end{figure}
 
 % ─────────────────────────────────────────────────────────────
 \section{Chapter Summary}
 \label{sec:chap4-summary}
 % ─────────────────────────────────────────────────────────────
 
-This chapter detailed the technical implementation of the FMPDF platform's core components: the
+This chapter detailed the technical implementation of the GestStock FMP platform's core components: the
 modular Django backend with DRF, the six-step import pipeline from upload to catalog commit, the
 Celery-based asynchronous processing architecture with three named queues, the event-sourcing
 inspired stock movement ledger with reservation mechanism, the append-only audit trail via
 \textit{AuditMiddleware}, and the automated discharge PDF generation workflow.
+
+The chapter also presented the AI conversational assistant: an OpenAI-compatible
+tool-calling loop with 11 registered tool functions. The assistant answers natural-language
+warehouse queries autonomously, chaining multiple database lookups per turn when needed
+and handling compound questions in a single response.
 
 The next chapter addresses deployment infrastructure, testing strategy, performance optimization,
 and security measures.
