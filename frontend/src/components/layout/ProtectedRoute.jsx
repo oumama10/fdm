@@ -10,7 +10,7 @@ export default function ProtectedRoute({ children, requiredRole }) {
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
-  if (requiredRole && userRole !== requiredRole) {
+  if (requiredRole && userRole !== requiredRole && userRole !== 'admin') {
     return <Navigate to="/403" replace />;
   }
   return children;
