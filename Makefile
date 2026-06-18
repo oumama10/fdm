@@ -1,4 +1,4 @@
-.PHONY: build up down logs migrate superuser shell restart createsuperuser
+.PHONY: build up down logs migrate superuser shell restart createsuperuser seed-test-users
 
 # Construire toutes les images Docker
 build:
@@ -23,6 +23,10 @@ migrate:
 # Créer un superutilisateur Django (admin)
 superuser:
 	docker compose exec backend python manage.py createsuperuser
+
+# Créer les 4 comptes de test (un par rôle) — voir README "Comptes de test"
+seed-test-users:
+	docker compose exec backend python manage.py create_test_users
 
 # Ouvrir le shell Django
 shell:
