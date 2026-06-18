@@ -81,7 +81,7 @@ export default function MarchesListPage({ fixedType = null }) {
   });
 
   const role = user?.id_role?.nom_role || user?.role;
-  const canCreate = role === 'gestionnaire_magasin' || role === 'service_financiere';
+  const canCreate = role === 'gestionnaire_magasin' || role === 'service_financiere' || role === 'admin';
   const basePrefix = location.pathname.startsWith('/financiere') ? '/financiere' : '/gestionnaire';
 
   const pageTitle =

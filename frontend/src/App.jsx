@@ -470,7 +470,7 @@ export default function App() {
               const role = user?.id_role?.nom_role ?? user?.role;
               if (role === 'chef_service')        return <Navigate to="/chef/dashboard" replace />;
               if (role === 'service_financiere')  return <Navigate to="/financiere/dashboard" replace />;
-              if (role === 'admin')                return <Navigate to="/admin/utilisateurs" replace />;
+              if (role === 'admin')                return <Navigate to="/gestionnaire/dashboard" replace />;
               return <Navigate to="/gestionnaire/dashboard" replace />;
             })()}
           />
