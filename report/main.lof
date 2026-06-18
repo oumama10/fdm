@@ -1,30 +1,65 @@
 \babel@toc {english}{}\relax 
-\contentsline {figure}{\numberline {1}{\ignorespaces Operational workflow of the FMPDF warehouse service (\textit {Magasin}) --- resource flows between internal and external actors (source: FMPDF)}}{xii}{figure.caption.9}%
+\contentsline {figure}{\numberline {1}{\ignorespaces Operational workflow of the FMPDF warehouse service}}{xv}{figure.caption.10}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {1.1}{\ignorespaces Official logos of USMBA and FMPDF}}{1}{figure.caption.10}%
-\contentsline {figure}{\numberline {1.2}{\ignorespaces The HAIM Center (Health Artificial Intelligence \& Medicine), FMPDF}}{3}{figure.caption.11}%
-\contentsline {figure}{\numberline {1.3}{\ignorespaces FMPDF organizational structure (source: Faculty of Medicine, F\`{e}s)}}{4}{figure.caption.12}%
-\contentsline {figure}{\numberline {1.4}{\ignorespaces SWOT analysis of the existing warehouse management system}}{7}{figure.caption.13}%
+\contentsline {figure}{\numberline {1.1}{\ignorespaces Official logos of USMBA and FMPDF}}{1}{figure.caption.11}%
+\contentsline {figure}{\numberline {1.2}{\ignorespaces Platform login screen}}{2}{figure.caption.12}%
+\contentsline {figure}{\numberline {1.3}{\ignorespaces The HAIM Center, FMPDF}}{3}{figure.caption.13}%
+\contentsline {figure}{\numberline {1.4}{\ignorespaces FMPDF organizational structure}}{4}{figure.caption.14}%
+\contentsline {figure}{\numberline {1.5}{\ignorespaces SWOT analysis of the existing warehouse management system}}{7}{figure.caption.15}%
+\contentsline {figure}{\numberline {1.6}{\ignorespaces Administrator user management interface}}{10}{figure.caption.17}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {2.1}{\ignorespaces Leading commercial ERP platforms: SAP, Oracle, and Microsoft Dynamics}}{14}{figure.caption.16}%
-\contentsline {figure}{\numberline {2.2}{\ignorespaces ERPNext --- open-source ERP platform}}{15}{figure.caption.17}%
+\contentsline {figure}{\numberline {2.1}{\ignorespaces Leading commercial ERP platforms: SAP, Oracle, and Microsoft Dynamics}}{14}{figure.caption.19}%
+\contentsline {figure}{\numberline {2.2}{\ignorespaces ERPNext --- open-source ERP platform}}{15}{figure.caption.20}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {3.1}{\ignorespaces Use case diagram --- Admin}}{23}{figure.caption.18}%
-\contentsline {figure}{\numberline {3.2}{\ignorespaces Use case diagram --- Warehouse Manager (Part 1: Procurement \& Outputs)}}{24}{figure.caption.19}%
-\contentsline {figure}{\numberline {3.3}{\ignorespaces Use case diagram --- Warehouse Manager (Part 2: Stock, Returns, Structure \& AI)}}{25}{figure.caption.20}%
-\contentsline {figure}{\numberline {3.4}{\ignorespaces Use case diagram --- Warehouse Manager (Part 3: Reporting \& Notifications)}}{26}{figure.caption.21}%
-\contentsline {figure}{\numberline {3.5}{\ignorespaces Use case diagram --- Department Head}}{27}{figure.caption.22}%
-\contentsline {figure}{\numberline {3.6}{\ignorespaces Use case diagram --- Financial Service}}{28}{figure.caption.23}%
-\contentsline {figure}{\numberline {3.7}{\ignorespaces ETL import pipeline --- sequential activity diagram with actor swimlanes}}{30}{figure.caption.24}%
-\contentsline {figure}{\numberline {3.8}{\ignorespaces Core entity relationship diagram --- main domains and key associations}}{34}{figure.caption.26}%
-\contentsline {figure}{\numberline {3.9}{\ignorespaces Complete entity relationship diagram --- all 32 models across 8 applications}}{35}{figure.caption.27}%
-\contentsline {figure}{\numberline {3.10}{\ignorespaces Inter-layer communication diagram --- runtime data flows between platform components}}{40}{figure.caption.31}%
+\contentsline {figure}{\numberline {3.1}{\ignorespaces Scrum sprint Gantt chart (February -- July 2026)}}{21}{figure.caption.21}%
+\contentsline {figure}{\numberline {3.2}{\ignorespaces Use case diagram --- Admin}}{26}{figure.caption.22}%
+\contentsline {figure}{\numberline {3.3}{\ignorespaces Use case diagram --- Warehouse Manager (Part 1: Procurement \& Outputs)}}{27}{figure.caption.23}%
+\contentsline {figure}{\numberline {3.4}{\ignorespaces Use case diagram --- Warehouse Manager (Part 2)}}{28}{figure.caption.24}%
+\contentsline {figure}{\numberline {3.5}{\ignorespaces Use case diagram --- Warehouse Manager (Part 3)}}{29}{figure.caption.25}%
+\contentsline {figure}{\numberline {3.6}{\ignorespaces Use case diagram --- Department Head}}{30}{figure.caption.26}%
+\contentsline {figure}{\numberline {3.7}{\ignorespaces Use case diagram --- Financial Service}}{31}{figure.caption.27}%
+\contentsline {figure}{\numberline {3.8}{\ignorespaces ETL import pipeline activity diagram}}{33}{figure.caption.28}%
+\contentsline {figure}{\numberline {3.9}{\ignorespaces Simplified entity relationship diagram}}{37}{figure.caption.29}%
+\contentsline {figure}{\numberline {3.10}{\ignorespaces Inter-layer communication diagram}}{40}{figure.caption.30}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {4.1}{\ignorespaces Scrum sprint Gantt chart (February -- July 2026)}}{41}{figure.caption.32}%
-\contentsline {figure}{\numberline {4.2}{\ignorespaces Discharge status state machine}}{56}{figure.caption.38}%
-\contentsline {figure}{\numberline {4.3}{\ignorespaces Demand (\textit {Request}) status state machine}}{57}{figure.caption.39}%
-\contentsline {figure}{\numberline {4.4}{\ignorespaces Return (\textit {RetourMateriel}) status state machine}}{60}{figure.caption.40}%
-\contentsline {figure}{\numberline {4.5}{\ignorespaces \textit {InstanceRessource} statut state machine}}{61}{figure.caption.43}%
+\contentsline {figure}{\numberline {4.1}{\ignorespaces Procurement document upload interface}}{44}{figure.caption.32}%
+\contentsline {figure}{\numberline {4.2}{\ignorespaces Contract detail page}}{46}{figure.caption.33}%
+\contentsline {figure}{\numberline {4.3}{\ignorespaces Staging classification table}}{47}{figure.caption.34}%
+\contentsline {figure}{\numberline {4.4}{\ignorespaces Full stock list with alert indicators per resource}}{50}{figure.caption.37}%
+\contentsline {figure}{\numberline {4.5}{\ignorespaces In-app notification panel}}{54}{figure.caption.40}%
+\contentsline {figure}{\numberline {4.6}{\ignorespaces Generated discharge PDF}}{56}{figure.caption.41}%
+\contentsline {figure}{\numberline {4.7}{\ignorespaces Mixed-type discharge PDF downloads}}{56}{figure.caption.42}%
+\contentsline {figure}{\numberline {4.8}{\ignorespaces New demand submission form}}{58}{figure.caption.43}%
+\contentsline {figure}{\numberline {4.9}{\ignorespaces Demand (\textit {Request}) status state machine}}{58}{figure.caption.44}%
+\contentsline {figure}{\numberline {4.10}{\ignorespaces Demand detail page (1/2) --- requested lines and quantities}}{59}{figure.caption.45}%
+\contentsline {figure}{\numberline {4.11}{\ignorespaces Demand detail page (2/2) --- warehouse manager validation actions}}{59}{figure.caption.46}%
+\contentsline {figure}{\numberline {4.12}{\ignorespaces Discharge signature confirmation}}{61}{figure.caption.47}%
+\contentsline {figure}{\numberline {4.13}{\ignorespaces Pending material returns}}{62}{figure.caption.48}%
+\contentsline {figure}{\numberline {4.14}{\ignorespaces Return (\textit {RetourMateriel}) status state machine}}{62}{figure.caption.49}%
+\contentsline {figure}{\numberline {4.15}{\ignorespaces Inventory asset instance detail}}{63}{figure.caption.51}%
+\contentsline {figure}{\numberline {4.16}{\ignorespaces \textit {InstanceRessource} statut state machine}}{63}{figure.caption.52}%
+\contentsline {figure}{\numberline {4.17}{\ignorespaces AI Chat Assistant --- tool-calling architecture (Ollama + Mistral 7B)}}{68}{figure.caption.55}%
+\contentsline {figure}{\numberline {4.18}{\ignorespaces AI assistant handling a compound query}}{72}{figure.caption.58}%
+\contentsline {figure}{\numberline {4.19}{\ignorespaces Example AI assistant interaction}}{73}{figure.caption.59}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {5.1}{\ignorespaces Warehouse manager KPI dashboard}}{80}{figure.caption.63}%
+\contentsline {figure}{\numberline {5.2}{\ignorespaces Demand analytics (1/3)}}{81}{figure.caption.65}%
+\contentsline {figure}{\numberline {5.3}{\ignorespaces Demand analytics (2/3)}}{82}{figure.caption.66}%
+\contentsline {figure}{\numberline {5.4}{\ignorespaces Demand analytics (3/3)}}{82}{figure.caption.67}%
+\contentsline {figure}{\numberline {5.5}{\ignorespaces Return analytics (1/3)}}{82}{figure.caption.68}%
+\contentsline {figure}{\numberline {5.6}{\ignorespaces Return analytics (2/3)}}{83}{figure.caption.69}%
+\contentsline {figure}{\numberline {5.7}{\ignorespaces Return analytics (3/3)}}{83}{figure.caption.70}%
+\contentsline {figure}{\numberline {5.8}{\ignorespaces Annual bilan (1/2)}}{83}{figure.caption.71}%
+\contentsline {figure}{\numberline {5.9}{\ignorespaces Annual bilan (2/2)}}{84}{figure.caption.72}%
+\contentsline {figure}{\numberline {5.10}{\ignorespaces Purchase statistics --- monthly purchase volume}}{84}{figure.caption.73}%
+\contentsline {figure}{\numberline {5.11}{\ignorespaces Stock snapshot (Instantan\'{e})}}{84}{figure.caption.74}%
+\contentsline {figure}{\numberline {5.12}{\ignorespaces Stock snapshot (P\'{e}riodique)}}{85}{figure.caption.75}%
+\contentsline {figure}{\numberline {5.13}{\ignorespaces Fleet value treemap}}{85}{figure.caption.76}%
+\contentsline {figure}{\numberline {5.14}{\ignorespaces Discharge analytics (1/3)}}{85}{figure.caption.77}%
+\contentsline {figure}{\numberline {5.15}{\ignorespaces Discharge analytics (2/3)}}{86}{figure.caption.78}%
+\contentsline {figure}{\numberline {5.16}{\ignorespaces Discharge analytics (3/3)}}{86}{figure.caption.79}%
 \addvspace {10\p@ }
 \addvspace {10\p@ }
 \addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {D.1}{\ignorespaces Complete entity relationship diagram}}{100}{figure.caption.83}%

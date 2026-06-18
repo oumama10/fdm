@@ -2,6 +2,14 @@ import { useMemo, useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Pagination from '../../components/ui/Pagination';
 
+// ── Design tokens ─────────────────────────────────────────────────────────
+const T = {
+  blue: '#0C447C', lightBlue: '#1a7abf',
+  textDark: '#0f172a', textMid: '#374151', textMuted: '#64748b',
+  border: '#e2e8f0', bgWhite: '#ffffff', bgSubtle: '#f8fafc',
+  radius: 12, radiusSm: 8,
+};
+
 import {
   createUtilisateur,
   getBatiments,
@@ -220,92 +228,110 @@ export default function UtilisateursPage() {
   );
 
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
+    <div style={{ display: 'grid', gap: 16, paddingBottom: 40 }}>
+
+      {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#111827' }}>Utilisateurs</h1>
+        <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: T.textDark }}>Utilisateurs</h2>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button
-            style={secondaryButton}
-            onClick={() => setShowFilters(!showFilters)}
-          >
+          <button style={secondaryBtn} onClick={() => setShowFilters(!showFilters)}>
             <IconFilter /> {showFilters ? 'Masquer filtres' : 'Filtres'}
           </button>
-          <button style={primaryButton} onClick={openCreate}>Nouvel utilisateur</button>
+          <button style={primaryBtn} onClick={openCreate}>+ Nouvel utilisateur</button>
         </div>
       </div>
 
-      {showFilters && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, padding: '12px 16px', background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 12 }}>
-          <select style={inputStyle} value={filterRole} onChange={(e) => setFilterRole(e.target.value)}>
-            <option value="">Tous rôles</option>
-            {roles.map((role) => (
-              <option key={role.id_role} value={role.id_role}>{role.nom_role}</option>
-            ))}
-          </select>
+      {/* Table shell */}
+      <div style={tableShell}>
 
-          <select style={inputStyle} value={filterService} onChange={(e) => setFilterService(e.target.value)}>
-            <option value="">Tous services</option>
-            {services.map((service) => (
-              <option key={service.id_service} value={service.id_service}>{service.nom_service}</option>
-            ))}
-          </select>
+        {/* Filter toolbar */}
+        {showFilters && (
+          <div style={toolbar}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+              <select style={selectStyle} value={filterRole} onChange={(e) => setFilterRole(e.target.value)}>
+                <option value="">Tous rôles</option>
+                {roles.map((role) => (
+                  <option key={role.id_role} value={role.id_role}>{role.nom_role}</option>
+                ))}
+              </select>
+              <select style={selectStyle} value={filterService} onChange={(e) => setFilterService(e.target.value)}>
+                <option value="">Tous services</option>
+                {services.map((service) => (
+                  <option key={service.id_service} value={service.id_service}>{service.nom_service}</option>
+                ))}
+              </select>
+              <select style={selectStyle} value={filterActif} onChange={(e) => setFilterActif(e.target.value)}>
+                <option value="">Actif + inactif</option>
+                <option value="true">Actif</option>
+                <option value="false">Inactif</option>
+              </select>
+            </div>
+          </div>
+        )}
 
-          <select style={inputStyle} value={filterActif} onChange={(e) => setFilterActif(e.target.value)}>
-            <option value="">Actif + inactif</option>
-            <option value="true">Actif</option>
-            <option value="false">Inactif</option>
-          </select>
-        </div>
-      )}
-
-      <div style={{ border: '1px solid #e5e7eb', borderRadius: 12, background: '#fff', overflow: 'hidden' }}>
+        {/* Table */}
         {utilisateursQuery.isLoading ? (
-          <div style={{ padding: 14 }}>
-            <div style={{ height: 180, borderRadius: 8, background: '#f3f4f6' }} />
+          <div style={{ padding: 20 }}>
+            <div style={{ height: 180, borderRadius: T.radiusSm, background: T.bgSubtle }} />
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-            <thead>
-              <tr style={{ background: '#f9fafb', textAlign: 'left' }}>
-                <th style={thStyle}>Nom complet</th>
-                <th style={thStyle}>Email</th>
-                <th style={thStyle}>Rôle</th>
-                <th style={thStyle}>Service</th>
-                <th style={thStyle}>Actif</th>
-                <th style={thStyle}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tableRows.length === 0 ? (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead>
                 <tr>
-                  <td colSpan={6} style={{ padding: 16, color: '#6b7280' }}>Aucun utilisateur.</td>
+                  {['Nom complet', 'Email', 'Rôle', 'Service', 'Statut', 'Actions'].map((h) => (
+                    <th key={h} style={thStyle}>{h}</th>
+                  ))}
                 </tr>
-              ) : (
-                paginatedRows.map((user) => (
-                  <tr key={user.id_utilisateur} style={{ borderTop: '1px solid #f3f4f6' }}>
-                    <td style={tdStyle}>{user.nom_complet}</td>
-                    <td style={tdStyle}>{user.email}</td>
-                    <td style={tdStyle}>{user.id_role?.nom_role || '—'}</td>
-                    <td style={tdStyle}>{user.id_service?.nom_service || '—'}</td>
-                    <td style={tdStyle}>{user.actif ? 'Oui' : 'Non'}</td>
-                    <td style={tdStyle}>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button style={secondaryButton} onClick={() => openEdit(user)}>Modifier</button>
-                        <button
-                          style={secondaryButton}
-                          onClick={() => toggleActif(user)}
-                          disabled={updateMutation.isPending}
-                        >
-                          {user.actif ? 'Désactiver' : 'Activer'}
-                        </button>
-                      </div>
+              </thead>
+              <tbody>
+                {tableRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ padding: '16px 12px', color: T.textMuted, fontSize: 13 }}>
+                      Aucun utilisateur trouvé.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  paginatedRows.map((user) => (
+                    <tr
+                      key={user.id_utilisateur}
+                      style={{ borderTop: `1px solid ${T.border}` }}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = T.bgSubtle; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = ''; }}
+                    >
+                      <td style={{ ...tdStyle, fontWeight: 600, color: T.textDark }}>{user.nom_complet}</td>
+                      <td style={{ ...tdStyle, color: T.textMid }}>{user.email}</td>
+                      <td style={tdStyle}>
+                        {user.id_role?.nom_role
+                          ? <span style={roleBadge}>{user.id_role.nom_role.replaceAll('_', ' ')}</span>
+                          : <span style={{ color: T.textMuted }}>—</span>}
+                      </td>
+                      <td style={{ ...tdStyle, color: T.textMid }}>{user.id_service?.nom_service || '—'}</td>
+                      <td style={tdStyle}>
+                        <span style={user.actif ? activeBadge : inactiveBadge}>
+                          {user.actif ? 'Actif' : 'Inactif'}
+                        </span>
+                      </td>
+                      <td style={tdStyle}>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button style={secondaryBtn} onClick={() => openEdit(user)}>Modifier</button>
+                          <button
+                            style={user.actif ? dangerBtn : secondaryBtn}
+                            onClick={() => toggleActif(user)}
+                            disabled={updateMutation.isPending}
+                          >
+                            {user.actif ? 'Désactiver' : 'Activer'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
+
         <Pagination
           currentPage={currentPage}
           totalPages={Math.ceil(tableRows.length / 10)}
@@ -314,10 +340,14 @@ export default function UtilisateursPage() {
         />
       </div>
 
-      {formError ? <div style={{ color: '#b91c1c', fontSize: 13 }}>{formError}</div> : null}
+      {formError && (
+        <div style={{ color: '#b91c1c', fontSize: 13, padding: '8px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: T.radiusSm }}>
+          {formError}
+        </div>
+      )}
 
-      {isModalOpen ? (
-      <UtilisateurFormModal
+      {isModalOpen && (
+        <UtilisateurFormModal
           mode={formMode}
           initialData={selectedUser}
           roles={roles}
@@ -329,39 +359,22 @@ export default function UtilisateursPage() {
           onSubmit={submitForm}
           onClose={closeModal}
         />
-
-      ) : null}
+      )}
     </div>
   );
 }
 
-const inputStyle = {
-  border: '1px solid #d1d5db',
-  borderRadius: 8,
-  padding: '8px 10px',
-  fontSize: 14,
-};
+// ── Styles ────────────────────────────────────────────────────────────────
+const tableShell  = { border: `1px solid ${T.border}`, borderRadius: T.radius, overflow: 'hidden', background: T.bgWhite };
+const toolbar     = { padding: '12px 16px', background: T.bgSubtle, borderBottom: `1px solid ${T.border}` };
+const thStyle     = { padding: '9px 12px', fontSize: 12, fontWeight: 700, color: T.textMuted, textAlign: 'left', borderBottom: `1px solid ${T.border}`, background: T.bgSubtle };
+const tdStyle     = { padding: '10px 12px', fontSize: 13, color: T.textMid, verticalAlign: 'middle' };
+const selectStyle = { border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: '7px 10px', fontSize: 13, color: T.textDark, background: T.bgWhite, width: '100%' };
 
-const primaryButton = {
-  border: 'none',
-  borderRadius: 8,
-  padding: '8px 12px',
-  background: '#2563EB',
-  color: '#fff',
-  cursor: 'pointer',
-};
+const primaryBtn  = { border: 'none', borderRadius: T.radiusSm, padding: '8px 14px', background: T.blue, color: '#fff', cursor: 'pointer', fontWeight: 600, fontSize: 13 };
+const secondaryBtn = { border: `1px solid ${T.border}`, borderRadius: T.radiusSm, padding: '7px 12px', background: T.bgWhite, color: T.textDark, cursor: 'pointer', fontWeight: 600, fontSize: 13, display: 'inline-flex', alignItems: 'center' };
+const dangerBtn   = { border: '1px solid #fca5a5', borderRadius: T.radiusSm, padding: '7px 12px', background: '#fff1f2', color: '#b91c1c', cursor: 'pointer', fontWeight: 600, fontSize: 13 };
 
-const secondaryButton = {
-  border: '1px solid #d1d5db',
-  borderRadius: 8,
-  padding: '8px 12px',
-  background: '#fff',
-  cursor: 'pointer',
-  fontWeight: 600,
-  fontSize: 13,
-  display: 'inline-flex',
-  alignItems: 'center',
-};
-
-const thStyle = { padding: 10, fontWeight: 600 };
-const tdStyle = { padding: 10, verticalAlign: 'top' };
+const activeBadge   = { display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600, background: '#bbf7d0', color: '#14532d', border: '1px solid #86efac' };
+const inactiveBadge = { display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600, background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1' };
+const roleBadge     = { display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600, background: '#dbeafe', color: '#1e3a8a', border: '1px solid #93c5fd' };

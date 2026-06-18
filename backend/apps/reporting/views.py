@@ -845,14 +845,20 @@ class StatistiquesDechargesView(APIView):
 
         # ── KPIs ────────────────────────────────────────────────────────────
         total = qs.count()
-        en_attente_signature = qs.filter(statut="en_attente_signature").count()
+        # Decharge.statut never reaches "en_attente_signature" in practice;
+        # the pending-signature state lives on SignatureDecharge.statut="non_signe".
+        en_attente_signature = SignatureDecharge.objects.filter(
+            id_decharge__in=qs,
+            statut="non_signe",
+        ).count()
 
-        # Livrées ce mois (current calendar month)
+        # "Livrées ce mois" = discharges whose signature was confirmed this month.
         today = timezone.localdate()
-        livrees_ce_mois = qs.filter(
-            statut="livree",
-            date_livraison__year=today.year,
-            date_livraison__month=today.month,
+        livrees_ce_mois = SignatureDecharge.objects.filter(
+            id_decharge__in=qs,
+            statut="signe",
+            date_signature__year=today.year,
+            date_signature__month=today.month,
         ).count()
 
         # Délai moyen de signature (jours)
@@ -899,9 +905,7 @@ class StatistiquesDechargesView(APIView):
                 {
                     "mois": m_str,
                     "generee": 0,
-                    "en_attente_signature": 0,
                     "signee": 0,
-                    "livree": 0,
                 },
             )
             statut = row["statut"]
@@ -959,13 +963,16 @@ class StatistiquesDechargesView(APIView):
 
         # ── Pipeline Decharges ──────────────────────────────────────────────
         pipeline_generee = total
-        pipeline_signee = qs.filter(statut__in=["signee", "livree"]).count()
-        pipeline_livree = qs.filter(statut="livree").count()
+        pipeline_non_signee = SignatureDecharge.objects.filter(
+            id_decharge__in=qs,
+            statut="non_signe",
+        ).count()
+        pipeline_signee = qs.filter(statut="signee").count()
 
         pipeline = [
             {"stage": "Générées", "count": pipeline_generee},
+            {"stage": "Non signées", "count": pipeline_non_signee},
             {"stage": "Signées", "count": pipeline_signee},
-            {"stage": "Livrées", "count": pipeline_livree},
         ]
 
         # Services list for filter

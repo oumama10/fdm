@@ -1,37 +1,289 @@
+﻿% ============================================================
+%  CHAPTER 5 — Results, Evaluation, and Perspectives
 % ============================================================
-%  CHAPTER 5 — Results, Analytics, and Perspectives
-% ============================================================
-\chapter{Results, Analytics, and Perspectives}
+\chapter{Results, Evaluation, and Perspectives}
 \label{chap:results}
 
 \begin{infobox}[Chapter Overview]
-This chapter presents the measurable results of the FMPDF platform, the dashboard and analytics
-layer, the AI conversational assistant proof-of-concept (Option B implementation), a technical
-evaluation of the system, the current limitations, and the perspectives for future evolution.
+This chapter covers the Dockerized deployment infrastructure, the multi-layer testing strategy,
+performance optimizations, and security measures of the GestStock FMP platform. It then presents the
+measurable results and the dashboard and analytics layer. A technical evaluation assesses
+scalability, maintainability, and reliability. Current limitations are identified,
+and a roadmap of prioritized extensions --- from NLP-based extraction to predictive analytics
+and a future data warehouse --- is proposed.
 \end{infobox}
+
+% ─────────────────────────────────────────────────────────────
+\section{Dockerized Infrastructure}
+\label{sec:docker}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Containerization Strategy}
+
+The GestStock FMP platform is fully containerized using Docker and Docker Compose~\cite{docker2024}.
+Each service runs in an isolated container with its own filesystem, network namespace, and
+resource constraints. This approach provides:
+
+\begin{itemize}
+  \item \textbf{Reproducibility}: The development environment is identical to the deployment
+    environment, eliminating ``works on my machine'' issues.
+  \item \textbf{Service isolation}: A failure in the Celery worker does not affect the Django
+    API server or the PostgreSQL database.
+  \item \textbf{Independent scalability}: Celery worker containers can be horizontally scaled
+    by adding replicas to the \textit{celery\_worker} service, with each queue
+    (\textit{ocr}, \textit{pdf}, \textit{alerts}) independently configurable.
+  \item \textbf{Simplified onboarding}: A new developer can start the full stack with a single
+    \textit{docker-compose up -d} command.
+\end{itemize}
+
+\subsection{Persistent Volumes}
+
+Two named Docker volumes ensure data survives container restarts and rebuilds:
+
+\begin{table}[H]
+\centering
+\caption{Docker named volumes}
+\label{tab:volumes}
+\begin{tabular}{|L{3cm}|L{6cm}|L{5.5cm}|}
+\hline
+\rowcolor{uemfblue!15}
+\textbf{Volume} & \textbf{Mount point} & \textbf{Contents} \\
+\hline\hline
+\textit{postgres\_data} & \texttt{/var/lib/postgresql/data} & All PostgreSQL data files \\ \hline
+\textit{media\_data}    & \texttt{/app/media} &
+  Uploaded documents, generated PDFs; shared between \textit{backend} and
+  \textit{celery\_worker} \\ \hline
+\end{tabular}
+\end{table}
+
+% ─────────────────────────────────────────────────────────────
+\section{Testing Strategy}
+\label{sec:testing}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Backend Testing}
+
+Backend tests are organized into three categories:
+
+\textbf{API Tests} verify endpoint behavior, authentication, and permission enforcement.
+
+\textbf{Serializer Validation Tests} verify field-level constraints, type consistency, and
+required field enforcement before data reaches the database.
+
+\textbf{Pipeline Tests} verify the full import workflow end-to-end:
+\begin{itemize}
+  \item Upload a test PDF $\rightarrow$ verify \textit{ImportExcelBC} created with
+    \textit{statut=brouillon}
+  \item Mock the Celery task $\rightarrow$ verify \textit{StagingItem} records created correctly
+  \item Simulate warehouse manager classification $\rightarrow$ verify
+    \textit{confirmer-reception} commits to catalog and \textit{MouvementStock(type=entree)}
+    is created for each item
+\end{itemize}
+
+\subsection{Frontend Testing}
+
+Frontend testing focuses on two areas:
+
+\begin{itemize}
+  \item \textbf{Form validation}: React Hook Form + Zod resolver tests verify that required
+    fields, quantity bounds, and cascading dropdown constraints are enforced client-side before
+    API submission.
+  \item \textbf{Workflow tests}: Key user flows (demand submission, staging classification,
+    discharge download) are tested against a mocked API layer to verify state transitions and
+    error handling.
+\end{itemize}
+
+\subsection{Integration Testing}
+
+Integration tests cover end-to-end business scenarios across the full stack:
+
+\begin{enumerate}
+  \item \textbf{Import workflow}: Upload $\rightarrow$ extraction $\rightarrow$ staging
+    $\rightarrow$ classification $\rightarrow$ commit $\rightarrow$ verify catalog and stock
+    updated.
+  \item \textbf{Demand-to-delivery}: Submit demand $\rightarrow$ validate $\rightarrow$
+    generate discharge $\rightarrow$ confirm signature $\rightarrow$ verify stock decremented
+    and instance in \textit{en\_service}.
+  \item \textbf{Stock consistency}: Concurrent demand validations $\rightarrow$ verify
+    reservation constraints hold under parallel writes.
+\end{enumerate}
+
+% ─────────────────────────────────────────────────────────────
+\section{Performance Optimization}
+\label{sec:performance}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Database Optimization}
+
+The schema includes composite indexes on all high-traffic query paths identified during
+development:
+
+\begin{table}[H]
+\centering
+\caption{Composite database indexes and their target queries}
+\label{tab:indexes}
+\begin{tabular}{|L{5.5cm}|L{3.5cm}|L{5cm}|}
+\hline
+\rowcolor{uemfblue!15}
+\textbf{Index name} & \textbf{Columns} & \textbf{Query it optimizes} \\
+\hline\hline
+\textit{demande\_statut\_date\_idx}      & \textit{(statut, date\_demande)}          & Demand list filtered by status \\ \hline
+\textit{demande\_service\_statut\_idx}   & \textit{(id\_service, statut)}            & Per-service demand queries \\ \hline
+\textit{notif\_dest\_lu\_created\_idx}   & \textit{(destinataire, lu, created\_at)}  & Unread notification count \\ \hline
+\textit{mouvementstock\_res\_date\_idx}  & \textit{(id\_ressource, date\_mouvement)} & Movement history per resource \\ \hline
+\textit{instres\_svc\_statut\_idx}       & \textit{(id\_service\_actuel, statut)}    & Per-service instance queries \\ \hline
+\textit{ressource\_id\_type\_actif\_idx} & \textit{(id\_type, actif)}                & Catalog filtered by type \\ \hline
+\end{tabular}
+\end{table}
+
+ORM-level optimizations are applied consistently across all viewsets:
+\begin{lstlisting}[language=Python,
+    caption={N+1 prevention with select\_related and prefetch\_related}]
+# Single query with two joins: avoids N+1 on lignes and ressource
+queryset = Demande.objects.select_related(
+    'id_chef_demandeur', 'id_service', 'id_valide_par'
+).prefetch_related(
+    'lignes__id_ressource'
+).filter(statut='en_cours')
+\end{lstlisting}
+
+\subsection{Asynchronous Optimization}
+
+All operations exceeding 200\,ms are moved off the HTTP request thread:
+
+\begin{itemize}
+  \item \textbf{Document parsing}: pdfplumber extraction dispatched to the \textit{ocr}
+    queue immediately after upload, keeping the upload endpoint under 100\,ms.
+  \item \textbf{PDF generation}: Discharge PDF generation dispatched to the \textit{pdf}
+    queue, allowing the warehouse manager to continue working while the PDF renders in the
+    background.
+  \item \textbf{Audit logging}: \textit{AuditMiddleware} writes to \textit{JournalAudit} in a
+    daemon thread, adding zero latency to the HTTP response.
+  \item \textbf{Notification dispatch}: \textit{create\_notification()} is called from
+    Django signals and task callbacks, not from the view layer --- preventing notification
+    overhead from blocking API responses.
+\end{itemize}
+
+\subsection{Frontend Optimization}
+
+\begin{itemize}
+  \item \textbf{TanStack Query caching}~\cite{tanstackquery2024}: Server state is cached by
+    structured query keys. The notification bell polls every 30 seconds for the unread count.
+    Resource lists use stale-while-revalidate to render immediately from cache while refreshing
+    in the background.
+  \item \textbf{Lazy loading}: React Router v6 route-based code splitting ensures only the
+    current page's JavaScript is loaded.
+  \item \textbf{Optimistic updates}: The staging classification table uses optimistic UI updates
+    --- each row PATCH reflects immediately in the UI without waiting for the server response,
+    giving the warehouse manager a responsive classification experience across hundreds of items.
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────
+\section{Security}
+\label{sec:security}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Authentication Security}
+
+\begin{itemize}
+  \item JWT access tokens have an 8-hour TTL (\textit{ACCESS\_TOKEN\_LIFETIME}). Tokens are
+    passed as Bearer headers on every API request via an Axios request interceptor, which reads
+    the token from \textit{localStorage} and injects the \textit{Authorization} header
+    automatically.
+  \item Expired access tokens are refreshed transparently: the Axios response interceptor
+    catches 401 responses, calls \texttt{/api/auth/refresh/} using the stored refresh token,
+    queues the failed requests, and retries them with the new token --- invisible to the user.
+  \item On logout, both the access token and refresh token are cleared from
+    \textit{localStorage} and Zustand state. The \textit{djangorestframework-simplejwt} token
+    blacklist app is installed and available for a future server-side invalidation endpoint.
+\end{itemize}
+
+\subsection{Role-Based Access Control}
+
+Every API endpoint declares an explicit permission class~\cite{richardson2007restful}. There
+are no public endpoints except \texttt{/api/users/login/}. The principle of least privilege is
+enforced: the Financial Service cannot modify stock; the Department Head cannot access other
+services' demands; only the Admin can deactivate user accounts (deletion is intentionally
+disabled at the API level).
+
+\subsection{Data Integrity as a Security Layer}
+
+The \textit{JournalAudit} append-only trail provides non-repudiation: every data modification
+is permanently attributed to a specific authenticated user with their IP address and user
+agent. This makes it impossible to silently alter historical records without leaving a trace.
+
+\subsection{Infrastructure Security}
+
+\begin{itemize}
+  \item In production, only \textit{backend} (port 8000) and \textit{frontend} (port 5173)
+    expose ports to the host. PostgreSQL and Redis are accessible only within the Docker bridge
+    network.
+  \item Uploaded file paths (\texttt{marches/cps/}, \texttt{decharges/pdf/}) are not served
+    from a publicly accessible static URL --- access requires an authenticated API call.
+  \item All containers use \textit{restart: unless-stopped} to recover automatically from
+    crashes.
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────
+\section{Monitoring and Reliability}
+\label{sec:monitoring}
+% ─────────────────────────────────────────────────────────────
+
+\subsection{Logging Strategy}
+
+Django's logging framework is used throughout the application via
+\textit{logging.getLogger(\_\_name\_\_)} in task and view modules. Logs are emitted at three
+levels:
+\begin{itemize}
+  \item \textbf{INFO}: HTTP request/response pairs, Celery task start/completion
+  \item \textbf{WARNING}: Permission denials, validation failures, retry attempts
+  \item \textbf{ERROR}: Unhandled exceptions, extraction failures, database errors
+\end{itemize}
+
+\subsection{Failure Isolation}
+
+The three-queue Celery architecture provides natural failure isolation:
+\begin{itemize}
+  \item A crash in the \textit{ocr} queue (for example, a malformed PDF causing an extraction
+    exception) does not affect PDF generation (\textit{pdf} queue) or notification dispatch
+    (\textit{alerts} queue).
+  \item Failed tasks are retried with exponential backoff (up to 3 times for OCR and PDF
+    tasks, 2 times for discharge generation). After exhausting retries, the task result is
+    stored in the database with \textit{status=FAILURE} for operator inspection.
+\end{itemize}
+
+\subsection{Health Checks}
+
+The PostgreSQL container's \textit{pg\_isready} healthcheck is the only formal health endpoint
+currently implemented. A production deployment would extend this with:
+\begin{itemize}
+  \item \texttt{GET /api/health/} endpoint checking DB connectivity, Redis ping, and Celery
+    worker availability
+  \item Prometheus metrics export for Celery task queue depths
+\end{itemize}
 
 % ─────────────────────────────────────────────────────────────
 \section{Achieved Results}
 \label{sec:results}
 % ─────────────────────────────────────────────────────────────
 
-The FMPDF platform delivers measurable improvements across five dimensions compared to the
+The GestStock FMP platform delivers measurable improvements across five dimensions compared to the
 previous paper-based process:
 
 \begin{table}[H]
 \centering
 \caption{Measured improvements compared to the previous system}
 \label{tab:improvements}
-\begin{tabular}{@{}L{4.5cm} L{4cm} L{4cm}@{}}
-\toprule
-\textbf{Dimension} & \textbf{Before} & \textbf{After (FMPDF)} \\
-\midrule
-Procurement document processing & Manual re-entry, 1--2 days per document & Pipeline ingestion, under 5 minutes \\
-Stock visibility                 & Ad-hoc spreadsheets, always outdated    & Real-time, single source of truth \\
-Discharge generation          & Manual, handwritten, $\sim$30\,min per document & Automated PDF, under 60 seconds \\
-Traceability                     & None (paper trail frequently lost)      & Complete movement ledger, append-only \\
-Reporting                        & Manual cross-referencing, days of work  & Instant dashboard KPIs, exportable \\
-\bottomrule
+\begin{tabular}{|L{4.5cm}|L{4cm}|L{4cm}|}
+\hline
+\rowcolor{uemfblue!15}
+\textbf{Dimension} & \textbf{Before} & \textbf{After (GestStock FMP)} \\
+\hline\hline
+Procurement document processing & Manual re-entry, 1--2 days per document & Pipeline ingestion, under 5 minutes \\ \hline
+Stock visibility                 & Ad-hoc spreadsheets, always outdated    & Real-time, single source of truth \\ \hline
+Discharge generation             & Manual, handwritten, $\sim$30\,min per document & Automated PDF, under 60 seconds \\ \hline
+Traceability                     & None (paper trail frequently lost)      & Complete movement ledger, append-only \\ \hline
+Reporting                        & Manual cross-referencing, days of work  & Instant dashboard KPIs, exportable \\ \hline
 \end{tabular}
 \end{table}
 
@@ -39,11 +291,11 @@ Reporting                        & Manual cross-referencing, days of work  & Ins
 
 The platform covers the full resource lifecycle:
 \begin{itemize}
-  \item \textbf{32 database models} across 8 applications
+  \item \textbf{32 database models} across 9 Django applications
   \item \textbf{4 actor roles} with independently scoped permission sets
-  \item \textbf{6 Celery task types} across 3 named queues
+  \item \textbf{5 Celery task types} across 3 named queues
   \item \textbf{4 operational phases}: Entries, Resource Distribution, Tracking, Reporting
-  \item \textbf{5 stock movement types}: entry, sortie, return, transfert, rebut
+  \item \textbf{5 stock movement types}: \textit{entree}, \textit{sortie}, \textit{retour}, \textit{transfert}, \textit{rebut}
   \item \textbf{3 procurement document types}: public contract, purchase order, donation
 \end{itemize}
 
@@ -54,265 +306,175 @@ The platform covers the full resource lifecycle:
 
 \subsection{KPI Dashboard}
 
-The warehouse manager dashboard (\textit{/warehouse manager/dashboard}) aggregates real-time operational
-metrics from the reporting endpoints:
+The warehouse manager dashboard (\texttt{/gestionnaire/dashboard}) aggregates real-time
+operational metrics from the reporting endpoints:
 
 \begin{itemize}
-  \item Total pending demands (\textit{statut=en\_cours})
+  \item Total pending demands (\textit{statut} $\in$ \{\textit{en\_cours}, \textit{en\_instance}\})
   \item Stock alert count (resources where \textit{quantite\_disponible <= seuil\_alerte})
-  \item Discharges awaiting signature (\textit{statut=en\_attente\_signature})
+  \item Discharges awaiting signature (\textit{statut=non\_signe})
   \item Recent stock movements (last 7 days, by type)
   \item Procurement deadline alerts by severity level (info / warning / critique)
 \end{itemize}
 
-\subsection{Consumption Analysis}
-
-The \textit{ReportingPage} provides four analytical views rendered with \textbf{Recharts}:
-
-\begin{description}
-  \item[\textbf{Stock snapshot}] Point-in-time quantities per resource, filterable by type and
-    category, with color-coded alert threshold indicators.
-  \item[\textbf{Periodic stock evolution}] Line chart of \textit{quantite\_disponible} over a
-    configurable date range, built from \textit{MouvementStock} aggregations.
-  \item[\textbf{Procurement bilan}] Bar chart of received quantities by supplier and procurement
-    type over a selected year.
-  \item[\textbf{Purchase statistics}] Breakdown of procurement value and volume by article type,
-    category, and period.
-\end{description}
-
-% ─────────────────────────────────────────────────────────────
-\section{AI Chat Assistant --- Proof of Concept}
-\label{sec:ai-poc}
-% ─────────────────────────────────────────────────────────────
-
-\subsection{Motivation}
-
-While the platform's import pipeline uses deterministic rule-based extraction (not AI), this
-project includes a genuine AI contribution as a proof-of-concept: a \textbf{conversational
-assistant} that allows warehouse managers and service heads to query live warehouse data using natural
-language, without writing SQL or navigating multiple pages of the interface.
-
-This assistant is implemented using a \textbf{locally hosted large language model}
-(Ollama~\cite{ollama2024} + Mistral 7B~\cite{jiang2023mistral}) with no data sent to external
-cloud APIs, complying with institutional privacy
-requirements.
-
-\subsection{Architecture}
-
 \begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  box/.style={draw, rectangle, rounded corners=4pt, fill=uemfblue!10,
-              minimum width=4cm, minimum height=0.8cm, font=\small, align=center},
-  llm/.style={draw, rectangle, rounded corners=4pt, fill=orange!15,
-              minimum width=4cm, minimum height=0.8cm, font=\small\bfseries,
-              align=center},
-  >=Latex, node distance=0.9cm
-]
-  \node[box]  (ui)     {React Chat UI};
-  \node[box, below=of ui]     (api)    {POST /api/chat/query/\\{\footnotesize Django ChatQueryView}};
-  \node[box, below=of api]    (intent) {Intent Parser\\{\footnotesize regex pattern matching}};
-  \node[box, below=of intent] (orm)    {ORM Query Builder\\{\footnotesize read-only PostgreSQL access}};
-  \node[box, below=of orm]    (ctx)    {Context Builder\\{\footnotesize structured data $\to$ prompt}};
-  \node[llm, below=of ctx]    (llm)    {Ollama + Mistral 7B\\{\footnotesize local inference, port 11434}};
-  \node[box, below=of llm]    (resp)   {Natural Language Response\\{\footnotesize returned to React UI}};
-
-  \draw[->] (ui)     -- (api);
-  \draw[->] (api)    -- (intent);
-  \draw[->] (intent) -- (orm);
-  \draw[->] (orm)    -- (ctx);
-  \draw[->] (ctx)    -- (llm);
-  \draw[->] (llm)    -- (resp);
-
-  \node[right=0.5cm of intent, font=\tiny\itshape, text width=3cm] {4 intent patterns};
-  \node[right=0.5cm of orm,    font=\tiny\itshape, text width=3cm] {read-only, no mutations};
-  \node[right=0.5cm of llm,    font=\tiny\itshape, text width=3cm] {on-premises, GDPR-safe};
-\end{tikzpicture}
-\caption{AI Chat Assistant POC architecture}
-\label{fig:ai-arch}
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_dashboard.png}
+  \vspace{0.3cm}
+  \caption{Warehouse manager KPI dashboard}
+  \label{fig:screenshot-dashboard}
 \end{figure}
 
-\subsection{Docker Service}
+\subsection{Consumption Analysis}
 
-\begin{warningbox}[Implementation Status]
-The Ollama Docker service and the AI chat assistant are currently in development and will be
-integrated in the final phase of Sprint~6. The architecture and code presented in this section
-constitute the technical specification for the planned implementation.
-\end{warningbox}
-
-The \textit{ollama} service will be added to \textit{docker-compose.yml} as part of the AI assistant implementation:
-
-\begin{lstlisting}[language=docker, caption={Ollama Docker service configuration (planned)}]
-  ollama:
-    image: ollama/ollama
-    volumes:
-      - ollama_models:/root/.ollama
-    ports:
-      - "11434:11434"
-    restart: unless-stopped
-\end{lstlisting}
-
-The Mistral 7B model will be pulled on first startup:
-\begin{lstlisting}[language=bash, caption={Pull Mistral 7B into the Ollama container}]
-docker exec -it ollama ollama pull mistral
-\end{lstlisting}
-
-\subsection{Django Implementation}
-
-A new \textit{chat} Django application provides the API endpoint:
-
-\begin{lstlisting}[language=Python, caption={Intent parser --- maps natural language to ORM queries}]
-# chat/services.py
-
-INTENT_PATTERNS = [
-    (r'stock\s+(?:de\s+)?(.+)',        'stock_query'),
-    (r'decharges?\s+en\s+attente', 'pending_decharges'),
-    (r'mouvements?\s+(?:de\s+)?(.+)',  'movement_history'),
-    (r'demandes?\s+en\s+cours',        'pending_demands'),
-]
-
-def parse_intent(message: str) -> dict:
-    msg = message.lower().strip()
-    for pattern, intent_type in INTENT_PATTERNS:
-        match = re.search(pattern, msg)
-        if match:
-            return {
-                'type': intent_type,
-                'entity': match.group(1).strip()
-                          if match.lastindex else None
-            }
-    return {'type': 'unknown', 'entity': None}
-\end{lstlisting}
-
-\begin{lstlisting}[language=Python, caption={ORM query builder --- read-only data access}]
-# chat/services.py
-
-def execute_intent(intent: dict) -> dict:
-    if intent['type'] == 'stock_query' and intent['entity']:
-        stocks = Stock.objects.filter(
-            id_ressource__designation__icontains=intent['entity']
-        ).select_related('id_ressource')
-        return {
-            'type': 'stock',
-            'data': [
-                {
-                    'designation': s.id_ressource.designation,
-                    'disponible':  s.quantite_disponible,
-                    'reservee':    s.quantite_reservee,
-                    'alerte':      s.est_en_alerte,
-                }
-                for s in stocks
-            ]
-        }
-
-    elif intent['type'] == 'pending_decharges':
-        decharges = Decharge.objects.filter(
-            statut='en_attente_signature'
-        ).select_related('id_demande__id_service')
-        return {
-            'type': 'decharges',
-            'data': [
-                {
-                    'numero':  d.numero_decharge,
-                    'service': d.id_demande.id_service.nom_service,
-                    'date':    str(d.date_generation.date()),
-                }
-                for d in decharges
-            ]
-        }
-    # ... additional intent handlers
-
-    return {'type': 'unknown', 'data': []}
-\end{lstlisting}
-
-\begin{lstlisting}[language=Python, caption={Ollama API call with context injection}]
-# chat/services.py
-
-OLLAMA_URL = "http://ollama:11434/api/generate"
-
-def query_ollama(user_message: str, context_data: dict) -> str:
-    prompt = (
-        "You are a warehouse assistant for FMPDF.\n"
-        "Answer the user's question using ONLY the data provided below.\n"
-        "Do not invent information. If the data is empty, say so clearly.\n\n"
-        f"DATA:\n{json.dumps(context_data, ensure_ascii=False, indent=2)}\n\n"
-        f"USER QUESTION: {user_message}\n\nANSWER:"
-    )
-
-    response = requests.post(OLLAMA_URL, json={
-        'model':  'mistral',
-        'prompt': prompt,
-        'stream': False,
-    }, timeout=30)
-
-    return response.json().get('response',
-                               'Unable to generate response.')
-\end{lstlisting}
-
-\begin{lstlisting}[language=Python, caption={ChatQueryView --- POST /api/chat/query/}]
-# chat/views.py
-
-class ChatQueryView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        message = request.data.get('message', '').strip()
-        if not message:
-            return Response({'error': 'Message required.'}, status=400)
-
-        intent       = parse_intent(message)
-        context      = execute_intent(intent)
-        llm_response = query_ollama(message, context)
-
-        return Response({
-            'message':  message,
-            'intent':   intent['type'],
-            'response': llm_response,
-        })
-\end{lstlisting}
-
-\subsection{Design Constraints Respected}
+The \textit{ReportingPage} provides seven analytical tabs rendered with \textbf{Recharts}:
 
 \begin{table}[H]
 \centering
-\caption{AI assistant design constraints and their implementation}
-\label{tab:ai-constraints}
-\begin{tabular}{@{}L{4cm} L{9cm}@{}}
-\toprule
-\textbf{Constraint} & \textbf{How it is met} \\
-\midrule
-Local inference only      & Ollama runs Mistral 7B entirely on the institution's server; no data leaves the internal Docker network \\
-Read-only data access     & The \textit{execute\_intent()} function only calls \textit{.filter()}, \textit{.select\_related()}, and \textit{.count()} --- never \textit{.create()}, \textit{.update()}, or \textit{.delete()} \\
-Context injection (not RAG) & Structured ORM query results are formatted as JSON and injected into the Mistral prompt; no vector database required for v1 \\
-Scoped to warehouse data  & The system prompt explicitly instructs Mistral to answer only from the provided data and refuse off-topic queries \\
-\bottomrule
+\caption{Analytical tabs in the ReportingPage}
+\label{tab:reporting-views}
+\begin{tabular}{|L{4.5cm}|L{8.5cm}|}
+\hline
+\rowcolor{uemfblue!15}
+\textbf{Tab} & \textbf{Content} \\
+\hline\hline
+Statistiques Demandes   & Monthly demand volume, breakdown by status and urgency, top~10
+                          most requested resources, and demand count per service. \\ \hline
+Décharges \& Signatures & Monthly discharge flux, consumable vs.\ asset split, average
+                          signature delay by month, and discharge volume by recipient
+                          service. \\ \hline
+Retours Matériel        & Monthly return volume, breakdown by return reason and decision,
+                          reallocation and restock rate, and top~10 most returned
+                          equipment. \\ \hline
+Inventaire \& Instances & Asset distribution by status and condition, fleet value by
+                          category (treemap), fleet age, utilization rate by resource
+                          type, and allocation by service. \\ \hline
+État du Stock           & Two subtabs: point-in-time quantities per resource with alert
+                          indicators (Instantané), and stock evolution over a configurable
+                          date range built from \textit{MouvementStock} aggregations
+                          (Périodique). \\ \hline
+Bilan Annuel            & Monthly acquisition chart, consumption by procuring entity, and
+                          detailed procurement tracking for the selected year. \\ \hline
+Statistiques Achats     & Monthly purchase volume, top~10 most ordered articles, and
+                          top~5 suppliers by volume. \\ \hline
 \end{tabular}
 \end{table}
 
-\subsection{Example Interactions}
+\begin{figure}[H]
+  \centering
+  \vspace{0.3cm}
+  \includegraphics[width=0.85\textwidth]{figures/screenshot_demandes_stats_1.png}
+  \vspace{0.3cm}
+  \caption{Demand analytics (1/3)}
+  \label{fig:screenshot-demandes-stats-1}
+\end{figure}
+
+% ── Group 1: figures 5.3–5.5 ─────────────────────────────────
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_demandes_stats_2.png}
+  \caption{Demand analytics (2/3)}
+  \label{fig:screenshot-demandes-stats-2}
+\end{figure}
 
 \begin{figure}[H]
-\centering
-\begin{tcolorbox}[
-  colback=white, colframe=uemfblue!40, arc=6pt,
-  title={\small\bfseries AI Chat Assistant --- Example Session},
-  fonttitle=\small
-]
-  \textbf{User:} Quel est le stock de papier A4 ?\\[4pt]
-  \textit{Intent detected: \textit{stock\_query}, entity: ``papier a4''}\\[2pt]
-  \textbf{Assistant:} Le stock actuel de Papier A4 (Ramette 500 feuilles) est de
-  \textbf{143 unit\'{e}s disponibles}, dont 20 r\'{e}serv\'{e}es pour des requests en cours.
-  Le alert threshold est fix\'{e} \`{a} 50 unit\'{e}s --- le stock est \textbf{suffisant}.\\[8pt]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_demandes_stats_3.png}
+  \caption{Demand analytics (3/3)}
+  \label{fig:screenshot-demandes-stats-3}
+\end{figure}
 
-  \textbf{User:} Quelles discharges sont en attente de signature ?\\[4pt]
-  \textit{Intent detected: \textit{pending\_decharges}}\\[2pt]
-  \textbf{Assistant:} Il y a actuellement \textbf{3 discharges} en attente de signature :\\
-  \quad $\bullet$ DCH-2026-0041 --- Service de Cardiologie (g\'{e}n\'{e}r\'{e}e le 28/05/2026)\\
-  \quad $\bullet$ DCH-2026-0042 --- Laboratoire d'Anatomie (g\'{e}n\'{e}r\'{e}e le 29/05/2026)\\
-  \quad $\bullet$ DCH-2026-0043 --- Service Administratif (g\'{e}n\'{e}r\'{e}e le 31/05/2026)
-\end{tcolorbox}
-\caption{Example AI assistant interaction --- natural language queries answered from live data}
-\label{fig:ai-example}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_retours_stats_1.png}
+  \caption{Return analytics (1/3)}
+  \label{fig:screenshot-retours-stats-1}
+\end{figure}
+
+\clearpage
+% ── Group 2: figures 5.6–5.8 ─────────────────────────────────
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_retours_stats_2.png}
+  \caption{Return analytics (2/3)}
+  \label{fig:screenshot-retours-stats-2}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_retours_stats_3.png}
+  \caption{Return analytics (3/3)}
+  \label{fig:screenshot-retours-stats-3}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_bilan_annuel_1.png}
+  \caption{Annual bilan (1/2)}
+  \label{fig:screenshot-bilan-1}
+\end{figure}
+
+\clearpage
+% ── Group 3: figures 5.9–5.11 ────────────────────────────────
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_bilan_annuel_2.png}
+  \caption{Annual bilan (2/2)}
+  \label{fig:screenshot-bilan-2}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_achats_stats_1.png}
+  \caption{Purchase statistics --- monthly purchase volume}
+  \label{fig:screenshot-achats-stats-1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_stock_instantane.png}
+  \caption{Stock snapshot (Instantan\'{e})}
+  \label{fig:screenshot-stock-instantane}
+\end{figure}
+
+\clearpage
+% ── Group 4: figures 5.12–5.14 ───────────────────────────────
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_stock_instantane2.png}
+  \caption{Stock snapshot (P\'{e}riodique)}
+  \label{fig:screenshot-stock-periodique}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_inventaire_treemap.png}
+  \caption{Fleet value treemap}
+  \label{fig:screenshot-treemap}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_decharges_signatures_1.png}
+  \caption{Discharge analytics (1/3)}
+  \label{fig:screenshot-decharges-stats-1}
+\end{figure}
+
+\clearpage
+% ── Group 5: figures 5.15–5.16 ───────────────────────────────
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_decharges_signatures_2.png}
+  \caption{Discharge analytics (2/3)}
+  \label{fig:screenshot-decharges-stats-2}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figures/screenshot_decharges_signatures_3.png}
+  \caption{Discharge analytics (3/3)}
+  \label{fig:screenshot-decharges-stats-3}
 \end{figure}
 
 % ─────────────────────────────────────────────────────────────
@@ -326,11 +488,11 @@ Scoped to warehouse data  & The system prompt explicitly instructs Mistral to an
   \item \textbf{Horizontal scaling}: The three Celery queues (\textit{ocr}, \textit{pdf},
     \textit{alerts}) can be scaled independently by adding worker container replicas in the
     \textit{docker-compose.yml}.
-  \item \textbf{Query scalability}: Composite indexes on the seven highest-traffic query paths
+  \item \textbf{Query scalability}: Composite indexes on the six highest-traffic query paths
     ensure sub-500\,ms list endpoint responses for datasets up to 10,000 rows.
   \item \textbf{Storage scalability}: Named Docker volumes decouple storage from compute.
-    Migrating to a managed PostgreSQL service (for example, RDS, Azure Database) requires only a
-    connection string change.
+    Migrating to a managed PostgreSQL service (for example, RDS, Azure Database) requires only
+    a connection string change.
 \end{itemize}
 
 \subsection{Maintainability}
@@ -353,7 +515,8 @@ Scoped to warehouse data  & The system prompt explicitly instructs Mistral to an
     \textit{select\_for\_update()} where needed.
   \item \textbf{Database constraints}: Critical business rules are enforced at both the
     application layer (\textit{clean()}) and the database layer (\textit{CheckConstraint}).
-  \item \textbf{Retry strategy}: Celery tasks retry up to 3 times on transient failures.
+  \item \textbf{Retry strategy}: Celery tasks retry with exponential backoff on transient
+    failures (up to 3 times for OCR and PDF tasks, 2 times for discharge generation).
 \end{itemize}
 
 % ─────────────────────────────────────────────────────────────
@@ -375,9 +538,10 @@ Scoped to warehouse data  & The system prompt explicitly instructs Mistral to an
     (what has happened) but not predictive (what will run out). There is no forecasting
     engine for stock replenishment planning.
 
-  \item[\textbf{AI assistant scope}] The conversational assistant POC supports only 4
-    intent patterns. It cannot handle complex analytical questions, multi-turn conversations,
-    or questions combining multiple data domains.
+  \item[\textbf{AI assistant scope}] The conversational assistant is constrained to its
+    11 pre-defined tool functions. Questions requiring ad-hoc aggregations, cross-domain
+    analysis beyond the available tools, or accumulated context across multiple sessions
+    fall outside its current scope.
 
   \item[\textbf{Single-node deployment}] The current Docker Compose setup is appropriate for
     a single-institution deployment but does not support multi-node clustering or
@@ -390,9 +554,9 @@ Scoped to warehouse data  & The system prompt explicitly instructs Mistral to an
 % ─────────────────────────────────────────────────────────────
 
 The current system provides a solid foundation. The following extensions are proposed for
-future development phases, ordered by technical maturity and implementation complexity:
+future development phases, prioritized by impact and technical maturity:
 
-\subsection{Near-term Extensions (6--12 months)}
+\subsection{Planned Extensions}
 
 \begin{description}
   \item[\textbf{NLP-based extraction}] Replace the regex \textit{Extractor} with an
@@ -400,40 +564,21 @@ future development phases, ordered by technical maturity and implementation comp
     multilingual BERT model) to improve extraction accuracy on non-standard documents and
     Arabic-language procurement files.
 
-  \item[\textbf{Full AI assistant implementation}] Extend the conversational assistant POC
-    to support multi-turn conversations, all operational data domains, and a vector-search
-    RAG pipeline over historical documents (procurement archives, discharge PDFs).
+  \item[\textbf{Full AI assistant implementation}] Extend the current conversational
+    assistant to support multi-turn conversations with session persistence, expand the tool
+    set to cover all operational data domains, and add a vector-search RAG pipeline over
+    historical documents (procurement archives, discharge PDFs).
 
   \item[\textbf{Predictive stock forecasting}] Implement a time-series model (Prophet or
     ARIMA) trained on \textit{MouvementStock} history~\cite{kleppmann2017designing} to predict
     stock depletion dates and trigger proactive replenishment alerts.
-\end{description}
 
-\subsection{Medium-term Architecture Evolution (1--2 years)}
-
-\begin{description}
   \item[\textbf{Data warehouse layer}] Build an OLAP data warehouse (Star Schema) fed by
     the operational PostgreSQL database via a nightly ETL job, enabling complex
     multi-dimensional analytics without impacting production query performance.
 
   \item[\textbf{BI dashboards}] Connect a Business Intelligence tool (Apache Superset,
     Metabase) to the data warehouse for self-service analytics by non-technical users.
-
-  \item[\textbf{Kafka event streaming}] Replace the synchronous Django signal bus with
-    Apache Kafka for event streaming, enabling real-time analytics, event replay, and
-    multi-system integration (for example, SAP, financial ERP systems).
-\end{description}
-
-\subsection{Long-term Vision}
-
-\begin{description}
-  \item[\textbf{Apache Airflow orchestration}] Replace django-celery-beat with Apache Airflow
-    for pipeline orchestration, providing a DAG-based workflow UI, dependency management,
-    and SLA monitoring for complex multi-step pipelines.
-
-  \item[\textbf{Multi-institution deployment}] Extend the platform to a multi-tenant SaaS
-    architecture serving multiple Moroccan public institutions, with institution-level data
-    isolation and a shared analytics layer for cross-institutional benchmarking.
 
   \item[\textbf{Anomaly detection}] Apply unsupervised learning to the movement ledger to
     detect unusual procurement patterns, potential fraud, or supply chain disruptions in
@@ -442,34 +587,31 @@ future development phases, ordered by technical maturity and implementation comp
 
 \subsection{Data Engineering Maturity Summary}
 
-Table~\ref{tab:de-concepts} summarizes the data engineering concepts present in the current
-system and their implementation status:
-
 \begin{table}[H]
 \centering
-\caption{Data engineering concept coverage in FMPDF}
+\caption{Data engineering concept coverage in GestStock FMP}
 \label{tab:de-concepts}
-\begin{tabular}{@{}L{5cm} C{2.2cm} L{5.3cm}@{}}
-\toprule
+\begin{tabular}{|L{5cm}|C{2.2cm}|L{5.3cm}|}
+\hline
+\rowcolor{uemfblue!15}
 \textbf{DE Concept} & \textbf{Status} & \textbf{Implementation} \\
-\midrule
-ETL pipeline                  & \checkmark          & 6-step import pipeline \\
-Staging area                  & \checkmark          & \textit{StagingItem} quarantine table \\
-Data validation layer         & \checkmark          & Human-in-the-loop + DB constraints \\
-Async distributed processing  & \checkmark          & Celery / Redis / 3 queues \\
-Event logging                 & \checkmark          & \textit{MouvementStock} ledger \\
-Immutable ledger              & \checkmark          & Append-only movement records \\
-Workflow orchestration        & \checkmark          & django-celery-beat periodic tasks \\
-Data normalization            & \checkmark          & Unit normalization, designation cleaning \\
-Transaction management        & \checkmark          & \textit{transaction.atomic()} + \textit{select\_for\_update} \\
-Auditability                  & \checkmark          & \textit{JournalAudit} append-only trail \\
-Queue-based processing        & \checkmark          & Named queues: ocr / pdf / alerts \\
-Operational analytics         & \checkmark          & Dashboard, KPI endpoints, Recharts \\
-Semantic query layer (AI)     & \checkmark\ (POC)   & Ollama + Mistral 7B + intent parser \\
-Predictive analytics          & Planned             & Future: Prophet / ARIMA forecasting \\
-Data warehouse                & Planned             & Future: Star Schema + Airflow \\
-Real-time streaming           & Planned             & Future: Apache Kafka \\
-\bottomrule
+\hline\hline
+ETL pipeline                  & \checkmark          & 6-step import pipeline \\ \hline
+Staging area                  & \checkmark          & \textit{StagingItem} quarantine table \\ \hline
+Data validation layer         & \checkmark          & Human-in-the-loop + DB constraints \\ \hline
+Async distributed processing  & \checkmark          & Celery / Redis / 3 queues \\ \hline
+Event logging                 & \checkmark          & \textit{MouvementStock} ledger \\ \hline
+Immutable ledger              & \checkmark          & Append-only movement records \\ \hline
+Workflow orchestration        & \checkmark          & django-celery-beat periodic tasks \\ \hline
+Data normalization            & \checkmark          & Unit normalization, designation cleaning \\ \hline
+Transaction management        & \checkmark          & \textit{transaction.atomic()} + \textit{select\_for\_update} \\ \hline
+Auditability                  & \checkmark          & \textit{JournalAudit} append-only trail \\ \hline
+Queue-based processing        & \checkmark          & Named queues: ocr / pdf / alerts \\ \hline
+Operational analytics         & \checkmark          & Dashboard, KPI endpoints, Recharts \\ \hline
+Semantic query layer (AI)     & \checkmark          & Ollama + Mistral 7B + 11 tool functions \\ \hline
+Predictive analytics          & Planned             & Future: Prophet / ARIMA forecasting \\ \hline
+Data warehouse                & Planned             & Future: Star Schema + Airflow \\ \hline
+Real-time streaming           & Planned             & Future: Apache Kafka \\ \hline
 \end{tabular}
 \end{table}
 
@@ -478,11 +620,10 @@ Real-time streaming           & Planned             & Future: Apache Kafka \\
 \label{sec:chap5-summary}
 % ─────────────────────────────────────────────────────────────
 
-This chapter presented the concrete results delivered by the FMPDF platform, demonstrating
-measurable improvements over the previous paper-based system. The dashboard and analytics layer
-was described, along with the AI conversational assistant proof-of-concept --- the project's
-primary innovation contribution --- which enables natural language querying of live warehouse
-data using a locally hosted Mistral 7B model via Ollama. A technical evaluation confirmed
-the system's scalability, maintainability, and reliability. Current limitations were acknowledged
-honestly, and a roadmap for future evolution was proposed, positioning the platform as a
-foundation for a full institutional data engineering ecosystem.
+The GestStock FMP platform delivers measurable improvements over the previous paper-based system.
+Dockerized deployment, composite indexes, asynchronous task offloading, and TanStack Query
+caching together keep response times well within the 500\,ms target while ensuring
+reproducibility and reliability. A technical evaluation confirmed scalability, maintainability,
+and reliability across all layers. A prioritized roadmap --- from NLP extraction and predictive
+analytics to a data warehouse and BI layer --- positions GestStock FMP as a foundation for a full
+institutional data engineering ecosystem.

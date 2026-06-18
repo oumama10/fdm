@@ -1,0 +1,17 @@
+# Development override for docker-compose.yml.
+#
+# Fixes slow bind-mount hot-reload on Windows/WSL2 (NTFS -> Linux FS translation
+# over the Docker Desktop WSL2 backend) by forcing polling-based file watching
+# instead of relying on inotify events, which don't propagate reliably across
+# that boundary.
+#
+# Usage:
+#   docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  backend:
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+  frontend:
+    environment:
+      - CHOKIDAR_USEPOLLING=true

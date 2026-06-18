@@ -1,11 +1,11 @@
-% ============================================================
+﻿% ============================================================
 %  CHAPTER 2 — Literature Review
 % ============================================================
 \chapter{Literature Review}
 \label{chap:literature}
 
 \begin{infobox}[Chapter Overview]
-This chapter reviews the existing body of knowledge relevant to the FMPDF platform. It
+This chapter reviews the existing body of knowledge relevant to the GestStock FMP platform. It
 examines existing warehouse management solutions, ETL pipeline design patterns, document
 extraction approaches, asset tracking methodologies, and security frameworks. The review
 positions the platform within the current state of the art and justifies the technical
@@ -53,7 +53,7 @@ Second, commercial ERP modules are designed for private-sector procurement workf
 differ fundamentally from the regulatory framework governing public procurement in Morocco,
 where contracts follow specific typologies (march\'{e}, bon de commande, donation) with
 distinct deadline and penalty structures. Third, these platforms offer no mechanism for the
-document ingestion workflow that is central to the FMPDF use case --- the automated
+document ingestion workflow that is central to the GestStock FMP use case --- the automated
 extraction of article lines from supplier procurement documents.
 
 \subsection{Open-Source Warehouse Management Solutions}
@@ -81,9 +81,9 @@ inventory asset tracking are not natively supported. Customizing these platforms
 institutional requirements would require extensive development effort comparable to building
 a purpose-built solution, without the benefit of a clean domain model.
 
-\subsection{Positioning of the FMPDF Platform}
+\subsection{Positioning of the GestStock FMP Platform}
 
-The FMPDF platform occupies a distinct position relative to existing solutions: it is a
+The GestStock FMP platform occupies a distinct position relative to existing solutions: it is a
 purpose-built, domain-specific warehouse management system designed exclusively for the
 operational workflows of a Moroccan public medical faculty. Unlike generic ERP platforms,
 it models the four phases of the institutional resource lifecycle (Entries, Resource
@@ -99,7 +99,7 @@ eliminates the manual re-entry that characterizes existing processes.
 The Extract-Transform-Load (ETL) pattern is the foundational paradigm for data integration
 pipelines~\cite{kimball2004}. In the classic formulation, data is extracted from source
 systems, transformed to match the target schema and quality standards, and loaded into a
-destination data store. The FMPDF import pipeline implements an extended variant of this
+destination data store. The GestStock FMP import pipeline implements an extended variant of this
 pattern with an additional human validation stage between transformation and loading.
 
 \subsection{Human-in-the-Loop Data Validation}
@@ -115,7 +115,7 @@ Kleppmann~\cite{kleppmann2017designing} describes the quarantine pattern as a st
 that isolates unvalidated records from the production data store until a human reviewer has
 confirmed their quality. This pattern is particularly well-suited to procurement document
 ingestion, where the variability of supplier formatting makes fully automated classification
-unreliable. The FMPDF platform adopts this pattern as the foundation of its import
+unreliable. The GestStock FMP platform adopts this pattern as the foundation of its import
 pipeline, as detailed in Chapter~4.
 
 \subsection{Asynchronous Pipeline Execution}
@@ -140,7 +140,7 @@ serves three functions: it isolates unvalidated data from production queries, it
 workspace for human review and correction, and it preserves the original extracted values
 for comparison against the committed result. Each staging record tracks its validation lifecycle through an explicit status state
 machine --- from initial extraction through human review to either approval and catalog
-commitment or rejection. The concrete implementation of this pattern in the FMPDF platform
+commitment or rejection. The concrete implementation of this pattern in the GestStock FMP platform
 is described in Chapter~4.
 
 % ─────────────────────────────────────────────────────────────
@@ -177,7 +177,7 @@ source documents follow consistent supplier-specific formats, deterministic rule
 achieve high extraction accuracy with zero infrastructure requirements and fully transparent
 failure modes.
 
-The FMPDF platform adopts this approach through the \textit{Extractor} component, which
+The GestStock FMP platform adopts this approach through the \textit{Extractor} component, which
 uses regular expressions to parse procurement document structure, extract article lines, and
 identify supplier metadata. The deterministic nature of this extraction means that every
 extraction failure has an identifiable cause and can be corrected by updating the extraction
@@ -209,7 +209,7 @@ describes a specific unit with its own serial number, location, condition, and l
 history. This separation is the canonical pattern for inventory systems that must track
 individual physical units rather than aggregate quantities.
 
-The FMPDF platform applies this pattern to the \textit{bien inventaire} resource type,
+The GestStock FMP platform applies this pattern to the \textit{bien inventaire} resource type,
 creating one \textit{InstanceRessource} record per received physical unit with an
 auto-generated serial number in \textit{INV-YYYY-XXXX} format. Consumable resources, which
 are interchangeable and tracked by aggregate quantity, use a simpler \textit{Stock} model
@@ -227,10 +227,11 @@ event log, providing a complete and tamper-evident history of all stock movement
 
 This approach is particularly valuable in institutional contexts where regulatory audits may
 require demonstrating the chain of custody for any resource from acquisition to
-decommissioning. The FMPDF platform implements this pattern through the
+decommissioning. The GestStock FMP platform implements this pattern through the
 \textit{MouvementStock} model, which additionally carries a polymorphic source reference
 linking each movement to its originating business document.
 
+\newpage
 % ─────────────────────────────────────────────────────────────
 \section{Security and Access Control in Institutional Systems}
 \label{sec:lit-security}
@@ -244,7 +245,7 @@ associated with roles rather than individual users, and users acquire permission
 assigned to roles. This model maps naturally onto institutional hierarchies where job
 functions determine access boundaries.
 
-The FMPDF platform implements RBAC through four roles (Administrator, Warehouse Manager,
+The GestStock FMP platform implements RBAC through four roles (Administrator, Warehouse Manager,
 Department Head, Financial Service) enforced at the API layer through custom Django REST
 Framework permission classes. The choice to enforce permissions at the API layer rather
 than the database layer provides a single enforcement point that is testable, auditable,
@@ -257,7 +258,7 @@ suitable for REST APIs. Access tokens encode the user's identity and claims, are
 with a server secret, and expire after a configurable lifetime. Refresh tokens allow silent
 re-authentication without requiring the user to log in again.
 
-The FMPDF platform uses \textit{djangorestframework-simplejwt}~\cite{simplejwt2024} with
+The GestStock FMP platform uses \textit{djangorestframework-simplejwt}~\cite{simplejwt2024} with
 8-hour access token expiry and 7-day refresh token expiry. A response interceptor in the
 React frontend handles 401 responses by silently refreshing the access token, providing a
 seamless user experience while maintaining strong security boundaries.
@@ -267,7 +268,7 @@ seamless user experience while maintaining strong security boundaries.
 Regulatory compliance in institutional environments typically requires an audit trail that
 records who performed each action, when, and what changed~\cite{saltzer1975protection}. The
 classic approach uses database triggers or application-level logging to capture change
-events. The FMPDF platform implements audit logging through a custom Django middleware
+events. The GestStock FMP platform implements audit logging through a custom Django middleware
 (\textit{AuditMiddleware}) that intercepts every mutating HTTP request and writes a
 structured record to an append-only \textit{JournalAudit} table, capturing the
 authenticated user, endpoint, IP address, and full before/after state of the modified
@@ -292,18 +293,19 @@ Ollama~\cite{ollama2024} allow competitive-quality models like
 Mistral~7B~\cite{jiang2023mistral} to run entirely on-premises, eliminating data
 exfiltration risks.
 
-The FMPDF AI assistant proof-of-concept uses an intent-classification approach rather than
-full Text-to-SQL: the user query is classified into a predefined intent category, which
-maps to a pre-validated Django ORM query. This hybrid approach trades generality for safety
-and auditability --- the set of possible database operations is bounded and verifiable,
-which is appropriate for an institutional deployment.
+The GestStock FMP AI assistant uses function/tool calling rather than full Text-to-SQL: the LLM is
+given a fixed schema of 11 read-only tool functions and autonomously decides which to invoke
+based on the user's query, including invoking multiple tools for compound questions. This
+approach trades the generality of free-form SQL generation for safety and auditability ---
+the set of possible database operations is bounded to the registered tool functions and
+fully verifiable, which is appropriate for an institutional deployment.
 
 % ─────────────────────────────────────────────────────────────
 \section{Chapter Summary}
 \label{sec:chap2-summary}
 % ─────────────────────────────────────────────────────────────
 
-This chapter reviewed the state of the art across five domains relevant to the FMPDF
+This chapter reviewed the state of the art across five domains relevant to the GestStock FMP
 platform. Commercial and open-source warehouse management systems were found to be
 unsuitable for the institutional context due to cost, customization requirements, and
 absence of document ingestion capabilities. ETL design patterns --- particularly the
@@ -314,5 +316,5 @@ The Resource-Instance pattern and event sourcing provide the asset tracking foun
 RBAC and JWT authentication address the security requirements. Finally, locally hosted LLMs
 provide a viable path to natural language querying without data privacy compromise.
 
-The following chapter presents the system design and architecture of the FMPDF platform,
+The following chapter presents the system design and architecture of the GestStock FMP platform,
 grounded in the foundations established here.
