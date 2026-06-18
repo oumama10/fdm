@@ -46,6 +46,7 @@ LOCAL_APPS = [
 	"apps.returns.apps.ReturnsConfig",
 	"apps.alerts.apps.AlertsConfig",
 	"apps.reporting.apps.ReportingConfig",
+	"apps.chat.apps.ChatConfig",
 	"apps.core.apps.CoreConfig",
 ]
 
@@ -137,6 +138,11 @@ STORAGES = {
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path("/app/media")
+
+# ── AI Chat Assistant ─────────────────────────────────────────────────────────
+LLM_BASE_URL = env("LLM_BASE_URL", default="https://api.groq.com/openai/v1")
+LLM_API_KEY = env("LLM_API_KEY", default="")
+LLM_MODEL = env("LLM_MODEL", default="llama-3.1-8b-instant")
 
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

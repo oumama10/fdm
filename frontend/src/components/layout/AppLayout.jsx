@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import NotificationBell from './NotificationBell';
+import ChatWidget from '../chat/ChatWidget';
 import logo from '../../assets/logos_usmba_fmpdf.png';
 
 const sidebarConfig = {
@@ -380,6 +381,7 @@ export default function AppLayout() {
           <Outlet />
         </div>
       </main>
+      {(role === 'gestionnaire_magasin' || role === 'admin') && <ChatWidget />}
     </div>
   );
 }

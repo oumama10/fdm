@@ -37,7 +37,24 @@ make migrate
 
 # 6. Créer un compte administrateur
 make superuser
+
+# 7. (Optionnel) Créer des comptes de test, un par rôle
+make seed-test-users
 ```
+
+---
+
+## Comptes de test
+
+`make seed-test-users` crée un compte par rôle, avec un mot de passe fixe (à usage
+de développement/démo uniquement — ne jamais utiliser en production) :
+
+| Rôle | Email | Mot de passe |
+|---|---|---|
+| Administrateur | `admin@test.com` | `admin123` |
+| Service Financière | `financiere@test.com` | `financiere123` |
+| Gestionnaire Magasin | `gestionnaire@test.com` | `gestionnaire123` |
+| Chef de Service | `chef@test.com` | `chef123` |
 
 ---
 
@@ -61,6 +78,7 @@ make down        # Arrêter tous les services
 make logs        # Afficher les logs en temps réel
 make migrate     # Appliquer les migrations Django
 make superuser   # Créer un superutilisateur
+make seed-test-users  # Créer les 4 comptes de test (un par rôle)
 make shell       # Ouvrir le shell Django interactif
 make restart     # Redémarrer tous les services
 make ps          # Statut des services
@@ -78,6 +96,7 @@ docker compose build
 docker compose up -d
 docker compose exec backend python manage.py migrate
 docker compose exec backend python manage.py createsuperuser
+docker compose exec backend python manage.py create_test_users
 docker compose logs -f
 docker compose down
 ```
