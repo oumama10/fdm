@@ -8,7 +8,7 @@ from django.template.loader import render_to_string
 from apps.alerts.email_utils import send_alert_email
 from apps.alerts.models import AlerteDelai, Notification, NotificationType
 from apps.alerts.notification_service import create_notification
-from apps.core.celery import app
+from config.celery import app
 from apps.procurement.models import MarcheBC
 from apps.users.models import Utilisateur
 

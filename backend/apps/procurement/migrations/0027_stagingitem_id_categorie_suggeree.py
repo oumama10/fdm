@@ -12,6 +12,14 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # 0023_rename_stagingitem_type_fk renamed id_categorie_suggeree to
+        # id_type_suggeree but left the auto-generated FK index behind under
+        # the old name. Free it up before AddField below reuses that name.
+        migrations.RunSQL(
+            "ALTER INDEX IF EXISTS procurement_stagingitem_id_categorie_suggeree_id_ff38c54b "
+            "RENAME TO procurement_stagingitem_id_type_suggeree_id_idx;",
+            reverse_sql=migrations.RunSQL.noop,
+        ),
         migrations.AddField(
             model_name='stagingitem',
             name='id_categorie_suggeree',

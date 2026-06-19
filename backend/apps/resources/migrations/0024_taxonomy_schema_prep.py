@@ -37,6 +37,13 @@ class Migration(migrations.Migration):
             old_name="id_categorie",
             new_name="id_type_old",
         ),
+        # RenameField doesn't rename the auto-generated FK index, so free up its name
+        # before AddField below reuses it for the new id_categorie FK.
+        migrations.RunSQL(
+            "ALTER INDEX IF EXISTS resources_souscategorie_id_categorie_id_2ccbf14c "
+            "RENAME TO resources_souscategorie_id_type_old_id_idx;",
+            reverse_sql=migrations.RunSQL.noop,
+        ),
         # SousCategorie: add the new Categorie FK (nullable until data migration)
         migrations.AddField(
             model_name="souscategorie",
@@ -53,6 +60,13 @@ class Migration(migrations.Migration):
             model_name="ressource",
             old_name="id_categorie",
             new_name="id_type",
+        ),
+        # RenameField doesn't rename the auto-generated FK index, so free up its name
+        # before AddField below reuses it for the new id_categorie FK.
+        migrations.RunSQL(
+            "ALTER INDEX IF EXISTS resources_ressource_id_categorie_id_aa735543 "
+            "RENAME TO resources_ressource_id_type_id_idx;",
+            reverse_sql=migrations.RunSQL.noop,
         ),
         # Ressource: add the new Categorie FK (nullable until data migration)
         migrations.AddField(
