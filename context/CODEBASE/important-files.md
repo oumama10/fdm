@@ -1,0 +1,21 @@
+# Important Files
+
+- [backend/manage.py](../../backend/manage.py): Django CLI entrypoint.
+- [backend/config/settings/base.py](../../backend/config/settings/base.py): installed apps, auth, Celery, email, media, LLM settings.
+- [backend/config/urls.py](../../backend/config/urls.py): global API mount points and schema routes.
+- [backend/config/celery.py](../../backend/config/celery.py): Celery queues and discovery.
+- [backend/apps/core/permissions.py](../../backend/apps/core/permissions.py): role gates used everywhere.
+- [backend/apps/resources/services.py](../../backend/apps/resources/services.py): stock mutation helpers.
+- [backend/apps/resources/signals.py](../../backend/apps/resources/signals.py): stock auto-creation and alert hooks.
+- [backend/apps/procurement/views.py](../../backend/apps/procurement/views.py): import and market workflow controller.
+- [backend/apps/procurement/signals.py](../../backend/apps/procurement/signals.py): staging approval and stock integration.
+- [backend/apps/procurement/tasks/ocr_task.py](../../backend/apps/procurement/tasks/ocr_task.py) and [backend/apps/procurement/tasks/pdf_task.py](../../backend/apps/procurement/tasks/pdf_task.py): asynchronous extraction.
+- [backend/apps/decharge/views.py](../../backend/apps/decharge/views.py) and [backend/apps/decharge/tasks/pdf_task.py](../../backend/apps/decharge/tasks/pdf_task.py): decharge lifecycle and PDF generation.
+- [backend/apps/requests/views.py](../../backend/apps/requests/views.py): demande validation and delivery creation.
+- [backend/apps/returns/views.py](../../backend/apps/returns/views.py): return reception and decision flow.
+- [backend/apps/alerts/tasks.py](../../backend/apps/alerts/tasks.py): periodic deadline alerts and notification emails.
+- [backend/apps/chat/services.py](../../backend/apps/chat/services.py): tool-calling LLM orchestration.
+- [frontend/src/App.jsx](../../frontend/src/App.jsx): role-based routing and page wiring.
+- [frontend/src/components/layout](../../frontend/src/components/layout): protected shell and nav layout.
+- [frontend/src/pages](../../frontend/src/pages): role-specific page implementations.
+- [docker-compose.yml](../../docker-compose.yml): runtime topology.
