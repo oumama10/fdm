@@ -92,7 +92,8 @@ export default function RetoursPage() {
     const data = retoursQuery.data?.data?.results ?? retoursQuery.data?.data ?? [];
     const filtered = data.filter((row) => {
       // Exclude direct debarras (returns created by a gestionnaire)
-      const creatorRole = row.retourne_par?.role_nom ?? row.retourne_par?.roleNom;
+      const retournePar = row.retournePar ?? row.retourne_par;
+      const creatorRole = retournePar?.roleNom ?? retournePar?.role_nom;
       if (creatorRole === 'gestionnaire_magasin') return false;
 
       const id = String(row.idRetour ?? row.id_retour);

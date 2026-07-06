@@ -1,0 +1,115 @@
+@startuml Demande_Workflow
+title FMPDF — Demand Workflow : Demande -> Validation -> Decharge -> Signature
+
+skinparam activity {
+  BackgroundColor #F0F9FF
+  BorderColor #2563EB
+  ArrowColor #1E40AF
+  FontSize 10
+}
+skinparam activityDiamond {
+  BackgroundColor #FEF9FF
+  BorderColor #2563EB
+}
+skinparam swimlane {
+  BorderColor #2563EB
+  TitleFontSize 11
+}
+skinparam ranksep 25
+skinparam nodesep 18
+
+|Chef de Service|
+start
+:Submit resource request\nPOST /api/requests/demandes/\n**Demande** created, statut = en_cours;
+note right
+  Guard: blocked if an unsigned
+  Decharge older than 48h exists
+  for this chef (PermissionDenied)
+  numero = DEM-YYYY-NNNN
+end note
+
+|Systeme|
+:Notify all active gestionnaires\n(DEMANDE_SOUMISE);
+
+|Gestionnaire|
+:Open demande detail page;
+:Check real-time stock availability\nper LigneDemande;
+:Decide on each line -- quantite_accordee;
+:POST .../demandes/{id}/valider/\ndecision = total | partiel | refus | en_instance;
+
+if (decision = refus ?) then (Oui)
+  :Demande.statut -> refuse;
+  :motif_refus / commentaire_validation recorded;
+  |Systeme|
+  :Notify chef (DEMANDE_REJETEE);
+  |Chef de Service|
+  :Receive refusal notification;
+  stop
+elseif (decision = en_instance ?) then (Oui)
+  :Demande.statut -> en_instance;
+  note right
+    Hold pending decision
+    (e.g. awaiting incoming stock).
+    Gestionnaire can re-call valider()
+    later with total / partiel / refus.
+  end note
+  |Gestionnaire|
+  detach
+else (total / partiel)
+  :Persist quantite_accordee per LigneDemande;
+  :Demande.statut -> traite;
+endif
+
+|Database (PostgreSQL)|
+:Create **Decharge** (statut = generee);
+:Bulk create **LigneDecharge**\n(consommable -> quantite=qa\nbien_inventaire -> 1 row per instance);
+
+if (type_ligne = consommable ?) then (Oui)
+  :decrement_stock()\nStock.quantite_disponible -= quantite;
+  :Create **MouvementStock** (type = sortie);
+else (bien_inventaire)
+  :InstanceRessource.statut -> en_service\nid_service_actuel / id_destinataire set;
+  :Create **MouvementStock** (type = sortie);
+endif
+note right
+  Reservation Invariant (Option A):
+  stock is committed at validation time,
+  inside the same atomic transaction --
+  not deferred to signature time.
+end note
+:Create **SignatureDecharge** (statut = non_signe);
+
+|Systeme|
+:Dispatch generate_decharge_pdf.delay()\n(Celery, outside the transaction);
+:Notify chef (DECHARGE_GENEREE);
+
+|Chef de Service|
+:Receive DECHARGE_GENEREE notification;
+:Download discharge PDF;
+:Sign the printed document by hand;
+note right
+  No system action at this step --
+  signature happens on paper.
+end note
+
+|Gestionnaire|
+:Receive the physically signed document;
+:Verify the handwritten signature;
+:Confirm signature in the system\nPOST .../signature/confirmer/;
+note right
+  SignatureDecharge.statut :
+  non_signe -> signe
+  date_signature = now()
+end note
+
+|Systeme|
+:post_save signal on_signature_valide fires;
+:Decharge.statut -> signee;
+:quantite_livree = quantite_accordee\nper LigneDemande (bulk update);
+:Notify chef (DECHARGE_SIGNEE);
+
+|Audit Log|
+:Write **JournalAudit** record\n(daemon thread -- non-blocking);
+stop
+
+@enduml

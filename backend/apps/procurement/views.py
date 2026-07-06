@@ -432,6 +432,11 @@ class ImportExcelBCViewSet(
             actif=True,
         ).only("id_utilisateur")
 
+        marche = import_obj.id_marche
+        _type_to_segment = {"bon_commande": "bons-commande", "donation": "dons"}
+        segment = _type_to_segment.get(marche.type_acquisition, "marches")
+        marche_lien = f"/gestionnaire/{segment}/{marche.id_marche}"
+
         for gestionnaire in gestionnaires:
             create_notification(
                 gestionnaire,
@@ -441,7 +446,7 @@ class ImportExcelBCViewSet(
                     "en attente de validation."
                 ),
                 content_object=import_obj,
-                lien=f"/gestionnaire/donnees-extraites/{import_obj.id_import}/",
+                lien=marche_lien,
             )
 
         import_obj.statut_import = "en_revision"

@@ -2,6 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
+const backendHost = process.env.BACKEND_HOST || 'localhost';
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -12,8 +14,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://backend:8000',
-      '/media': 'http://backend:8000',
+      '/api': `http://${backendHost}:8000`,
+      '/media': `http://${backendHost}:8000`,
     },
   },
 });
