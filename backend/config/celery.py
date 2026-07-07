@@ -1,9 +1,13 @@
 import os
+from pathlib import Path
 
+import environ
 from celery import Celery
 from kombu import Queue
 
 
+# Read .env before resolving DJANGO_SETTINGS_MODULE — see manage.py for why.
+environ.Env.read_env(Path(__file__).resolve().parent.parent / ".env")
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.production")
 
 app = Celery("fmpdf")
