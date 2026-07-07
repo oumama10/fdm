@@ -123,7 +123,7 @@ export default function DashboardPage() {
     staleTime: 30000,
   });
 
-  const rawMarches = marchesQuery.data?.data || [];
+  const rawMarches = marchesQuery.data?.data?.results ?? marchesQuery.data?.data ?? [];
 
   // Calculate Metrics
   const marchesList = rawMarches.filter(m => (m.type_acquisition ?? m.typeAcquisition) === 'marche');

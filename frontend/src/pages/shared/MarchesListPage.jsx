@@ -94,7 +94,7 @@ export default function MarchesListPage({ fixedType = null }) {
     fixedType === 'donation' ? 'Ajouter un don' : 'Nouveau Marché';
 
   const marches = useMemo(() => {
-    const rows = marchesQuery.data?.data || [];
+    const rows = marchesQuery.data?.data?.results ?? marchesQuery.data?.data ?? [];
     const normalized = rows.map((m) => ({
       ...m,
       id_marche: m.id_marche ?? m.idMarche,
@@ -141,7 +141,7 @@ export default function MarchesListPage({ fixedType = null }) {
 
   const fournisseurs = useMemo(() => {
     const map = new Map();
-    (marchesQuery.data?.data || []).forEach((m) => {
+    (marchesQuery.data?.data?.results ?? marchesQuery.data?.data ?? []).forEach((m) => {
       const fournisseurId = m.id_fournisseur ?? m.idFournisseur;
       const fournisseurNom = m.fournisseur?.nom_societe ?? m.fournisseur?.nomSociete;
       if (fournisseurId && fournisseurNom) map.set(String(fournisseurId), fournisseurNom);

@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.core.pagination import StandardResultsSetPagination
 from apps.core.permissions import (
     IsAdmin,
     IsGestionnaireOrAdmin,
@@ -107,6 +108,7 @@ class MarcheBCViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = MarcheBCSerializer
+    pagination_class = StandardResultsSetPagination
 
     def get_permissions(self):
         if self.action in ("list", "retrieve"):

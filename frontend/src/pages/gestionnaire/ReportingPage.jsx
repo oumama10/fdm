@@ -584,7 +584,7 @@ export default function ReportingPage() {
   }));
 
   const topData = useMemo(() => {
-    const marchesList = marchesQuery.data?.data || [];
+    const marchesList = marchesQuery.data?.data?.results ?? marchesQuery.data?.data ?? [];
     const lotsList    = lotsQuery.data?.data    || [];
 
     const filteredMarches = marchesList.filter((m) => {
