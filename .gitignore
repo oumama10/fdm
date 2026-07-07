@@ -62,11 +62,13 @@ coverage/
 *.tmp
 *.temp
 *.bak
-backend/test_*.py 
-backend/tmp_*.py 
-test_*.py 
-backend/fix_*.py 
-.claude/ 
+backend/test_*.py
+backend/tmp_*.py
+test_*.py
+backend/fix_*.py
+backend/create_*.py
+create_*.py
+.claude/
 
 
 *.sqlite3
