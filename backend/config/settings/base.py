@@ -169,6 +169,7 @@ REST_FRAMEWORK = {
 		"djangorestframework_camel_case.parser.CamelCaseMultiPartParser",
 	),
 	"DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+	"DEFAULT_PAGINATION_CLASS": "apps.core.pagination.HardCapPagination",
 	"DEFAULT_THROTTLE_CLASSES": [
 		"rest_framework.throttling.AnonRateThrottle",
 		"rest_framework.throttling.UserRateThrottle",
