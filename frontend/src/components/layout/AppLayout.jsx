@@ -154,8 +154,8 @@ export default function AppLayout() {
     .filter(([path]) => location.pathname.startsWith(path))
     .sort((a, b) => b[0].length - a[0].length)[0]?.[1] || '';
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 

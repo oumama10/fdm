@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -358,6 +359,12 @@ class ImportExcelBCViewSet(
     permission_classes = [(IsServiceFinanciere | IsGestionnaireOrAdmin)]
     queryset = ImportExcelBC.objects.prefetch_related("staging_items").all()
 
+    def get_throttles(self):
+        if self.action == "create":
+            self.throttle_scope = "upload"
+            return [ScopedRateThrottle()]
+        return super().get_throttles()
+
     def get_permissions(self):
         if self.action == "envoyer_gestionnaire":
             return [(IsServiceFinanciere | IsGestionnaireOrAdmin)()]
@@ -465,6 +472,7 @@ class ImportExcelBCViewSet(
 
 class DirectImportView(APIView):
     parser_classes = [MultiPartParser, FormParser]
+    throttle_scope = "upload"
 
     def get_permissions(self):
         return [(IsServiceFinanciere | IsGestionnaireOrAdmin)()]

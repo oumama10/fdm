@@ -5,30 +5,22 @@ const apiClient = axios.create({
   withCredentials: true,
 });
 
-// Request interceptor: attach Authorization header
-apiClient.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('accessToken');
-    const url = config.url || '';
-    const isAuthRoute = url.includes('/auth/login/') || url.includes('/auth/refresh/') || url.includes('/auth/logout/');
-    if (token && !isAuthRoute) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+// Auth is carried entirely by httpOnly cookies (set by the backend on
+// login/refresh) — the browser attaches them automatically on every
+// request, so there's no Authorization header to manage here and no
+// token ever touches JS-readable storage.
 
-// Response interceptor: handle 401 and refresh
+// Response interceptor: on 401, try refreshing the access token cookie
+// once, then retry the original request.
 let isRefreshing = false;
 let failedQueue = [];
 
-function processQueue(error, token = null) {
+function processQueue(error) {
   failedQueue.forEach((prom) => {
     if (error) {
       prom.reject(error);
     } else {
-      prom.resolve(token);
+      prom.resolve();
     }
   });
   failedQueue = [];
@@ -50,32 +42,20 @@ apiClient.interceptors.response.use(
       !originalRequest._retry
     ) {
       if (isRefreshing) {
-        return new Promise(function (resolve, reject) {
+        return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            originalRequest.headers.Authorization = 'Bearer ' + token;
-            return apiClient(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
+        }).then(() => apiClient(originalRequest));
       }
       originalRequest._retry = true;
       isRefreshing = true;
       try {
-        const refreshToken = localStorage.getItem('refreshToken');
-        if (!refreshToken) throw error;
-        const res = await apiClient.post('/auth/refresh/', {
-          refresh: refreshToken,
-        });
-        const { access } = res.data;
-        localStorage.setItem('accessToken', access);
-        processQueue(null, access);
-        originalRequest.headers.Authorization = 'Bearer ' + access;
+        await apiClient.post('/auth/refresh/');
+        processQueue(null);
         return apiClient(originalRequest);
       } catch (err) {
-        processQueue(err, null);
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
+        processQueue(err);
+        const { useAuthStore } = await import('../store/authStore');
+        useAuthStore.getState().clearSession();
         window.location.href = '/login';
         return Promise.reject(err);
       } finally {

@@ -137,7 +137,8 @@ STORAGES = {
 }
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = Path("/app/media")
+_media_root = Path(env("MEDIA_ROOT", default="media"))
+MEDIA_ROOT = _media_root if _media_root.is_absolute() else BASE_DIR / _media_root
 
 # ── AI Chat Assistant ─────────────────────────────────────────────────────────
 LLM_BASE_URL = env("LLM_BASE_URL", default="https://api.groq.com/openai/v1")
@@ -151,7 +152,7 @@ AUTH_USER_MODEL = "users.Utilisateur"
 
 REST_FRAMEWORK = {
 	"DEFAULT_AUTHENTICATION_CLASSES": (
-		"rest_framework_simplejwt.authentication.JWTAuthentication",
+		"apps.core.authentication.CookieJWTAuthentication",
 	),
 	"DEFAULT_PERMISSION_CLASSES": (
 		"rest_framework.permissions.IsAuthenticated",
@@ -173,6 +174,7 @@ REST_FRAMEWORK = {
 	"DEFAULT_THROTTLE_CLASSES": [
 		"rest_framework.throttling.AnonRateThrottle",
 		"rest_framework.throttling.UserRateThrottle",
+		"rest_framework.throttling.ScopedRateThrottle",
 	],
 	"DEFAULT_THROTTLE_RATES": {
 		"anon": "10/min",
@@ -209,6 +211,9 @@ CORS_ALLOWED_ORIGINS = env.list(
 	"CORS_ALLOWED_ORIGINS",
 	default=["http://localhost:5173", "http://localhost:3000"],
 )
+# Required so the browser sends/stores the httpOnly auth cookies on
+# cross-origin requests (dev: frontend on :5173, backend on :8000).
+CORS_ALLOW_CREDENTIALS = True
 
 
 EMAIL_BACKEND = env(
