@@ -137,7 +137,7 @@ export default function DashboardPage() {
   });
 
   // Calculate Metrics
-  const demandesRaw = demandesQuery.data?.data || [];
+  const demandesRaw = demandesQuery.data?.data?.results ?? demandesQuery.data?.data ?? [];
   const dechargesRaw = dechargesQuery.data?.data || [];
   const retoursRaw = retoursQuery.data?.data?.results ?? retoursQuery.data?.data ?? [];
 

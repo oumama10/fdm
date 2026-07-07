@@ -37,7 +37,7 @@ export default function DechargeCreatePage() {
 
   const chefs = useMemo(() => {
     const map = new Map();
-    (demandesQuery.data?.data || []).forEach((d) => {
+    (demandesQuery.data?.data?.results ?? demandesQuery.data?.data ?? []).forEach((d) => {
       if (d.chef_demandeur?.id_utilisateur) {
         map.set(String(d.chef_demandeur.id_utilisateur), d.chef_demandeur.nom_complet);
       }

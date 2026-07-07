@@ -54,7 +54,7 @@ export default function MouvementsPage() {
   });
 
   const rows = useMemo(() => {
-    const list = mouvementsQuery.data?.data || [];
+    const list = mouvementsQuery.data?.data?.results ?? mouvementsQuery.data?.data ?? [];
     return [...list].sort(
       (a, b) => new Date(b.date_mouvement || 0) - new Date(a.date_mouvement || 0)
     );

@@ -350,6 +350,7 @@ class InstanceRessourceViewSet(viewsets.ModelViewSet):
 class MouvementStockViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = MouvementStockSerializer
     permission_classes = [IsGestionnaireOrAdmin]
+    pagination_class = StandardResultsSetPagination
 
     def get_queryset(self):
         qs = MouvementStock.objects.select_related(

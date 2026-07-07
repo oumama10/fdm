@@ -67,7 +67,7 @@ export default function DemandesListPage() {
 
   const services = useMemo(() => {
     const map = new Map();
-    (demandesQuery.data?.data || []).forEach((row) => {
+    (demandesQuery.data?.data?.results ?? demandesQuery.data?.data ?? []).forEach((row) => {
       const sid = _svcId(row);
       if (sid) map.set(String(sid), _svcNom(row));
     });
@@ -75,7 +75,7 @@ export default function DemandesListPage() {
   }, [demandesQuery.data?.data]);
 
   const rows = useMemo(() => {
-    const raw = demandesQuery.data?.data || [];
+    const raw = demandesQuery.data?.data?.results ?? demandesQuery.data?.data ?? [];
     return [...raw]
       .filter((row) => (statut   ? _statut(row)        === statut              : true))
       .filter((row) => (urgence  ? _urgence(row)        === urgence             : true))

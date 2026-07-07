@@ -80,7 +80,7 @@ export default function DemandesPage() {
   });
 
   const rows = useMemo(() => {
-    const raw = demandesQuery.data?.data || [];
+    const raw = demandesQuery.data?.data?.results ?? demandesQuery.data?.data ?? [];
     return [...raw]
       .filter((r) => (statut   ? r.statut  === statut  : true))
       .filter((r) => (urgence  ? r.urgence === urgence : true))

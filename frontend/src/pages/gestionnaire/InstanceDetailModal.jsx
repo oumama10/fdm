@@ -96,7 +96,7 @@ export default function InstanceDetailModal({ instance, onClose }) {
   });
 
   const history = useMemo(() => {
-    const rows = mouvementsQuery.data?.data || [];
+    const rows = mouvementsQuery.data?.data?.results ?? mouvementsQuery.data?.data ?? [];
     return rows
       .filter((m) => Number(m.id_instance_ressource) === Number(instance?.id_instance))
       .sort((a, b) => new Date(b.date_mouvement || 0) - new Date(a.date_mouvement || 0))
