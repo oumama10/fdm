@@ -2,7 +2,6 @@ import { apiClient } from './axios';
 
 export const getDecharges = () => apiClient.get('/decharge/decharges/');
 export const getDechargeById = (id) => apiClient.get(`/decharge/decharges/${id}/`);
-export const createDecharge = (data) => apiClient.post('/decharge/decharges/', data);
 export const downloadPdf = (id) => apiClient.get(`/decharge/decharges/${id}/download_pdf/`, { responseType: 'blob' });
 
 export const downloadDechargePdf = async (id, type = null) => {

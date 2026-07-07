@@ -19,7 +19,6 @@ const DonneesExtraitesPage = React.lazy(() => import('./pages/gestionnaire/Donne
 const DonneesExtraitesDetailPage = React.lazy(() => import('./pages/gestionnaire/DonneesExtraitesDetailPage'));
 const DemandesListPage = React.lazy(() => import('./pages/gestionnaire/DemandesListPage'));
 const DemandeDetailPage = React.lazy(() => import('./pages/gestionnaire/DemandeDetailPage'));
-const DechargeCreatePage = React.lazy(() => import('./pages/gestionnaire/DechargeCreatePage'));
 const DechargeDetailPage = React.lazy(() => import('./pages/gestionnaire/DechargeDetailPage'));
 const DechargesListPage = React.lazy(() => import('./pages/gestionnaire/DechargesListPage'));
 const ReportingPage = React.lazy(() => import('./pages/gestionnaire/ReportingPage'));
@@ -202,14 +201,6 @@ export default function App() {
             element={
               <ProtectedRoute requiredRole="gestionnaire_magasin">
                 <DemandeDetailPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/gestionnaire/decharges/creer/:demande_id"
-            element={
-              <ProtectedRoute requiredRole="gestionnaire_magasin">
-                <DechargeCreatePage />
               </ProtectedRoute>
             }
           />
