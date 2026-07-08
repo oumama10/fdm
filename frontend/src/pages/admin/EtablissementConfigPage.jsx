@@ -52,6 +52,8 @@ export default function EtablissementConfigPage() {
       queryClient.setQueryData(ETABLISSEMENT_CONFIG_QUERY_KEY, res.data);
       setSuccessMsg('Informations enregistrées avec succès.');
       setLogoFile(null);
+      if (logoPreview) URL.revokeObjectURL(logoPreview);
+      setLogoPreview(null);
       setTimeout(() => setSuccessMsg(''), 3000);
     },
   });

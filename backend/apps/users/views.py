@@ -72,6 +72,16 @@ class EtablissementConfigView(generics.RetrieveUpdateAPIView):
         # branding (name, subtitle, logo) before a session exists.
         return [permissions.AllowAny()]
 
+    def get_serializer_context(self):
+        # Drop "request": ImageField.to_representation() would otherwise
+        # build an absolute URL from the request's Host header, which behind
+        # the Vite dev proxy is the docker-internal "backend:8000" — unreachable
+        # from the browser. Returning a relative "/media/..." path instead lets
+        # the frontend resolve it against its own configured API origin.
+        context = super().get_serializer_context()
+        context.pop("request", None)
+        return context
+
 
 class BatimentViewSet(viewsets.ModelViewSet):
     serializer_class = BatimentSerializer
