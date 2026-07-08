@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { useAuthStore } from '../store/authStore';
 import { useEtablissementConfig } from '../hooks/useEtablissementConfig';
+import { resolveMediaUrl } from '../lib/utils';
 import defaultLogo from '../assets/logos_usmba_fmpdf.png';
 import loginBg from '../assets/bacground_login.png';
 
@@ -30,7 +31,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
   const { data: etablissementConfig } = useEtablissementConfig();
-  const logoSrc = etablissementConfig?.logo || defaultLogo;
+  const logoSrc = resolveMediaUrl(etablissementConfig?.logo) || defaultLogo;
   const nomEtab = etablissementConfig?.nom || 'GestStock FMP';
 
   const [showPassword, setShowPassword] = useState(false);

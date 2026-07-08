@@ -26,6 +26,7 @@ import { useAuthStore } from '../../store/authStore';
 import NotificationBell from './NotificationBell';
 import ChatWidget from '../chat/ChatWidget';
 import { useEtablissementConfig } from '../../hooks/useEtablissementConfig';
+import { resolveMediaUrl } from '../../lib/utils';
 import defaultLogo from '../../assets/logos_usmba_fmpdf.png';
 
 const sidebarConfig = {
@@ -153,7 +154,7 @@ export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { data: etablissementConfig } = useEtablissementConfig();
-  const logoSrc = etablissementConfig?.logo || defaultLogo;
+  const logoSrc = resolveMediaUrl(etablissementConfig?.logo) || defaultLogo;
   const nomEtab = etablissementConfig?.nom || 'GestStock FMP';
   const role = pick(user?.id_role?.nom_role, user?.idRole?.nomRole, user?.role);
   const sidebarItems = sidebarConfig[role] || [];

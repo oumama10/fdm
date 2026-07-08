@@ -4,6 +4,7 @@ import { Landmark, UploadCloud, Save } from 'lucide-react';
 
 import { updateEtablissementConfig } from '../../api/users';
 import { useEtablissementConfig, ETABLISSEMENT_CONFIG_QUERY_KEY } from '../../hooks/useEtablissementConfig';
+import { resolveMediaUrl } from '../../lib/utils';
 import defaultLogo from '../../assets/logos_usmba_fmpdf.png';
 
 export default function EtablissementConfigPage() {
@@ -96,7 +97,7 @@ export default function EtablissementConfigPage() {
     );
   }
 
-  const displayedLogo = logoPreview || config?.logo || defaultLogo;
+  const displayedLogo = logoPreview || resolveMediaUrl(config?.logo) || defaultLogo;
 
   return (
     <div style={{ display: 'grid', gap: 16, maxWidth: 640 }}>
