@@ -150,6 +150,7 @@ export default function UtilisateursPage() {
           nom_complet: raw.nom_complet ?? raw.nomComplet ?? '',
           email: raw.email ?? '',
           actif: raw.actif ?? raw.is_active ?? raw.isActive ?? false,
+          date_creation: raw.date_creation ?? raw.dateCreation ?? null,
           id_role: roleObj,
           id_service: serviceObj,
         };
@@ -221,6 +222,13 @@ export default function UtilisateursPage() {
     }
   }
 
+  function formatDateCreation(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return date.toLocaleDateString('fr-FR');
+  }
+
   const IconFilter = () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 6 }}>
       <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
@@ -279,7 +287,7 @@ export default function UtilisateursPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr>
-                  {['Nom complet', 'Email', 'Rôle', 'Service', 'Statut', 'Actions'].map((h) => (
+                  {['Nom complet', 'Email', 'Rôle', 'Service', 'Statut', 'Date de création', 'Actions'].map((h) => (
                     <th key={h} style={thStyle}>{h}</th>
                   ))}
                 </tr>
@@ -287,7 +295,7 @@ export default function UtilisateursPage() {
               <tbody>
                 {tableRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} style={{ padding: '16px 12px', color: T.textMuted, fontSize: 13 }}>
+                    <td colSpan={7} style={{ padding: '16px 12px', color: T.textMuted, fontSize: 13 }}>
                       Aucun utilisateur trouvé.
                     </td>
                   </tr>
@@ -312,6 +320,7 @@ export default function UtilisateursPage() {
                           {user.actif ? 'Actif' : 'Inactif'}
                         </span>
                       </td>
+                      <td style={{ ...tdStyle, color: T.textMuted }}>{formatDateCreation(user.date_creation)}</td>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', gap: 8 }}>
                           <button style={secondaryBtn} onClick={() => openEdit(user)}>Modifier</button>
