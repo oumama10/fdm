@@ -38,6 +38,13 @@ export const updateMyProfile = (data) => apiClient.patch('/users/me/', data);
 
 export const getPersonnelByService = (serviceId) => apiClient.get('/users/beneficiaires/', { params: { id_service: serviceId } });
 
+// ── Établissement config (singleton) ────────────────────────────────────────
+export const getEtablissementConfig = () => apiClient.get('/users/etablissement/config/');
+export const updateEtablissementConfig = (formData) =>
+  apiClient.patch('/users/etablissement/config/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+
 // ── Type management endpoints ──────────────────────────────────────────────
 export const getTypesService = () => apiClient.get('/users/types-service/');
 export const createTypeService = (data) => apiClient.post('/users/types-service/', data);

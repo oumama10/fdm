@@ -5,6 +5,7 @@ from .views_auth import LoginView, LogoutView, MeView, RefreshView
 from .views import (
 	BatimentViewSet,
 	BeneficiaireViewSet,
+	EtablissementConfigView,
 	EtablissementViewSet,
 	FournisseurViewSet,
 	JournalAuditViewSet,
@@ -34,4 +35,5 @@ urlpatterns = [
 	path("refresh/", RefreshView.as_view(), name="auth-refresh"),
 	path("logout/", LogoutView.as_view(), name="auth-logout"),
 	path("me/", MeView.as_view(), name="auth-me"),
+	path("etablissement/config/", EtablissementConfigView.as_view(), name="etablissement-config"),
 ] + router.urls

@@ -87,6 +87,31 @@ class Etablissement(models.Model):
         verbose_name = "établissement"
         verbose_name_plural = "établissements"
 
+
+class EtablissementConfig(models.Model):
+    nom = models.CharField(max_length=200, default="GestStock FMP")
+    logo = models.ImageField(upload_to="etablissement/", blank=True, null=True)
+    nombre_fonctionnaires = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "configuration établissement"
+        verbose_name_plural = "configuration établissement"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        pass
+
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def __str__(self):
+        return self.nom
+
     def __str__(self):
         return self.nom
 

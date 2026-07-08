@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
 from .models import (
-    Batiment, Beneficiaire, Etablissement, Fournisseur,
+    Batiment, Beneficiaire, Etablissement, EtablissementConfig, Fournisseur,
     Role, RolePermission, Service, TypeBeneficiaire, TypeService, Utilisateur,
 )
 
@@ -59,6 +59,11 @@ class RolePermissionAdmin(admin.ModelAdmin):
 class EtablissementAdmin(admin.ModelAdmin):
     list_display = ["nom"]
     search_fields = ["nom"]
+
+
+@admin.register(EtablissementConfig)
+class EtablissementConfigAdmin(admin.ModelAdmin):
+    list_display = ["nom", "nombre_fonctionnaires"]
 
 
 @admin.register(Batiment)

@@ -6,6 +6,7 @@ from .models import (
     Batiment,
     Beneficiaire,
     Etablissement,
+    EtablissementConfig,
     Fournisseur,
     Permission,
     Role,
@@ -42,6 +43,12 @@ class EtablissementSerializer(serializers.ModelSerializer):
     class Meta:
         model = Etablissement
         fields = ["id_etablissement", "nom"]
+
+
+class EtablissementConfigSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EtablissementConfig
+        fields = ["nom", "logo", "nombre_fonctionnaires"]
 
 
 class BatimentSerializer(serializers.ModelSerializer):

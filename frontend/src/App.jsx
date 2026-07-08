@@ -41,6 +41,7 @@ const BatimentsPage = React.lazy(() => import('./pages/admin/BatimentsPage'));
 const CategoriesPage = React.lazy(() => import('./pages/admin/CategoriesPage'));
 const BeneficiairesPage = React.lazy(() => import('./pages/admin/BeneficiairesPage'));
 const TypesPage = React.lazy(() => import('./pages/admin/TypesPage'));
+const EtablissementConfigPage = React.lazy(() => import('./pages/admin/EtablissementConfigPage'));
 
 const roleRoutes = [
   { path: '/gestionnaire/*', role: 'gestionnaire_magasin' },
@@ -437,6 +438,14 @@ export default function App() {
             element={
               <ProtectedRoute requiredRole="admin">
                 <TypesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/etablissement"
+            element={
+              <ProtectedRoute requiredRole="admin">
+                <EtablissementConfigPage />
               </ProtectedRoute>
             }
           />

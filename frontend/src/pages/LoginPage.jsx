@@ -6,7 +6,8 @@ import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import { useAuthStore } from '../store/authStore';
-import logo from '../assets/logos_usmba_fmpdf.png';
+import { useEtablissementConfig } from '../hooks/useEtablissementConfig';
+import defaultLogo from '../assets/logos_usmba_fmpdf.png';
 import loginBg from '../assets/bacground_login.png';
 
 const loginSchema = z.object({
@@ -28,6 +29,9 @@ const roleRedirectMap = {
 export default function LoginPage() {
   const navigate = useNavigate();
   const login = useAuthStore((state) => state.login);
+  const { data: etablissementConfig } = useEtablissementConfig();
+  const logoSrc = etablissementConfig?.logo || defaultLogo;
+  const nomEtab = etablissementConfig?.nom || 'GestStock FMP';
 
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -66,7 +70,7 @@ export default function LoginPage() {
           {/* Background Image (Original, Unchanged) */}
           <img
             src={loginBg}
-            alt="GestStock FMP Login Background"
+            alt={`${nomEtab} Login Background`}
             className="absolute inset-0 w-full h-full object-cover select-none pointer-events-none transition-transform duration-700 hover:scale-105"
           />
           
@@ -165,12 +169,12 @@ export default function LoginPage() {
             <div className="space-y-2 flex flex-col items-center">
               <div className="flex items-center gap-3 justify-center mb-2">
                 <img
-                  src={logo}
-                  alt="GestStock FMP Logo"
-                  className="h-10 w-auto object-contain"
+                  src={logoSrc}
+                  alt={`${nomEtab} Logo`}
+                  className="h-16 w-auto object-contain"
                 />
                 <span className="font-bricolage text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                  GestStock FMP
+                  {nomEtab}
                 </span>
               </div>
               <p className="text-sm text-slate-500 text-center">
@@ -267,7 +271,7 @@ export default function LoginPage() {
 
           {/* Bottom: Footer Info */}
           <div className="pt-8 text-center text-[11px] text-slate-400 border-t border-slate-100">
-            <span>© {new Date().getFullYear()} GestStock FMP. Tous droits réservés.</span>
+            <span>© {new Date().getFullYear()} {nomEtab}. Tous droits réservés.</span>
           </div>
 
         </div>

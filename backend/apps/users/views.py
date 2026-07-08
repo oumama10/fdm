@@ -2,15 +2,16 @@ from datetime import datetime
 
 from django.db.models import Q
 from django.utils.timezone import make_aware
-from rest_framework import permissions, viewsets
+from rest_framework import generics, permissions, viewsets
 
 from apps.alerts.models import JournalAudit
 from apps.core.permissions import IsAdmin, IsGestionnaireOrAdmin
 
-from .models import Batiment, Beneficiaire, Etablissement, Fournisseur, Role, Service, TypeBeneficiaire, TypeService, Utilisateur
+from .models import Batiment, Beneficiaire, Etablissement, EtablissementConfig, Fournisseur, Role, Service, TypeBeneficiaire, TypeService, Utilisateur
 from .serializers import (
     BatimentSerializer,
     BeneficiaireSerializer,
+    EtablissementConfigSerializer,
     EtablissementSerializer,
     FournisseurSerializer,
     JournalAuditSerializer,
@@ -56,6 +57,20 @@ class EtablissementViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = EtablissementSerializer
     permission_classes = [permissions.IsAuthenticated]
     queryset = Etablissement.objects.all().order_by("nom")
+
+
+class EtablissementConfigView(generics.RetrieveUpdateAPIView):
+    serializer_class = EtablissementConfigSerializer
+
+    def get_object(self):
+        return EtablissementConfig.get_solo()
+
+    def get_permissions(self):
+        if self.request.method in ("PUT", "PATCH"):
+            return [IsAdmin()]
+        # GET is public: the login page (unauthenticated) also needs the
+        # branding (name, subtitle, logo) before a session exists.
+        return [permissions.AllowAny()]
 
 
 class BatimentViewSet(viewsets.ModelViewSet):

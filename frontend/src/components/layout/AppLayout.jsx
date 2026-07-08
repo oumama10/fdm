@@ -20,11 +20,13 @@ import {
   Bell,
   Building,
   Sliders,
+  Landmark,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import NotificationBell from './NotificationBell';
 import ChatWidget from '../chat/ChatWidget';
-import logo from '../../assets/logos_usmba_fmpdf.png';
+import { useEtablissementConfig } from '../../hooks/useEtablissementConfig';
+import defaultLogo from '../../assets/logos_usmba_fmpdf.png';
 
 const sidebarConfig = {
   gestionnaire_magasin: [
@@ -77,6 +79,7 @@ const sidebarConfig = {
     { label: 'Catégories', path: '/admin/categories', icon: Tag },
     { label: 'Bénéficiaires', path: '/admin/beneficiaires', icon: Users },
     { label: 'Types', path: '/admin/types', icon: Sliders },
+    { label: 'Établissement', path: '/admin/etablissement', icon: Landmark },
   ],
 };
 
@@ -112,6 +115,7 @@ const PAGE_TITLES = {
   '/admin/beneficiaires': 'Bénéficiaires',
   '/admin/types': 'Types Dynamiques',
   '/admin/journal': 'Journal',
+  '/admin/etablissement': "Informations d'Établissement",
 };
 
 function pick(...values) {
@@ -148,6 +152,9 @@ export default function AppLayout() {
   const { user, logout } = useAuthStore();
   const location = useLocation();
   const navigate = useNavigate();
+  const { data: etablissementConfig } = useEtablissementConfig();
+  const logoSrc = etablissementConfig?.logo || defaultLogo;
+  const nomEtab = etablissementConfig?.nom || 'GestStock FMP';
   const role = pick(user?.id_role?.nom_role, user?.idRole?.nomRole, user?.role);
   const sidebarItems = sidebarConfig[role] || [];
   const currentTitle = Object.entries(PAGE_TITLES)
@@ -169,7 +176,7 @@ export default function AppLayout() {
   });
   const currentSubtitle = Object.entries(PAGE_SUBTITLES)
     .filter(([path]) => location.pathname === path || location.pathname.startsWith(path + '/'))
-    .sort((a, b) => b[0].length - a[0].length)[0]?.[1] || currentTitle || 'Gestion de la plateforme GestStock FMP';
+    .sort((a, b) => b[0].length - a[0].length)[0]?.[1] || currentTitle || `Gestion de la plateforme ${nomEtab}`;
 
   return (
     <div className="flex h-screen bg-[#F4F5F7] text-ink">
@@ -193,8 +200,8 @@ export default function AppLayout() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div
               style={{
-                width: 38,
-                height: 38,
+                width: 52,
+                height: 52,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -202,8 +209,8 @@ export default function AppLayout() {
               }}
             >
               <img
-                src={logo}
-                alt="GestStock FMP Logo"
+                src={logoSrc}
+                alt={`${nomEtab} Logo`}
                 style={{
                   maxHeight: '100%',
                   maxWidth: '100%',
@@ -211,20 +218,17 @@ export default function AppLayout() {
                 }}
               />
             </div>
-            <div>
-              <div
-                style={{
-                  fontSize: 16,
-                  fontWeight: 850,
-                  color: '#111827',
-                  lineHeight: 1.2,
-                  letterSpacing: '-0.02em',
-                  fontFamily: "'Bricolage Grotesque', sans-serif",
-                }}
-              >
-                GestStock FMP
-              </div>
-              <div style={{ fontSize: 10, color: '#9CA3AF', marginTop: 1, fontWeight: 600 }}>Gestion des stocks</div>
+            <div
+              style={{
+                fontSize: 16,
+                fontWeight: 850,
+                color: '#111827',
+                lineHeight: 1.2,
+                letterSpacing: '-0.02em',
+                fontFamily: "'Bricolage Grotesque', sans-serif",
+              }}
+            >
+              {nomEtab}
             </div>
           </div>
         </div>
@@ -286,7 +290,18 @@ export default function AppLayout() {
           })}
         </nav>
 
-
+        <div
+          style={{
+            flexShrink: 0,
+            padding: '12px 20px',
+            borderTop: '1px solid #E8ECF1',
+            fontSize: 11,
+            color: '#9CA3AF',
+            textAlign: 'center',
+          }}
+        >
+          © {new Date().getFullYear()} {nomEtab}. Tous droits réservés.
+        </div>
       </aside>
 
       <main
