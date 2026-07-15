@@ -42,12 +42,16 @@ const CategoriesPage = React.lazy(() => import('./pages/admin/CategoriesPage'));
 const BeneficiairesPage = React.lazy(() => import('./pages/admin/BeneficiairesPage'));
 const TypesPage = React.lazy(() => import('./pages/admin/TypesPage'));
 const EtablissementConfigPage = React.lazy(() => import('./pages/admin/EtablissementConfigPage'));
+const DoyenDashboard = React.lazy(() => import('./pages/doyen/DoyenDashboard'));
+const DoyenDemandesPage = React.lazy(() => import('./pages/doyen/DoyenDemandesPage'));
+const DoyenDemandeDetailPage = React.lazy(() => import('./pages/doyen/DoyenDemandeDetailPage'));
 
 const roleRoutes = [
   { path: '/gestionnaire/*', role: 'gestionnaire_magasin' },
   { path: '/financiere/*', role: 'service_financiere' },
   { path: '/chef/*', role: 'chef_service' },
   { path: '/admin/*', role: 'admin' },
+  { path: '/doyen/*', role: 'doyen' },
 ];
 
 export default function App() {
@@ -450,6 +454,32 @@ export default function App() {
             }
           />
 
+          {/* Doyen routes */}
+          <Route
+            path="/doyen/dashboard"
+            element={
+              <ProtectedRoute requiredRole="doyen">
+                <DoyenDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/doyen/demandes"
+            element={
+              <ProtectedRoute requiredRole="doyen">
+                <DoyenDemandesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/doyen/demandes/:id"
+            element={
+              <ProtectedRoute requiredRole="doyen">
+                <DoyenDemandeDetailPage />
+              </ProtectedRoute>
+            }
+          />
+
           {/* Role-based routes */}
           {roleRoutes.map(({ path, role }) => (
             <Route
@@ -471,6 +501,7 @@ export default function App() {
               if (role === 'chef_service')        return <Navigate to="/chef/dashboard" replace />;
               if (role === 'service_financiere')  return <Navigate to="/financiere/dashboard" replace />;
               if (role === 'admin')                return <Navigate to="/gestionnaire/dashboard" replace />;
+              if (role === 'doyen')               return <Navigate to="/doyen/dashboard" replace />;
               return <Navigate to="/gestionnaire/dashboard" replace />;
             })()}
           />

@@ -25,6 +25,7 @@ const roleRedirectMap = {
   chef_service: '/chef/demandes',
   fournisseur: '/fournisseur/marches',
   admin: '/gestionnaire/dashboard',
+  doyen: '/doyen/dashboard',
 };
 
 export default function LoginPage() {

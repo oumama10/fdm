@@ -81,6 +81,18 @@ def _notify_gestionnaires_for_stock(stock_id: int) -> None:
             window_minutes=1440,
         )
 
+    if stock.quantite_disponible == 0:
+        admins = Utilisateur.objects.filter(id_role__nom_role="admin", actif=True)
+        for admin_user in admins:
+            create_notification(
+                admin_user,
+                NotificationType.ALERTE_CRITIQUE,
+                f"STOCK ÉPUISÉ : '{designation}' — quantité disponible : 0",
+                content_object=stock,
+                lien=f"/gestionnaire/stock?filter=alerte&search={quote(designation)}",
+                window_minutes=1440,
+            )
+
 
 @receiver(post_save, sender=Stock)
 def on_stock_bas(sender, instance, **kwargs):

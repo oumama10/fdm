@@ -47,6 +47,12 @@ class NotificationType(models.TextChoices):
     ALERTE_STOCK       = "alerte_stock", "Alerte stock"
     ALERTE_DELAI       = "alerte_delai", "Alerte délai livraison"
     IMPORT_STAGING     = "import_staging", "Import en attente de révision"
+    DEMANDE_DOYEN      = "demande_doyen",      "Demande transmise au Doyen"
+    DEMANDE_DOYEN_AVIS = "demande_doyen_avis", "Avis du Doyen sur une demande"
+    DEMANDE_EN_INSTANCE = "demande_en_instance", "Demande mise en instance"
+    IMPORT_TERMINE      = "import_termine",      "Import traité avec succès"
+    ALERTE_CRITIQUE     = "alerte_critique",     "Alerte critique système"
+    MARCHE_REFUSE       = "marche_refuse",       "Marché/BC/don refusé"
 
 
 class NotificationNiveau(models.TextChoices):
@@ -68,6 +74,12 @@ NOTIFICATION_TYPE_TO_NIVEAU = {
     NotificationType.ALERTE_STOCK:       NotificationNiveau.WARNING,
     NotificationType.ALERTE_DELAI:       NotificationNiveau.WARNING,
     NotificationType.IMPORT_STAGING:     NotificationNiveau.INFO,
+    NotificationType.DEMANDE_DOYEN:       NotificationNiveau.INFO,
+    NotificationType.DEMANDE_DOYEN_AVIS:  NotificationNiveau.SUCCESS,
+    NotificationType.DEMANDE_EN_INSTANCE: NotificationNiveau.WARNING,
+    NotificationType.IMPORT_TERMINE:      NotificationNiveau.SUCCESS,
+    NotificationType.ALERTE_CRITIQUE:     NotificationNiveau.DANGER,
+    NotificationType.MARCHE_REFUSE:       NotificationNiveau.DANGER,
 }
 
 

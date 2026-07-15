@@ -48,6 +48,7 @@ class Demande(TimestampedModel):
         blank=True,
         related_name="demandes_validees",
     )
+    envoye_au_doyen = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = "demande"
@@ -85,6 +86,43 @@ class Demande(TimestampedModel):
     @property
     def lien_suivi(self):
         return reverse("demande-detail", kwargs={"pk": self.pk})
+
+
+class DoyenDecision(models.Model):
+    DECISION_CHOICES = [
+        ("approuve", "Approuvé"),
+        ("rejete", "Rejeté"),
+    ]
+    id_doyen_decision = models.AutoField(primary_key=True)
+    id_demande = models.OneToOneField(
+        Demande,
+        on_delete=models.CASCADE,
+        related_name="doyen_decision",
+        db_column="id_demande",
+    )
+    id_doyen = models.ForeignKey(
+        "users.Utilisateur",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="doyen_decisions",
+        db_column="id_doyen",
+    )
+    decision = models.CharField(max_length=20, choices=DECISION_CHOICES)
+    commentaire = models.TextField(blank=True, default="")
+    date_decision = models.DateTimeField(auto_now_add=True)
+    date_modification = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "requests_doyendecision"
+        verbose_name = "décision du doyen"
+        verbose_name_plural = "décisions du doyen"
+
+    def __str__(self):
+        return (
+            f"Décision Doyen — "
+            f"{self.id_demande} — "
+            f"{self.decision}"
+        )
 
 
 class LigneDemande(TimestampedModel):

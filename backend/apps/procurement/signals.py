@@ -204,3 +204,28 @@ def _check_import_complete(staging_item):
             marche.statut = "receptionne_et_stocke"
             marche.save(update_fields=["statut", "reference"])
             _complete_reception_etapes(marche)
+
+        try:
+            from apps.alerts.models import NotificationType      # noqa: PLC0415
+            from apps.alerts.notification_service import create_notification  # noqa: PLC0415
+
+            importe_par = import_obj.id_importe_par
+            if importe_par and importe_par.id_role and importe_par.id_role.nom_role in (
+                "service_financiere", "gestionnaire_magasin"
+            ):
+                ref = import_obj.reference_document or f"#{import_obj.id_import}"
+                if marche:
+                    _seg = {"bon_commande": "bons-commande", "donation": "dons"}
+                    segment = _seg.get(marche.type_acquisition, "marches")
+                    lien = f"/gestionnaire/{segment}/{marche.id_marche}"
+                else:
+                    lien = None
+                create_notification(
+                    importe_par,
+                    NotificationType.IMPORT_TERMINE,
+                    f"Votre import {ref} a été validé et intégré au catalogue.",
+                    content_object=import_obj,
+                    lien=lien,
+                )
+        except Exception:
+            pass

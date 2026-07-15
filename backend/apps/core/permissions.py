@@ -66,3 +66,30 @@ class IsChefServiceOwner(BasePermission):
         return bool(request.user and request.user.is_authenticated and obj.id_chef_demandeur == request.user)
 
 
+class IsDoyen(BasePermission):
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and user.id_role
+            and user.id_role.nom_role == "doyen"
+        )
+
+
+class IsGestionnaireOrDoyen(BasePermission):
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated or not user.id_role:
+            return False
+        return user.id_role.nom_role in {"gestionnaire_magasin", "doyen"}
+
+
+class IsGestionnaireOrDoyenOrAdmin(BasePermission):
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated or not user.id_role:
+            return False
+        return user.id_role.nom_role in {"gestionnaire_magasin", "doyen", "admin"}
+
+

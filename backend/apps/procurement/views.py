@@ -155,6 +155,29 @@ class MarcheBCViewSet(viewsets.ModelViewSet):
             import_obj = getattr(instance, "import_excel", None)
             if import_obj:
                 ImportExcelBC.objects.filter(pk=import_obj.pk).update(statut_import="rejete")
+
+            # Notify the creator
+            try:
+                from apps.alerts.models import NotificationType      # noqa: PLC0415
+                from apps.alerts.notification_service import create_notification  # noqa: PLC0415
+
+                cree_par = instance.id_cree_par
+                if cree_par:
+                    _labels = {"marche": "marché", "bon_commande": "bon de commande", "donation": "don"}
+                    _seg    = {"bon_commande": "bons-commande", "donation": "dons"}
+                    type_label = _labels.get(instance.type_acquisition, instance.type_acquisition)
+                    segment    = _seg.get(instance.type_acquisition, "marches")
+                    motif = (serializer.validated_data.get("motif_rejet") or "").strip()
+                    motif_msg = f" Motif : {motif}" if motif else ""
+                    create_notification(
+                        cree_par,
+                        NotificationType.MARCHE_REFUSE,
+                        f"Votre {type_label} {instance.reference} a été refusé.{motif_msg}",
+                        content_object=instance,
+                        lien=f"/financiere/{segment}/{instance.id_marche}",
+                    )
+            except Exception:
+                pass
         else:
             serializer.save()
 
@@ -301,6 +324,28 @@ class MarcheBCViewSet(viewsets.ModelViewSet):
         import_obj = getattr(marche, "import_excel", None)
         if import_obj:
             ImportExcelBC.objects.filter(pk=import_obj.pk).update(statut_import="rejete")
+
+        # Notify the creator (typically service_financiere or gestionnaire)
+        try:
+            from apps.alerts.models import NotificationType      # noqa: PLC0415
+            from apps.alerts.notification_service import create_notification  # noqa: PLC0415
+
+            cree_par = marche.id_cree_par
+            if cree_par:
+                _labels = {"marche": "marché", "bon_commande": "bon de commande", "donation": "don"}
+                _seg    = {"bon_commande": "bons-commande", "donation": "dons"}
+                type_label = _labels.get(marche.type_acquisition, marche.type_acquisition)
+                segment    = _seg.get(marche.type_acquisition, "marches")
+                motif_msg  = f" Motif : {motif}" if motif else ""
+                create_notification(
+                    cree_par,
+                    NotificationType.MARCHE_REFUSE,
+                    f"Votre {type_label} {marche.reference} a été refusé.{motif_msg}",
+                    content_object=marche,
+                    lien=f"/financiere/{segment}/{marche.id_marche}",
+                )
+        except Exception:
+            pass
 
         serializer = self.get_serializer(marche)
         return Response(serializer.data)

@@ -22,6 +22,8 @@ export const getJournalAudit = (params = {}) => apiClient.get('/users/journal-au
 
 // ── Hierarchy endpoints ───────────────────────────────────────────────────
 export const getEtablissements = () => apiClient.get('/users/etablissements/');
+export const createEtablissement = (data) => apiClient.post('/users/etablissements/', data);
+export const updateEtablissement = (id, data) => apiClient.patch(`/users/etablissements/${id}/`, data);
 export const getBatiments = (params = {}) => apiClient.get('/users/batiments/', { params });
 export const createBatiment = (data) => apiClient.post('/users/batiments/', data);
 export const updateBatiment = (id, data) => apiClient.patch(`/users/batiments/${id}/`, data);

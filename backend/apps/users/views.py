@@ -53,10 +53,14 @@ class UtilisateurViewSet(viewsets.ModelViewSet):
         return qs
 
 
-class EtablissementViewSet(viewsets.ReadOnlyModelViewSet):
+class EtablissementViewSet(viewsets.ModelViewSet):
     serializer_class = EtablissementSerializer
-    permission_classes = [permissions.IsAuthenticated]
     queryset = Etablissement.objects.all().order_by("nom")
+
+    def get_permissions(self):
+        if self.request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            return [IsAdmin()]
+        return [permissions.IsAuthenticated()]
 
 
 class EtablissementConfigView(generics.RetrieveUpdateAPIView):

@@ -11,6 +11,7 @@ class Command(BaseCommand):
             ("gestionnaire_magasin", "Warehouse Manager"),
             ("chef_service", "Service Chief"),
             ("admin", "Administrator"),
+            ("doyen", "Doyen"),
         ]
 
         roles = {}
@@ -30,6 +31,7 @@ class Command(BaseCommand):
             ("gestionnaire@test.com", "gestionnaire123", "Bob Gestionnaire", "gestionnaire_magasin"),
             ("chef@test.com", "chef123", "Charlie Chef", "chef_service"),
             ("admin@test.com", "admin123", "Admin User", "admin"),
+            ("doyen@test.com", "doyen123", "Daniel Doyen", "doyen"),
         ]
 
         self.stdout.write("\n" + "="*60)

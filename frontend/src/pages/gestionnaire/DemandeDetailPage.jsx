@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { getDemandeById, validerDemande } from '../../api/requests';
+import { envoyerAuDoyen, getDemandeById, validerDemande } from '../../api/requests';
 import { getInstances, getStock } from '../../api/resources';
 import { downloadDechargePdf } from '../../api/decharge';
 import DechargePrintModal from './DechargePrintModal';
@@ -373,6 +373,14 @@ export default function DemandeDetailPage() {
     },
   });
 
+  const envoyerDoyenMutation = useMutation({
+    mutationFn: () => envoyerAuDoyen(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['demandes', 'detail', id] });
+      queryClient.invalidateQueries({ queryKey: ['demandes', 'list'] });
+    },
+  });
+
   function handleSave() {
     if (!demande) return;
     let decision;
@@ -624,6 +632,57 @@ export default function DemandeDetailPage() {
         );
       })()}
 
+      {/* ── Avis du Doyen ── */}
+      {(() => {
+        const doyenDec = demande.doyenDecision ?? demande.doyen_decision ?? null;
+        const envoye   = demande.envoyeAuDoyen ?? demande.envoye_au_doyen ?? false;
+        if (!envoye && !doyenDec) return null;
+        return (
+          <div style={card}>
+            <h3 style={sectionTitle}>Avis du Doyen</h3>
+            <div style={{ marginTop: 14 }}>
+              {doyenDec ? (
+                <div style={{ display: 'grid', gap: 12 }}>
+                  <div style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 10,
+                    padding: '10px 16px', borderRadius: T.radiusSm,
+                    background: doyenDec.decision === 'approuve' ? '#f0fdf4' : '#fef2f2',
+                    border: `1px solid ${doyenDec.decision === 'approuve' ? '#86efac' : '#fca5a5'}`,
+                  }}>
+                    <span style={{ fontSize: 18 }}>{doyenDec.decision === 'approuve' ? '✅' : '❌'}</span>
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: doyenDec.decision === 'approuve' ? '#14532d' : '#991b1b' }}>
+                        {doyenDec.decision === 'approuve' ? 'Approuvé' : 'Rejeté'}
+                        {(doyenDec.nomDoyen ?? doyenDec.nom_doyen) && ` par ${doyenDec.nomDoyen ?? doyenDec.nom_doyen}`}
+                      </div>
+                      <div style={{ fontSize: 12, color: T.textMuted }}>
+                        {doyenDec.dateDecision ?? doyenDec.date_decision
+                          ? new Date(doyenDec.dateDecision ?? doyenDec.date_decision).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
+                          : ''}
+                      </div>
+                    </div>
+                  </div>
+                  {doyenDec.commentaire && (
+                    <div style={{
+                      padding: '10px 14px', borderRadius: T.radiusSm,
+                      border: `1px solid ${T.border}`, background: T.bgSubtle,
+                      fontSize: 14, color: T.textDark, whiteSpace: 'pre-wrap',
+                    }}>
+                      {doyenDec.commentaire}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: T.textMuted, fontSize: 14 }}>
+                  <span style={{ fontSize: 18 }}>⏳</span>
+                  En attente de l'avis du Doyen…
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ── Statut de la demande ── */}
       <div style={card}>
         <h3 style={sectionTitle}>Statut de la demande</h3>
@@ -694,6 +753,22 @@ export default function DemandeDetailPage() {
           </span>
         )}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, alignItems: 'center' }}>
+
+          {/* Envoyer au Doyen — visible only when not yet sent and demand is still actionable */}
+          {!isEditing && isEditable && !(demande.envoyeAuDoyen ?? demande.envoye_au_doyen) && (
+            <button
+              style={{
+                ...btnOutline,
+                opacity: envoyerDoyenMutation.isPending ? 0.5 : 1,
+                cursor: envoyerDoyenMutation.isPending ? 'not-allowed' : 'pointer',
+              }}
+              disabled={envoyerDoyenMutation.isPending}
+              onClick={() => envoyerDoyenMutation.mutate()}
+              title="Transmettre cette demande au Doyen pour avis"
+            >
+              📨 {envoyerDoyenMutation.isPending ? 'Envoi…' : 'Envoyer au Doyen'}
+            </button>
+          )}
 
           <button
             style={{ ...btnOutline, opacity: dechargeId ? 1 : 0.4, cursor: dechargeId ? 'pointer' : 'not-allowed' }}

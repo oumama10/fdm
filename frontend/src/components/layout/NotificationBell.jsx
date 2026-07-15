@@ -181,11 +181,12 @@ export default function NotificationBell() {
   }
 
   function handleSeeAll() {
-    const dest = userRole === 'chef_service'
-      ? '/chef/notifications'
-      : userRole === 'service_financiere'
-      ? '/financiere/marches'
-      : '/gestionnaire/alertes';
+    const dest =
+      userRole === 'chef_service'      ? '/chef/notifications'   :
+      userRole === 'service_financiere' ? '/financiere/marches'   :
+      userRole === 'doyen'              ? '/doyen/demandes'        :
+      userRole === 'admin'              ? '/admin/utilisateurs'    :
+      '/gestionnaire/alertes';
     navigate(dest);
     setOpen(false);
     setLimit(10);

@@ -59,6 +59,10 @@ const sidebarConfig = {
     { label: 'Personnel', path: '/chef/personnel', icon: Users },
     { label: 'Profil', path: '/chef/profil', icon: User },
   ],
+  doyen: [
+    { label: 'Dashboard', path: '/doyen/dashboard', icon: LayoutDashboard },
+    { label: 'Demandes', path: '/doyen/demandes', icon: FileText },
+  ],
   fournisseur: [
     { label: 'Marchés', path: '/fournisseur/marches', icon: ShoppingBag },
   ],
@@ -375,7 +379,7 @@ export default function AppLayout() {
                   <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }} className="hidden sm:flex">
                     <span style={{ fontSize: 13, fontWeight: 700, color: '#111827', lineHeight: 1.2 }}>{prenom}</span>
                     <span style={{ fontSize: 10, color: 'rgba(0,0,0,0.4)', marginTop: 1 }}>
-                      {role === 'gestionnaire_magasin' ? 'Gestionnaire' : role === 'service_financiere' ? 'Service Financier' : role === 'chef_service' ? 'Chef Service' : role === 'admin' ? 'Administrateur' : 'Utilisateur'}
+                      {role === 'gestionnaire_magasin' ? 'Gestionnaire' : role === 'service_financiere' ? 'Service Financier' : role === 'chef_service' ? 'Chef Service' : role === 'admin' ? 'Administrateur' : role === 'doyen' ? 'Doyen' : 'Utilisateur'}
                     </span>
                   </div>
                 </div>

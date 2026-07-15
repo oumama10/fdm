@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Demande, LigneDemande
+from .models import Demande, DoyenDecision, LigneDemande
 
 
 # ---------------------------------------------------------------------------
@@ -84,6 +84,32 @@ class _BeneficiaireBriefSerializer(serializers.Serializer):
 
 
 # ---------------------------------------------------------------------------
+# DoyenDecision
+# ---------------------------------------------------------------------------
+
+
+class DoyenDecisionSerializer(serializers.ModelSerializer):
+    nom_doyen = serializers.CharField(source="id_doyen.nom_complet", read_only=True)
+
+    class Meta:
+        model = DoyenDecision
+        fields = [
+            "id_doyen_decision",
+            "decision",
+            "commentaire",
+            "date_decision",
+            "date_modification",
+            "nom_doyen",
+        ]
+        read_only_fields = [
+            "id_doyen_decision",
+            "date_decision",
+            "date_modification",
+            "nom_doyen",
+        ]
+
+
+# ---------------------------------------------------------------------------
 # LigneDemande
 # ---------------------------------------------------------------------------
 
@@ -146,6 +172,8 @@ class DemandeSerializer(serializers.ModelSerializer):
     service = _ServiceBriefSerializer(source="id_service", read_only=True)
     beneficiaire = _BeneficiaireBriefSerializer(source="id_beneficiaire", read_only=True)
     decharge_id = serializers.SerializerMethodField()
+    doyen_decision = DoyenDecisionSerializer(read_only=True, allow_null=True)
+    envoye_au_doyen = serializers.BooleanField(read_only=True)
 
     def get_decharge_id(self, obj):
         try:
@@ -176,6 +204,8 @@ class DemandeSerializer(serializers.ModelSerializer):
             "lignes",
             "lien_suivi",
             "decharge_id",
+            "doyen_decision",
+            "envoye_au_doyen",
         ]
         read_only_fields = [
             "id_demande",
@@ -186,6 +216,8 @@ class DemandeSerializer(serializers.ModelSerializer):
             "id_valide_par",
             "lien_suivi",
             "decharge_id",
+            "doyen_decision",
+            "envoye_au_doyen",
         ]
 
 

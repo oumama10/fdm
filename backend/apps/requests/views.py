@@ -7,11 +7,13 @@ from apps.core.pagination import StandardResultsSetPagination
 from apps.core.permissions import (
     IsChefService,
     IsChefServiceOwner,
+    IsDoyen,
     IsGestionnaireOrAdmin,
+    IsGestionnaireOrDoyenOrAdmin,
 )
 
-from .models import Demande
-from .serializers import DemandeCreateSerializer, DemandeSerializer
+from .models import Demande, DoyenDecision
+from .serializers import DemandeCreateSerializer, DemandeSerializer, DoyenDecisionSerializer
 
 
 class DemandeViewSet(viewsets.ModelViewSet):
@@ -45,8 +47,12 @@ class DemandeViewSet(viewsets.ModelViewSet):
             return [IsChefService()]
         if self.action in ("update", "partial_update", "destroy", "valider"):
             return [IsGestionnaireOrAdmin()]
-        # list + retrieve: both roles allowed — queryset/object gate narrows access
-        return [(IsGestionnaireOrAdmin | IsChefService)()]
+        if self.action == "envoyer_au_doyen":
+            return [IsGestionnaireOrAdmin()]
+        if self.action == "soumettre_decision_doyen":
+            return [IsDoyen()]
+        # list + retrieve + requester_options: gestionnaire, admin, doyen, chef
+        return [(IsGestionnaireOrDoyenOrAdmin | IsChefService)()]
 
     def get_queryset(self):
         qs = Demande.objects.select_related(
@@ -55,6 +61,7 @@ class DemandeViewSet(viewsets.ModelViewSet):
             "id_service__id_batiment__id_etablissement",
             "id_beneficiaire",
             "id_valide_par",
+            "doyen_decision__id_doyen",
         ).prefetch_related(
             "lignes__id_ressource__id_type",
             "lignes__id_ressource__id_categorie",
@@ -62,13 +69,11 @@ class DemandeViewSet(viewsets.ModelViewSet):
         )
 
         user = self.request.user
+        role = user.id_role.nom_role if (user.is_authenticated and user.id_role) else None
         # Chefs de service see only their own demandes
-        if (
-            user.is_authenticated
-            and user.id_role
-            and user.id_role.nom_role == "chef_service"
-        ):
+        if role == "chef_service":
             qs = qs.filter(id_chef_demandeur=user)
+        # Doyen and gestionnaire/admin see all demands
         return qs.order_by("-created_at")
 
     def get_object(self):
@@ -153,6 +158,27 @@ class DemandeViewSet(viewsets.ModelViewSet):
         except Exception:
             pass
 
+    @staticmethod
+    def _notify_doyens(demande: Demande, notification_type, message: str) -> None:
+        """Notify all active doyen users. Swallows all exceptions."""
+        try:
+            from apps.alerts.notification_service import create_notification  # noqa: PLC0415
+            from apps.users.models import Utilisateur  # noqa: PLC0415
+
+            doyens = Utilisateur.objects.filter(
+                id_role__nom_role="doyen", actif=True
+            ).only("id_utilisateur")
+            for doyen in doyens:
+                create_notification(
+                    doyen,
+                    notification_type,
+                    message,
+                    content_object=demande,
+                    lien=f"/doyen/demandes/{demande.pk}/",
+                )
+        except Exception:
+            pass
+
     # ── custom actions ────────────────────────────────────────────────────────
 
     @action(detail=True, methods=["post"], url_path="valider")
@@ -217,6 +243,16 @@ class DemandeViewSet(viewsets.ModelViewSet):
             demande.id_valide_par = request.user
             demande.date_validation = timezone.now()
             demande.save(update_fields=["statut", "id_valide_par_id", "date_validation"])
+
+            from apps.alerts.models import NotificationType  # noqa: PLC0415
+
+            self._notify_chef(
+                demande,
+                NotificationType.DEMANDE_EN_INSTANCE,
+                f"Votre demande #{demande.id_demande} est temporairement en instance. "
+                "Le gestionnaire reviendra vers vous prochainement.",
+            )
+
             return Response(DemandeSerializer(demande).data, status=status.HTTP_200_OK)
 
         # ── CAS TOTAL / PARTIEL ──────────────────────────────────────────────
@@ -421,6 +457,61 @@ class DemandeViewSet(viewsets.ModelViewSet):
         response_data = dict(DemandeSerializer(demande).data)
         response_data["decharge_id"] = decharge.pk
         return Response(response_data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"], url_path="envoyer-doyen")
+    def envoyer_au_doyen(self, request, pk=None):
+        from apps.alerts.models import NotificationType  # noqa: PLC0415
+
+        demande = self.get_object()
+
+        if demande.statut in ("traite", "refuse"):
+            return Response(
+                {"detail": "Cette demande est clôturée."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        demande.envoye_au_doyen = True
+        demande.save(update_fields=["envoye_au_doyen"])
+
+        self._notify_doyens(
+            demande,
+            NotificationType.DEMANDE_DOYEN,
+            f"La demande {demande.numero} a été transmise pour votre avis.",
+        )
+        return Response(DemandeSerializer(demande, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="doyen-decision")
+    def soumettre_decision_doyen(self, request, pk=None):
+        from apps.alerts.models import NotificationType  # noqa: PLC0415
+
+        demande = self.get_object()
+
+        if demande.statut in ("traite", "refuse"):
+            return Response(
+                {"detail": "Cette demande est clôturée. Aucun avis possible."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = DoyenDecisionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        DoyenDecision.objects.update_or_create(
+            id_demande=demande,
+            defaults={
+                "id_doyen": request.user,
+                "decision": serializer.validated_data["decision"],
+                "commentaire": serializer.validated_data.get("commentaire", ""),
+            },
+        )
+
+        self._notify_gestionnaires(
+            demande,
+            NotificationType.DEMANDE_DOYEN_AVIS,
+            f"Le Doyen a donné son avis sur la demande {demande.numero}.",
+        )
+
+        demande.refresh_from_db()
+        return Response(DemandeSerializer(demande, context={"request": request}).data)
 
     @action(detail=False, methods=["get"], url_path="requester-options")
     def requester_options(self, request):

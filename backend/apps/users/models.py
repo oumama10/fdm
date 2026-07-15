@@ -12,6 +12,7 @@ class Role(models.Model):
         ("gestionnaire_magasin", "gestionnaire_magasin"),
         ("chef_service", "chef_service"),
         ("admin", "admin"),
+        ("doyen", "doyen"),
     ]
 
     id_role = models.AutoField(primary_key=True)
