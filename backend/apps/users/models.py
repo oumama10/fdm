@@ -88,6 +88,9 @@ class Etablissement(models.Model):
         verbose_name = "établissement"
         verbose_name_plural = "établissements"
 
+    def __str__(self):
+        return self.nom or f"Etablissement {self.id_etablissement}"
+
 
 class EtablissementConfig(models.Model):
     nom = models.CharField(max_length=200, default="GestStock FMP")
@@ -109,9 +112,6 @@ class EtablissementConfig(models.Model):
     def get_solo(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
-
-    def __str__(self):
-        return self.nom
 
     def __str__(self):
         return self.nom

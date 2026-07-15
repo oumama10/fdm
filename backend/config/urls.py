@@ -8,10 +8,16 @@ from drf_spectacular.views import (
 	SpectacularRedocView,
 )
 
+from apps.users.views_auth import LoginView, LogoutView, RefreshView
+
 
 urlpatterns = [
 	path("admin/", admin.site.urls),
-	path("api/auth/", include("apps.users.urls")),
+	path("api/auth/", include([
+		path("login/",   LoginView.as_view(),   name="auth-login"),
+		path("refresh/", RefreshView.as_view(), name="auth-refresh"),
+		path("logout/",  LogoutView.as_view(),  name="auth-logout"),
+	])),
 	path("api/users/", include("apps.users.urls")),
 	path("api/resources/", include("apps.resources.urls")),
 	path("api/procurement/", include("apps.procurement.urls")),

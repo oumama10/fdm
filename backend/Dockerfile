@@ -17,6 +17,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Dépendances Python
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# Note: spaCy (fr_core_news_sm) is OPTIONAL — the NLP normalizer in
+# apps.procurement.tasks.nlp_normalizer falls back to simple tokenisation
+# when the model is absent (ImportError/OSError caught at runtime).
+# To enable NLP-assisted procurement import, run after build:
+#   docker compose exec backend python manage.py download_spacy_model
 
 # Code source
 COPY . .
