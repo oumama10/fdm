@@ -20,7 +20,7 @@ Couvre l'intégralité du cycle : import de documents, gestion du stock, demande
 ```bash
 # 1. Cloner le dépôt
 git clone <url-du-repo>
-cd fmpdf
+cd fdm
 
 # 2. Créer le fichier de configuration
 cp .env.example .env
