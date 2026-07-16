@@ -46,13 +46,6 @@ const DoyenDashboard = React.lazy(() => import('./pages/doyen/DoyenDashboard'));
 const DoyenDemandesPage = React.lazy(() => import('./pages/doyen/DoyenDemandesPage'));
 const DoyenDemandeDetailPage = React.lazy(() => import('./pages/doyen/DoyenDemandeDetailPage'));
 
-const roleRoutes = [
-  { path: '/gestionnaire/*', role: 'gestionnaire_magasin' },
-  { path: '/financiere/*', role: 'service_financiere' },
-  { path: '/chef/*', role: 'chef_service' },
-  { path: '/admin/*', role: 'admin' },
-  { path: '/doyen/*', role: 'doyen' },
-];
 
 export default function App() {
   const { isAuthenticated, user } = useAuthStore();
@@ -480,18 +473,6 @@ export default function App() {
             }
           />
 
-          {/* Role-based routes */}
-          {roleRoutes.map(({ path, role }) => (
-            <Route
-              key={path}
-              path={path}
-              element={
-                <ProtectedRoute requiredRole={role}>
-                  <div>{role} area (replace with real routes)</div>
-                </ProtectedRoute>
-              }
-            />
-          ))}
           {/* Default route — redirect each role to their home page */}
           <Route
             index
