@@ -1,8 +1,14 @@
 import { useMemo, useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatDistanceToNow, isToday, isYesterday, isThisWeek, parseISO } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../../store/authStore';
 import Pagination from '../../components/ui/Pagination';
-import { AlertTriangle, Bell, CheckCheck, CheckCircle, Info, Package } from 'lucide-react';
-
+import {
+  AlertTriangle, Bell, CheckCheck, CheckCircle, CheckCircle2,
+  Info, AlertCircle, XCircle, Package, Clock,
+} from 'lucide-react';
 import { acquitterAlerte, getAlertes } from '../../api/alerts';
 import { getStockAlertes } from '../../api/resources';
 import {
@@ -11,233 +17,476 @@ import {
   markNotificationAsRead,
 } from '../../api/notifications';
 
-// ── Design tokens ──────────────────────────────────────────────────────────
-const T = {
-  blue: '#0C447C', lightBlue: '#1a7abf', green: '#16a34a', red: '#dc2626',
-  textDark: '#0f172a', textMid: '#374151', textMuted: '#64748b',
-  border: '#e2e8f0', bgWhite: '#ffffff', bgSubtle: '#f8fafc',
-  radius: 12, radiusSm: 8,
+// ── Level → color map (Tailwind) ───────────────────────────────────────────
+const LEVEL_COLORS = {
+  info:      { bg: 'bg-blue-50',   border: 'border-blue-300',   text: 'text-blue-900',   dot: 'bg-blue-500',   icon: 'text-blue-500'   },
+  success:   { bg: 'bg-green-50',  border: 'border-green-300',  text: 'text-green-900',  dot: 'bg-green-500',  icon: 'text-green-600'  },
+  warning:   { bg: 'bg-yellow-50', border: 'border-yellow-400', text: 'text-yellow-900', dot: 'bg-yellow-500', icon: 'text-yellow-600' },
+  danger:    { bg: 'bg-red-50',    border: 'border-red-300',    text: 'text-red-900',    dot: 'bg-red-500',    icon: 'text-red-500'    },
+  critique:  { bg: 'bg-red-50',    border: 'border-red-300',    text: 'text-red-900',    dot: 'bg-red-500',    icon: 'text-red-500'    },
+  stock_bas: { bg: 'bg-purple-50', border: 'border-purple-300', text: 'text-purple-900', dot: 'bg-purple-500', icon: 'text-purple-500' },
 };
+const DEFAULT_LEVEL = { bg: 'bg-gray-50', border: 'border-gray-200', text: 'text-gray-800', dot: 'bg-gray-400', icon: 'text-gray-400' };
+
+const LEVEL_ICONS = {
+  info:      <Info size={15} />,
+  success:   <CheckCircle2 size={15} />,
+  warning:   <AlertCircle size={15} />,
+  danger:    <XCircle size={15} />,
+  critique:  <AlertTriangle size={15} />,
+  stock_bas: <Package size={15} />,
+};
+
+function getLevelKey(raw) {
+  const k = String(raw ?? 'info').toLowerCase();
+  if (k === 'error') return 'critique';
+  return k;
+}
+
+// ── Period grouping ────────────────────────────────────────────────────────
+function groupByPeriod(items, getDate) {
+  const today = [], yesterday = [], thisWeek = [], older = [];
+  items.forEach((item) => {
+    try {
+      const d = parseISO(getDate(item) ?? new Date().toISOString());
+      if (isToday(d)) today.push(item);
+      else if (isYesterday(d)) yesterday.push(item);
+      else if (isThisWeek(d)) thisWeek.push(item);
+      else older.push(item);
+    } catch {
+      older.push(item);
+    }
+  });
+  return [
+    { label: "Aujourd'hui", items: today },
+    { label: 'Hier', items: yesterday },
+    { label: 'Cette semaine', items: thisWeek },
+    { label: 'Plus ancien', items: older },
+  ].filter((g) => g.items.length > 0);
+}
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function fmtDate(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
-
-function timeAgo(dateString) {
-  if (!dateString) return '';
-  const diff = Math.floor((Date.now() - new Date(dateString)) / 1000);
-  if (diff < 60) return "À l'instant";
-  if (diff < 3600) return `Il y a ${Math.floor(diff / 60)} min`;
-  if (diff < 86400) return `Il y a ${Math.floor(diff / 3600)} h`;
-  if (diff < 172800) return 'Hier';
-  if (diff < 604800) return `Il y a ${Math.floor(diff / 86400)} j`;
-  return fmtDate(dateString);
-}
-
-const NIVEAU_STYLE = {
-  critique:  { bg: '#fee2e2', color: '#991b1b', border: '#fca5a5', Icon: AlertTriangle },
-  error:     { bg: '#fee2e2', color: '#991b1b', border: '#fca5a5', Icon: AlertTriangle },
-  warning:   { bg: '#fef3c7', color: '#92400e', border: '#fcd34d', Icon: AlertTriangle },
-  info:      { bg: '#dbeafe', color: '#1e3a8a', border: '#93c5fd', Icon: Info },
-  success:   { bg: '#bbf7d0', color: '#14532d', border: '#86efac', Icon: CheckCircle },
-  stock_bas: { bg: '#ede9fe', color: '#5b21b6', border: '#c4b5fd', Icon: Package },
-};
-const DEFAULT_NIVEAU = { bg: '#f1f5f9', color: '#475569', border: '#cbd5e1', Icon: Bell };
-
-function getNiveauStyle(niveau) {
-  return NIVEAU_STYLE[niveau] || DEFAULT_NIVEAU;
-}
-
 function getDaysRemaining(row) {
   if (typeof row.jours_restants === 'number') return row.jours_restants;
   if (typeof row.joursRestants === 'number') return row.joursRestants;
   return null;
 }
-
 function getAlerteId(row) { return row.id_alerte ?? row.idAlerte; }
 function getNiveau(row)   { return row.niveau_alerte ?? row.niveauAlerte ?? '—'; }
 
-// ── Notifications section ──────────────────────────────────────────────────
-function NotificationsSection() {
-  const queryClient = useQueryClient();
-  const [limit, setLimit] = useState(20);
+function resolveNotifLink(lien, userRole) {
+  if (!lien) return null;
+  const matchReturn = lien.match(/^\/gestionnaire\/retours\/(\d+)\/?$/);
+  if (matchReturn) return `/gestionnaire/retours?id=${matchReturn[1]}`;
+  if (userRole === 'chef_service') {
+    return lien
+      .replace(/^\/gestionnaire\/decharges\//, '/chef/decharges/')
+      .replace(/^\/gestionnaire\/demandes\//, '/chef/demandes/');
+  }
+  return lien;
+}
 
-  const notifQuery = useQuery({
-    queryKey: ['notifications', 'list', limit],
+// ── Shared sub-components ─────────────────────────────────────────────────
+function TabBtn({ active, onClick, children, badge }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+        active
+          ? 'bg-blue-100 text-blue-700'
+          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+      }`}
+    >
+      {children}
+      {badge != null && badge > 0 && (
+        <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full leading-none ${
+          active ? 'bg-blue-600 text-white' : 'bg-red-500 text-white'
+        }`}>
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function NiveauBadge({ niveau }) {
+  const c = LEVEL_COLORS[getLevelKey(niveau)] ?? DEFAULT_LEVEL;
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${c.bg} ${c.text} ${c.border}`}>
+      {niveau}
+    </span>
+  );
+}
+
+function SkeletonRows({ n = 4 }) {
+  return (
+    <div className="space-y-2 py-2">
+      {Array.from({ length: n }).map((_, i) => (
+        <div key={i} className="h-14 bg-gray-100 rounded-xl animate-pulse" />
+      ))}
+    </div>
+  );
+}
+
+// ── Notifications tab ──────────────────────────────────────────────────────
+function NotificationsTab() {
+  const queryClient = useQueryClient();
+  const navigate    = useNavigate();
+  const { user }    = useAuthStore();
+  const userRole    = user?.id_role?.nom_role ?? user?.role ?? '';
+  const [filter, setFilter] = useState('all');
+  const [limit, setLimit]   = useState(50);
+
+  const { data: raw = [], isLoading } = useQuery({
+    queryKey: ['notifications', 'alertes-tab', limit],
     queryFn: () => getNotifications(1, limit),
     staleTime: 0,
-    select: (res) => res.data,
+    select: (res) => {
+      const d = res.data;
+      return Array.isArray(d) ? d : Array.isArray(d?.results) ? d.results : [];
+    },
   });
 
-  const rawNotifs = Array.isArray(notifQuery.data)
-    ? notifQuery.data
-    : Array.isArray(notifQuery.data?.results)
-    ? notifQuery.data.results
-    : [];
-  // Backend returns a plain array with no count — use length as heuristic.
-  const hasMore = rawNotifs.length >= limit;
-
-  const markReadMutation = useMutation({
+  const markReadM = useMutation({
     mutationFn: markNotificationAsRead,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
-
-  const markAllMutation = useMutation({
+  const markAllM = useMutation({
     mutationFn: markAllNotificationsAsRead,
-    onMutate: () => {
-      queryClient.setQueryData(['notifications', 'unread-count'], (old) =>
-        old ? { ...old, data: { ...old.data, count: 0 } } : old
-      );
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
-  const unreadCount = useMemo(() => rawNotifs.filter((n) => !(n.lu ?? n.isRead ?? n.is_read)).length, [rawNotifs]);
+  const unreadCount = useMemo(() => raw.filter((n) => !(n.lu ?? n.isRead ?? n.is_read)).length, [raw]);
+  const filtered    = filter === 'unread' ? raw.filter((n) => !(n.lu ?? n.isRead ?? n.is_read)) : raw;
+  const groups      = groupByPeriod(filtered, (n) => n.createdAt ?? n.created_at ?? n.dateCreation ?? n.date_creation);
+
+  const handleNotifClick = async (notif) => {
+    const id = notif.id ?? notif.idNotification ?? notif.id_notification;
+    if (!(notif.lu ?? notif.isRead ?? notif.is_read)) {
+      await markReadM.mutateAsync(id).catch(() => {});
+    }
+    const link = resolveNotifLink(notif.lien, userRole);
+    if (link) navigate(link);
+  };
 
   return (
-    <div style={card}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-        <h3 style={sectionTitle}>
-          Historique des notifications
-          {unreadCount > 0 && (
-            <span style={{
-              marginLeft: 8, background: '#ef4444', color: '#fff',
-              fontSize: 11, fontWeight: 700, borderRadius: 999, padding: '2px 7px',
-            }}>
-              {unreadCount} non lues
-            </span>
-          )}
-        </h3>
+    <div>
+      {/* Sub-toolbar */}
+      <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setFilter('all')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+              filter === 'all' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+            }`}
+          >
+            Toutes ({raw.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilter('unread')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+              filter === 'unread' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+            }`}
+          >
+            Non lues ({unreadCount})
+          </button>
+        </div>
         {unreadCount > 0 && (
           <button
             type="button"
-            onClick={() => markAllMutation.mutate()}
-            disabled={markAllMutation.isPending}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 5,
-              background: 'none', border: `1px solid ${T.border}`,
-              borderRadius: T.radiusSm, cursor: 'pointer',
-              color: T.lightBlue, fontSize: 12, fontWeight: 600, padding: '5px 10px',
-              opacity: markAllMutation.isPending ? 0.5 : 1,
-            }}
+            onClick={() => markAllM.mutate()}
+            disabled={markAllM.isPending}
+            className="flex items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 disabled:opacity-40 transition-colors"
           >
-            <CheckCheck size={13} />
-            Tout marquer comme lu
+            <CheckCheck size={13} /> Tout marquer comme lu
           </button>
         )}
       </div>
 
-      {notifQuery.isLoading ? (
-        <div style={{ height: 120, borderRadius: T.radiusSm, background: T.bgSubtle }} />
-      ) : rawNotifs.length === 0 ? (
-        <div style={{ padding: '32px 0', textAlign: 'center', color: T.textMuted, fontSize: 13 }}>
-          <Bell size={28} color={T.textMuted} style={{ opacity: 0.3, display: 'block', margin: '0 auto 10px' }} />
-          Aucune notification
+      {isLoading ? (
+        <SkeletonRows />
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-16 text-gray-400">
+          <Bell size={32} className="mx-auto mb-3 opacity-20" />
+          <p className="text-sm">{filter === 'unread' ? 'Aucune notification non lue' : 'Aucune notification'}</p>
         </div>
       ) : (
-        <>
-          <div style={{ border: `1px solid ${T.border}`, borderRadius: T.radiusSm, overflow: 'hidden' }}>
-            {rawNotifs.map((notif, i) => {
-              const id      = notif.id ?? notif.idNotification ?? notif.id_notification;
-              const lu      = notif.lu ?? notif.isRead ?? notif.is_read ?? false;
-              const message = notif.message ?? notif.contenu ?? '';
-              const niveau  = notif.niveau ?? notif.type ?? 'info';
-              const date    = notif.dateCreation ?? notif.date_creation ?? notif.createdAt ?? notif.created_at;
-              const ns      = getNiveauStyle(niveau);
-              const { Icon } = ns;
-              return (
-                <div
-                  key={id ?? i}
-                  style={{
-                    display: 'flex', gap: 12, alignItems: 'flex-start',
-                    padding: '12px 14px',
-                    background: lu ? T.bgWhite : '#eff6ff',
-                    borderTop: i === 0 ? 'none' : `1px solid ${T.border}`,
-                  }}
-                >
-                  <span style={{
-                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                    width: 32, height: 32, borderRadius: T.radiusSm, flexShrink: 0,
-                    background: ns.bg, color: ns.color, border: `1px solid ${ns.border}`,
-                  }}>
-                    <Icon size={14} />
-                  </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{
-                      fontSize: 13, lineHeight: 1.5,
-                      color: lu ? T.textMid : T.textDark,
-                      fontWeight: lu ? 400 : 500,
-                    }}>
-                      {message}
-                    </div>
-                    <div style={{ fontSize: 11, color: T.textMuted, marginTop: 3 }}>
-                      {timeAgo(date)}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                    {!lu && (
-                      <span style={{
-                        width: 7, height: 7, borderRadius: '50%',
-                        background: T.blue, flexShrink: 0,
-                      }} />
-                    )}
-                    {!lu && (
-                      <button
-                        type="button"
-                        onClick={() => markReadMutation.mutate(id)}
-                        disabled={markReadMutation.isPending}
-                        style={{
-                          fontSize: 11, color: T.textMuted, background: 'none',
-                          border: `1px solid ${T.border}`, borderRadius: 6,
-                          padding: '3px 8px', cursor: 'pointer',
-                        }}
-                      >
-                        Lu
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+        <div className="space-y-6">
+          {groups.map((group) => (
+            <div key={group.label}>
+              <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-1">
+                {group.label}
+              </h3>
+              <div className="space-y-2">
+                {group.items.map((notif, idx) => {
+                  const id      = notif.id ?? notif.idNotification ?? notif.id_notification;
+                  const lu      = notif.lu ?? notif.isRead ?? notif.is_read ?? false;
+                  const message = notif.message ?? notif.contenu ?? '';
+                  const date    = notif.createdAt ?? notif.created_at ?? notif.dateCreation ?? notif.date_creation;
+                  const key     = getLevelKey(notif.niveau ?? notif.type);
+                  const c       = LEVEL_COLORS[key] ?? DEFAULT_LEVEL;
+                  const Icon    = LEVEL_ICONS[key] ?? <Bell size={15} />;
+                  const hasLink = !!notif.lien;
+                  let relTime = '';
+                  try { relTime = date ? formatDistanceToNow(parseISO(date), { locale: fr, addSuffix: true }) : ''; } catch {}
 
-          {hasMore && (
-            <div style={{ marginTop: 10, textAlign: 'center' }}>
-              <button
-                type="button"
-                onClick={() => setLimit((l) => l + 20)}
-                style={{
-                  background: 'none', border: `1px solid ${T.border}`,
-                  borderRadius: T.radiusSm, padding: '7px 16px',
-                  color: T.lightBlue, fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                }}
-              >
-                Voir plus
-              </button>
+                  return (
+                    <div
+                      key={id ?? idx}
+                      onClick={() => handleNotifClick(notif)}
+                      className={`p-4 border-l-4 rounded-lg transition-all ${c.bg} ${c.border} ${
+                        !lu ? 'ring-1 ring-blue-200' : 'opacity-75'
+                      } ${hasLink ? 'cursor-pointer hover:shadow-sm' : ''}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className={`mt-0.5 flex-shrink-0 ${c.icon}`}>{Icon}</div>
+                        <div className="flex-1 min-w-0">
+                          <p className={`text-sm leading-snug ${c.text} ${!lu ? 'font-semibold' : 'font-normal'}`}>
+                            {message}
+                          </p>
+                          <div className="flex items-center gap-3 mt-1">
+                            <span className="text-xs text-gray-400">{relTime}</span>
+                            {hasLink && <span className="text-xs text-blue-500">Voir le détail →</span>}
+                          </div>
+                        </div>
+                        {!lu && (
+                          <div className="flex items-center gap-2 flex-shrink-0 mt-0.5">
+                            <span className={`w-2 h-2 rounded-full animate-pulse ${c.dot}`} />
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); markReadM.mutate(id); }}
+                              disabled={markReadM.isPending}
+                              className="text-xs text-gray-400 hover:text-gray-700 border border-gray-200 rounded px-2 py-0.5 bg-white transition-colors"
+                            >
+                              Lu
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          )}
-        </>
+          ))}
+        </div>
+      )}
+
+      {raw.length >= limit && (
+        <div className="mt-5 text-center">
+          <button
+            type="button"
+            onClick={() => setLimit((l) => l + 50)}
+            className="text-sm text-blue-600 font-medium hover:text-blue-800 transition-colors"
+          >
+            Charger plus
+          </button>
+        </div>
       )}
     </div>
   );
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────
+// ── Alertes délai marchés tab ──────────────────────────────────────────────
+function AlertesDelaiTab({ rows, isLoading, acquitterMutation }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const paginated = useMemo(() => rows.slice((currentPage - 1) * 10, currentPage * 10), [rows, currentPage]);
+  useEffect(() => { setCurrentPage(1); }, [rows.length]);
+
+  if (isLoading) return <SkeletonRows />;
+
+  return (
+    <div>
+      <div className="overflow-x-auto rounded-xl border border-gray-100">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-100">
+              {['Référence', 'Type', 'Fournisseur', 'Échéance', 'Jours restants', 'Niveau', 'Action'].map((h) => (
+                <th key={h} className="px-4 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-4 py-16 text-center text-sm text-gray-400">
+                  <Clock size={28} className="mx-auto mb-3 opacity-20" />
+                  Aucune alerte délai active
+                </td>
+              </tr>
+            ) : paginated.map((row) => {
+              const jours    = getDaysRemaining(row);
+              const idAlerte = getAlerteId(row);
+              const urgent   = typeof jours === 'number' && jours <= 7;
+              const proche   = typeof jours === 'number' && jours <= 14 && !urgent;
+              return (
+                <tr
+                  key={idAlerte}
+                  className={`border-t border-gray-100 hover:bg-gray-50 transition-colors ${
+                    urgent ? 'bg-red-50' : proche ? 'bg-yellow-50' : ''
+                  }`}
+                >
+                  <td className="px-4 py-3 font-semibold text-gray-800">
+                    {row.marche?.reference || row.idMarche?.reference || '—'}
+                  </td>
+                  <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
+                    {row.marche?.type_acquisition || row.marche?.typeAcquisition || '—'}
+                  </td>
+                  <td className="px-4 py-3 text-gray-600">
+                    {row.fournisseur || row.nomFournisseur || '—'}
+                  </td>
+                  <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
+                    {fmtDate(row.date_echeance ?? row.dateEcheance)}
+                  </td>
+                  <td className={`px-4 py-3 font-bold whitespace-nowrap ${
+                    urgent ? 'text-red-600' : proche ? 'text-yellow-700' : 'text-gray-800'
+                  }`}>
+                    {jours != null ? `${jours} j` : '—'}
+                  </td>
+                  <td className="px-4 py-3">
+                    <NiveauBadge niveau={getNiveau(row)} />
+                  </td>
+                  <td className="px-4 py-3">
+                    {row.acquitte ? (
+                      <span className="inline-flex items-center gap-1 text-green-600 text-xs font-semibold">
+                        <CheckCircle size={13} /> Acquitté
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => acquitterMutation.mutate(idAlerte)}
+                        disabled={acquitterMutation.isPending}
+                        className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                      >
+                        Acquitter
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3">
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(rows.length / 10)}
+          totalItems={rows.length}
+          onPageChange={setCurrentPage}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ── Alertes stock bas tab ──────────────────────────────────────────────────
+function AlertesStockTab({ rows, isLoading }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const paginated = useMemo(() => rows.slice((currentPage - 1) * 10, currentPage * 10), [rows, currentPage]);
+  useEffect(() => { setCurrentPage(1); }, [rows.length]);
+
+  if (isLoading) return <SkeletonRows />;
+
+  return (
+    <div>
+      <div className="overflow-x-auto rounded-xl border border-gray-100">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-100">
+              {['Désignation', 'Catégorie', 'Qté disponible', 'Seuil alerte', 'Statut'].map((h) => (
+                <th key={h} className="px-4 py-3 text-left text-xs font-bold text-gray-400 uppercase tracking-wider whitespace-nowrap">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="px-4 py-16 text-center text-sm text-gray-400">
+                  <Package size={28} className="mx-auto mb-3 opacity-20" />
+                  Aucun stock bas détecté
+                </td>
+              </tr>
+            ) : paginated.map((row) => {
+              const qte    = row.quantiteDisponible ?? row.quantite_disponible ?? 0;
+              const seuil  = row.seuilAlerte ?? row.seuil_alerte ?? 0;
+              const low    = Number(qte) <= Number(seuil);
+              const desig  = row.ressource?.designation ?? row.idRessource?.designation ?? row.id_ressource?.designation ?? '—';
+              const cat    = row.ressource?.categorie?.nomCategorie ?? row.ressource?.categorie?.nom_categorie
+                ?? row.idRessource?.categorie?.nomCategorie ?? '—';
+              return (
+                <tr
+                  key={row.idStock ?? row.id_stock}
+                  className={`border-t border-gray-100 hover:bg-gray-50 transition-colors ${low ? 'bg-red-50' : ''}`}
+                >
+                  <td className="px-4 py-3 font-semibold text-gray-800">{desig}</td>
+                  <td className="px-4 py-3 text-gray-500">{cat}</td>
+                  <td className={`px-4 py-3 font-bold ${low ? 'text-red-600' : 'text-gray-800'}`}>{qte}</td>
+                  <td className="px-4 py-3 text-gray-500">{seuil}</td>
+                  <td className="px-4 py-3">
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                      low
+                        ? 'bg-red-50 text-red-700 border-red-200'
+                        : 'bg-green-50 text-green-700 border-green-200'
+                    }`}>
+                      {low ? <AlertTriangle size={11} /> : <CheckCircle size={11} />}
+                      {low ? 'Stock bas' : 'OK'}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-3">
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(rows.length / 10)}
+          totalItems={rows.length}
+          onPageChange={setCurrentPage}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ── Page ───────────────────────────────────────────────────────────────────
 export default function AlertesPage() {
   const queryClient = useQueryClient();
+  const [tab, setTab] = useState('notifications');
 
   const alertesQuery = useQuery({
     queryKey: ['gestionnaire', 'alertes-delai'],
-    queryFn: () => getAlertes(),
+    queryFn: getAlertes,
     staleTime: 0,
   });
-
   const stockQuery = useQuery({
     queryKey: ['gestionnaire', 'alertes-stock-bas'],
-    queryFn: () => getStockAlertes(),
+    queryFn: getStockAlertes,
     staleTime: 0,
+  });
+  // Unread count for tab badge — lightweight query
+  const { data: unreadCount = 0 } = useQuery({
+    queryKey: ['notifications', 'alertes-unread'],
+    queryFn: () => getNotifications(1, 100),
+    staleTime: 30_000,
+    select: (res) => {
+      const d = res.data;
+      const arr = Array.isArray(d) ? d : Array.isArray(d?.results) ? d.results : [];
+      return arr.filter((n) => !(n.lu ?? n.isRead ?? n.is_read)).length;
+    },
   });
 
   const acquitterMutation = useMutation({
@@ -246,195 +495,52 @@ export default function AlertesPage() {
   });
 
   const alertesRows = useMemo(() => alertesQuery.data?.data || [], [alertesQuery.data?.data]);
-  const stockRows   = useMemo(() => stockQuery.data?.data || [], [stockQuery.data?.data]);
+  const stockRows   = useMemo(() => stockQuery.data?.data  || [], [stockQuery.data?.data]);
 
-  const [currentPageAlertes, setCurrentPageAlertes] = useState(1);
-  const [currentPageStock, setCurrentPageStock] = useState(1);
-
-  useEffect(() => {
-    setCurrentPageAlertes(1);
-  }, [alertesRows.length]);
-
-  useEffect(() => {
-    setCurrentPageStock(1);
-  }, [stockRows.length]);
-
-  const paginatedAlertes = useMemo(() => {
-    return alertesRows.slice((currentPageAlertes - 1) * 10, currentPageAlertes * 10);
-  }, [alertesRows, currentPageAlertes]);
-
-  const paginatedStock = useMemo(() => {
-    return stockRows.slice((currentPageStock - 1) * 10, currentPageStock * 10);
-  }, [stockRows, currentPageStock]);
+  const activeAlertesCount = useMemo(() => alertesRows.filter((r) => !r.acquitte).length, [alertesRows]);
+  const lowStockCount      = stockRows.length;
 
   return (
-    <div style={{ display: 'grid', gap: 16, paddingBottom: 40 }}>
+    <div className="min-h-screen bg-gray-50">
 
-      <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: T.blue }}>Alertes</h1>
-
-      {/* ── Notifications history ── */}
-      <NotificationsSection />
-
-      {/* ── Alertes délai marchés ── */}
-      <div style={card}>
-        <h3 style={{ ...sectionTitle, marginBottom: 14 }}>Alertes délai marchés</h3>
-        {alertesQuery.isLoading ? (
-          <div style={{ height: 120, borderRadius: T.radiusSm, background: T.bgSubtle }} />
-        ) : (
-          <div style={{ overflowX: 'auto', border: `1px solid ${T.border}`, borderRadius: T.radiusSm }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <thead>
-                <tr>
-                  {['Référence', 'Type', 'Fournisseur', 'Échéance', 'Jours restants', 'Niveau', 'Acquitté'].map((h) => (
-                    <th key={h} style={thStyle}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {alertesRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} style={{ padding: '16px 12px', color: T.textMuted }}>
-                      Aucune alerte délai.
-                    </td>
-                  </tr>
-                ) : paginatedAlertes.map((row) => {
-                  const jours = getDaysRemaining(row);
-                  const rowBg = typeof jours === 'number' && jours <= 7 ? '#fff5f5'
-                    : typeof jours === 'number' && jours <= 14 ? '#fffbeb' : '';
-                  const idAlerte = getAlerteId(row);
-                  return (
-                    <tr key={idAlerte} style={{ borderTop: `1px solid ${T.border}`, background: rowBg }}>
-                      <td style={{ ...tdStyle, fontWeight: 600, color: T.textDark }}>
-                        {row.marche?.reference || row.idMarche?.reference || '—'}
-                      </td>
-                      <td style={{ ...tdStyle, color: T.textMid }}>
-                        {row.marche?.type_acquisition || row.marche?.typeAcquisition || '—'}
-                      </td>
-                      <td style={{ ...tdStyle, color: T.textMid }}>
-                        {row.fournisseur || row.nomFournisseur || '—'}
-                      </td>
-                      <td style={{ ...tdStyle, color: T.textMid }}>
-                        {fmtDate(row.date_echeance ?? row.dateEcheance)}
-                      </td>
-                      <td style={{ ...tdStyle, fontWeight: 600, color: jours != null && jours <= 7 ? T.red : T.textDark }}>
-                        {jours ?? '—'}
-                      </td>
-                      <td style={tdStyle}>
-                        <NiveauBadge niveau={getNiveau(row)} />
-                      </td>
-                      <td style={tdStyle}>
-                        {row.acquitte ? (
-                          <span style={{ color: T.green, fontWeight: 600, fontSize: 12 }}>✓ Acquitté</span>
-                        ) : (
-                          <button
-                            style={btnAcquitter}
-                            onClick={() => acquitterMutation.mutate(idAlerte)}
-                            disabled={acquitterMutation.isPending}
-                          >
-                            Acquitter
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      {/* ── Sticky header ── */}
+      <div className="bg-white border-b border-gray-200 sticky top-0 z-10">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+          <h1 className="text-xl font-bold text-gray-900 mb-4">Alertes &amp; Notifications</h1>
+          <div className="flex gap-2 flex-wrap">
+            <TabBtn active={tab === 'notifications'} onClick={() => setTab('notifications')} badge={unreadCount}>
+              <Bell size={14} /> Notifications
+            </TabBtn>
+            <TabBtn active={tab === 'alertes'} onClick={() => setTab('alertes')} badge={activeAlertesCount || null}>
+              <Clock size={14} /> Alertes marchés
+            </TabBtn>
+            <TabBtn active={tab === 'stock'} onClick={() => setTab('stock')} badge={lowStockCount || null}>
+              <Package size={14} /> Stock bas
+            </TabBtn>
           </div>
-        )}
-        <Pagination
-          currentPage={currentPageAlertes}
-          totalPages={Math.ceil(alertesRows.length / 10)}
-          totalItems={alertesRows.length}
-          onPageChange={setCurrentPageAlertes}
-        />
+        </div>
       </div>
 
-      {/* ── Alertes stock bas ── */}
-      <div style={card}>
-        <h3 style={{ ...sectionTitle, marginBottom: 14 }}>Alertes stock bas</h3>
-        {stockQuery.isLoading ? (
-          <div style={{ height: 120, borderRadius: T.radiusSm, background: T.bgSubtle }} />
-        ) : (
-          <div style={{ overflowX: 'auto', border: `1px solid ${T.border}`, borderRadius: T.radiusSm }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <thead>
-                <tr>
-                  {['Désignation', 'Catégorie', 'Qté disponible', 'Seuil', 'Statut'].map((h) => (
-                    <th key={h} style={thStyle}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {stockRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} style={{ padding: '16px 12px', color: T.textMuted }}>
-                      Aucun stock bas.
-                    </td>
-                  </tr>
-                ) : paginatedStock.map((row) => {
-                  const low = Number(row.quantiteDisponible ?? row.quantite_disponible ?? 0) <= Number(row.seuilAlerte ?? row.seuil_alerte ?? 0);
-                  const designation = row.ressource?.designation ?? row.idRessource?.designation ?? row.id_ressource?.designation ?? '—';
-                  const categorie = row.ressource?.categorie?.nomCategorie ?? row.ressource?.categorie?.nom_categorie ?? row.idRessource?.categorie?.nomCategorie ?? row.id_ressource?.id_categorie?.nom_categorie ?? '—';
-                  const qte = row.quantiteDisponible ?? row.quantite_disponible ?? '—';
-                  const seuil = row.seuilAlerte ?? row.seuil_alerte ?? '—';
-                  return (
-                    <tr key={row.idStock ?? row.id_stock} style={{ borderTop: `1px solid ${T.border}` }}>
-                      <td style={{ ...tdStyle, fontWeight: 600, color: T.textDark }}>
-                        {designation}
-                      </td>
-                      <td style={{ ...tdStyle, color: T.textMid }}>
-                        {categorie}
-                      </td>
-                      <td style={{ ...tdStyle, fontWeight: 600, color: low ? T.red : T.textDark }}>
-                        {qte}
-                      </td>
-                      <td style={{ ...tdStyle, color: T.textMid }}>{seuil}</td>
-                      <td style={tdStyle}>
-                        <span style={{
-                          display: 'inline-flex', alignItems: 'center',
-                          padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600,
-                          background: low ? '#fee2e2' : '#bbf7d0',
-                          color: low ? '#991b1b' : '#14532d',
-                          border: `1px solid ${low ? '#fca5a5' : '#86efac'}`,
-                        }}>
-                          {low ? 'Stock bas' : 'OK'}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <Pagination
-          currentPage={currentPageStock}
-          totalPages={Math.ceil(stockRows.length / 10)}
-          totalItems={stockRows.length}
-          onPageChange={setCurrentPageStock}
-        />
+      {/* ── Content ── */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+          {tab === 'notifications' && <NotificationsTab />}
+          {tab === 'alertes' && (
+            <AlertesDelaiTab
+              rows={alertesRows}
+              isLoading={alertesQuery.isLoading}
+              acquitterMutation={acquitterMutation}
+            />
+          )}
+          {tab === 'stock' && (
+            <AlertesStockTab
+              rows={stockRows}
+              isLoading={stockQuery.isLoading}
+            />
+          )}
+        </div>
       </div>
+
     </div>
   );
 }
-
-function NiveauBadge({ niveau }) {
-  const ns = getNiveauStyle(String(niveau).toLowerCase());
-  return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center',
-      padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600,
-      background: ns.bg, color: ns.color, border: `1px solid ${ns.border}`,
-    }}>
-      {niveau}
-    </span>
-  );
-}
-
-// ── Styles ─────────────────────────────────────────────────────────────────
-const card         = { background: T.bgWhite, border: `1px solid ${T.border}`, borderRadius: T.radius, padding: '20px 24px' };
-const sectionTitle = { margin: 0, fontSize: 15, fontWeight: 600, color: T.textDark };
-const thStyle      = { padding: '9px 12px', fontSize: 12, fontWeight: 700, color: T.textMuted, textAlign: 'left', borderBottom: `1px solid ${T.border}`, background: T.bgSubtle };
-const tdStyle      = { padding: '10px 12px', fontSize: 13, color: T.textMid, verticalAlign: 'middle' };
-const btnAcquitter = { border: 'none', borderRadius: T.radiusSm, padding: '5px 12px', background: T.blue, color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600 };
