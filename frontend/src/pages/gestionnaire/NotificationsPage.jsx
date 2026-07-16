@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { formatDistanceToNow, isToday, isYesterday, isThisWeek, parseISO } from 'date-fns';
@@ -6,7 +6,10 @@ import { fr } from 'date-fns/locale';
 import { CheckCircle2, AlertCircle, InfoIcon, XCircle } from 'lucide-react';
 import { getNotifications, markNotificationAsRead, markAllNotificationsAsRead } from '../../api/notifications';
 import PageBackButton from '../../components/ui/PageBackButton';
+import Pagination from '../../components/ui/Pagination';
 import { useAuthStore } from '../../store/authStore';
+
+const ITEMS_PER_PAGE = 10;
 
 const levelColors = {
   info: { bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-900', icon: 'text-blue-500' },
@@ -104,7 +107,8 @@ function NotificationItem({ notif, onMarkAsRead, navigate, userRole }) {
 }
 
 export default function NotificationsPage() {
-  const [selectedFilter, setSelectedFilter] = useState('all'); // all, unread
+  const [selectedFilter, setSelectedFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -112,17 +116,23 @@ export default function NotificationsPage() {
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['notifications', 'list-page'],
-    queryFn: () => getNotifications(1, 100),
+    queryFn: () => getNotifications(1, 200),
     select: (res) => res.data,
   });
 
-  let notifications = data || [];
+  useEffect(() => { setCurrentPage(1); }, [selectedFilter]);
+
+  const allNotifications = data || [];
+  let filtered = allNotifications;
   if (selectedFilter === 'unread') {
-    notifications = notifications.filter((n) => !n.lu);
+    filtered = filtered.filter((n) => !n.lu);
   }
 
-  const groups = groupNotificationsByPeriod(notifications);
-  const unreadCount = (data || []).filter((n) => !n.lu).length;
+  const totalItems = filtered.length;
+  const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
+  const paginated  = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  const groups     = groupNotificationsByPeriod(paginated);
+  const unreadCount = allNotifications.filter((n) => !n.lu).length;
 
   const handleMarkAsRead = async (id) => {
     await markNotificationAsRead(id);
@@ -193,36 +203,51 @@ export default function NotificationsPage() {
       {/* Content */}
       <div className="max-w-4xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
         {isLoading ? (
-          <div className="text-center text-gray-500">Chargement...</div>
-        ) : notifications.length === 0 ? (
-          <div className="text-center text-gray-500">
-            <p>
+          <div className="space-y-2">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="h-16 bg-gray-100 rounded-xl animate-pulse" />
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-16 text-gray-400">
+            <p className="text-sm">
               {selectedFilter === 'unread'
                 ? 'Aucune notification non lue'
                 : 'Aucune notification'}
             </p>
           </div>
         ) : (
-          <div className="space-y-6">
-            {groups.map((group) => (
-              <div key={group.label}>
-                <h2 className="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-3">
-                  {group.label}
-                </h2>
-                <div className="space-y-3">
-                  {group.notifications.map((notif) => (
-                    <NotificationItem
-                      key={notif.idNotification ?? notif.id_notification}
-                      notif={notif}
-                      onMarkAsRead={handleMarkAsRead}
-                      navigate={navigate}
-                      userRole={userRole}
-                    />
-                  ))}
+          <>
+            <div className="space-y-6">
+              {groups.map((group) => (
+                <div key={group.label}>
+                  <h2 className="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-3">
+                    {group.label}
+                  </h2>
+                  <div className="space-y-3">
+                    {group.notifications.map((notif) => (
+                      <NotificationItem
+                        key={notif.idNotification ?? notif.id_notification}
+                        notif={notif}
+                        onMarkAsRead={handleMarkAsRead}
+                        navigate={navigate}
+                        userRole={userRole}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+            <div className="mt-4 bg-white rounded-xl border border-gray-100">
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalItems={totalItems}
+                itemsPerPage={ITEMS_PER_PAGE}
+                onPageChange={setCurrentPage}
+              />
+            </div>
+          </>
         )}
       </div>
     </div>

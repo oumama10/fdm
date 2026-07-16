@@ -133,18 +133,22 @@ function SkeletonRows({ n = 4 }) {
   );
 }
 
+const NOTIF_PER_PAGE = 10;
+
 // ── Notifications tab ──────────────────────────────────────────────────────
 function NotificationsTab() {
   const queryClient = useQueryClient();
   const navigate    = useNavigate();
   const { user }    = useAuthStore();
   const userRole    = user?.id_role?.nom_role ?? user?.role ?? '';
-  const [filter, setFilter] = useState('all');
-  const [limit, setLimit]   = useState(50);
+  const [filter, setFilter]           = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => { setCurrentPage(1); }, [filter]);
 
   const { data: raw = [], isLoading } = useQuery({
-    queryKey: ['notifications', 'alertes-tab', limit],
-    queryFn: () => getNotifications(1, limit),
+    queryKey: ['notifications', 'alertes-tab'],
+    queryFn: () => getNotifications(1, 200),
     staleTime: 0,
     select: (res) => {
       const d = res.data;
@@ -162,8 +166,10 @@ function NotificationsTab() {
   });
 
   const unreadCount = useMemo(() => raw.filter((n) => !(n.lu ?? n.isRead ?? n.is_read)).length, [raw]);
-  const filtered    = filter === 'unread' ? raw.filter((n) => !(n.lu ?? n.isRead ?? n.is_read)) : raw;
-  const groups      = groupByPeriod(filtered, (n) => n.createdAt ?? n.created_at ?? n.dateCreation ?? n.date_creation);
+  const filtered    = useMemo(() => filter === 'unread' ? raw.filter((n) => !(n.lu ?? n.isRead ?? n.is_read)) : raw, [raw, filter]);
+  const totalPages  = Math.ceil(filtered.length / NOTIF_PER_PAGE);
+  const paginated   = useMemo(() => filtered.slice((currentPage - 1) * NOTIF_PER_PAGE, currentPage * NOTIF_PER_PAGE), [filtered, currentPage]);
+  const groups      = groupByPeriod(paginated, (n) => n.createdAt ?? n.created_at ?? n.dateCreation ?? n.date_creation);
 
   const handleNotifClick = async (notif) => {
     const id = notif.id ?? notif.idNotification ?? notif.id_notification;
@@ -218,77 +224,76 @@ function NotificationsTab() {
           <p className="text-sm">{filter === 'unread' ? 'Aucune notification non lue' : 'Aucune notification'}</p>
         </div>
       ) : (
-        <div className="space-y-6">
-          {groups.map((group) => (
-            <div key={group.label}>
-              <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-1">
-                {group.label}
-              </h3>
-              <div className="space-y-2">
-                {group.items.map((notif, idx) => {
-                  const id      = notif.id ?? notif.idNotification ?? notif.id_notification;
-                  const lu      = notif.lu ?? notif.isRead ?? notif.is_read ?? false;
-                  const message = notif.message ?? notif.contenu ?? '';
-                  const date    = notif.createdAt ?? notif.created_at ?? notif.dateCreation ?? notif.date_creation;
-                  const key     = getLevelKey(notif.niveau ?? notif.type);
-                  const c       = LEVEL_COLORS[key] ?? DEFAULT_LEVEL;
-                  const Icon    = LEVEL_ICONS[key] ?? <Bell size={15} />;
-                  const hasLink = !!notif.lien;
-                  let relTime = '';
-                  try { relTime = date ? formatDistanceToNow(parseISO(date), { locale: fr, addSuffix: true }) : ''; } catch {}
+        <>
+          <div className="space-y-6">
+            {groups.map((group) => (
+              <div key={group.label}>
+                <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-1">
+                  {group.label}
+                </h3>
+                <div className="space-y-2">
+                  {group.items.map((notif, idx) => {
+                    const id      = notif.id ?? notif.idNotification ?? notif.id_notification;
+                    const lu      = notif.lu ?? notif.isRead ?? notif.is_read ?? false;
+                    const message = notif.message ?? notif.contenu ?? '';
+                    const date    = notif.createdAt ?? notif.created_at ?? notif.dateCreation ?? notif.date_creation;
+                    const key     = getLevelKey(notif.niveau ?? notif.type);
+                    const c       = LEVEL_COLORS[key] ?? DEFAULT_LEVEL;
+                    const Icon    = LEVEL_ICONS[key] ?? <Bell size={15} />;
+                    const hasLink = !!notif.lien;
+                    let relTime = '';
+                    try { relTime = date ? formatDistanceToNow(parseISO(date), { locale: fr, addSuffix: true }) : ''; } catch {}
 
-                  return (
-                    <div
-                      key={id ?? idx}
-                      onClick={() => handleNotifClick(notif)}
-                      className={`p-4 border-l-4 rounded-lg transition-all ${c.bg} ${c.border} ${
-                        !lu ? 'ring-1 ring-blue-200' : 'opacity-75'
-                      } ${hasLink ? 'cursor-pointer hover:shadow-sm' : ''}`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className={`mt-0.5 flex-shrink-0 ${c.icon}`}>{Icon}</div>
-                        <div className="flex-1 min-w-0">
-                          <p className={`text-sm leading-snug ${c.text} ${!lu ? 'font-semibold' : 'font-normal'}`}>
-                            {message}
-                          </p>
-                          <div className="flex items-center gap-3 mt-1">
-                            <span className="text-xs text-gray-400">{relTime}</span>
-                            {hasLink && <span className="text-xs text-blue-500">Voir le détail →</span>}
+                    return (
+                      <div
+                        key={id ?? idx}
+                        onClick={() => handleNotifClick(notif)}
+                        className={`p-4 border-l-4 rounded-lg transition-all ${c.bg} ${c.border} ${
+                          !lu ? 'ring-1 ring-blue-200' : 'opacity-75'
+                        } ${hasLink ? 'cursor-pointer hover:shadow-sm' : ''}`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className={`mt-0.5 flex-shrink-0 ${c.icon}`}>{Icon}</div>
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-sm leading-snug ${c.text} ${!lu ? 'font-semibold' : 'font-normal'}`}>
+                              {message}
+                            </p>
+                            <div className="flex items-center gap-3 mt-1">
+                              <span className="text-xs text-gray-400">{relTime}</span>
+                              {hasLink && <span className="text-xs text-blue-500">Voir le détail →</span>}
+                            </div>
                           </div>
+                          {!lu && (
+                            <div className="flex items-center gap-2 flex-shrink-0 mt-0.5">
+                              <span className={`w-2 h-2 rounded-full animate-pulse ${c.dot}`} />
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); markReadM.mutate(id); }}
+                                disabled={markReadM.isPending}
+                                className="text-xs text-gray-400 hover:text-gray-700 border border-gray-200 rounded px-2 py-0.5 bg-white transition-colors"
+                              >
+                                Lu
+                              </button>
+                            </div>
+                          )}
                         </div>
-                        {!lu && (
-                          <div className="flex items-center gap-2 flex-shrink-0 mt-0.5">
-                            <span className={`w-2 h-2 rounded-full animate-pulse ${c.dot}`} />
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); markReadM.mutate(id); }}
-                              disabled={markReadM.isPending}
-                              className="text-xs text-gray-400 hover:text-gray-700 border border-gray-200 rounded px-2 py-0.5 bg-white transition-colors"
-                            >
-                              Lu
-                            </button>
-                          </div>
-                        )}
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {raw.length >= limit && (
-        <div className="mt-5 text-center">
-          <button
-            type="button"
-            onClick={() => setLimit((l) => l + 50)}
-            className="text-sm text-blue-600 font-medium hover:text-blue-800 transition-colors"
-          >
-            Charger plus
-          </button>
-        </div>
+            ))}
+          </div>
+          <div className="mt-4 bg-white rounded-xl border border-gray-100">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filtered.length}
+              itemsPerPage={NOTIF_PER_PAGE}
+              onPageChange={setCurrentPage}
+            />
+          </div>
+        </>
       )}
     </div>
   );
