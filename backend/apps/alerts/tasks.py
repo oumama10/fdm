@@ -115,3 +115,29 @@ def send_notification_email(notification_id: int):
     )
     notif.lu = True
     notif.save(update_fields=["lu"])
+
+
+@app.task(queue="alerts", ignore_result=True)
+def write_audit_log_task(
+    user_id, action, path, ip_address, user_agent,
+    content_type_id, object_id, ancienne_valeur, nouvelle_valeur,
+):
+    """
+    Persist one JournalAudit row asynchronously via Celery so the HTTP
+    response is never blocked by the DB write. In development
+    (CELERY_TASK_ALWAYS_EAGER=True) this runs synchronously — behaviour
+    is identical, only the thread overhead is removed.
+    """
+    try:
+        JournalAudit.objects.create(
+            id_utilisateur_id=user_id,
+            type_action=f"{action} {path}"[:100],
+            adresse_ip=ip_address,
+            user_agent=user_agent,
+            content_type_id=content_type_id,
+            id_enregistrement_cible=object_id,
+            ancienne_valeur=ancienne_valeur,
+            nouvelle_valeur=nouvelle_valeur,
+        )
+    except Exception:
+        pass

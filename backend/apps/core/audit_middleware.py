@@ -1,11 +1,8 @@
 import json
-from threading import Thread
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.forms.models import model_to_dict
 from django.urls import resolve
-
-from apps.alerts.models import JournalAudit
 
 
 class AuditMiddleware:
@@ -21,6 +18,8 @@ class AuditMiddleware:
         response = self.get_response(request)
 
         if request.method in self.AUDITED_METHODS:
+            from apps.alerts.tasks import write_audit_log_task
+
             user = (
                 request.user
                 if getattr(request, "user", None) and request.user.is_authenticated
@@ -28,21 +27,17 @@ class AuditMiddleware:
             )
             nouvelle_valeur = self._capture_nouvelle_valeur(request, response)
 
-            Thread(
-                target=self._write_audit_log,
-                kwargs={
-                    "user": user,
-                    "action": request.method,
-                    "path": request.path,
-                    "ip_address": self._get_client_ip(request),
-                    "user_agent": request.META.get("HTTP_USER_AGENT", "")[:500],
-                    "content_type_id": getattr(request, "_audit_ct", None),
-                    "object_id": getattr(request, "_audit_pk", None),
-                    "ancienne_valeur": getattr(request, "_audit_before", None),
-                    "nouvelle_valeur": nouvelle_valeur,
-                },
-                daemon=True,
-            ).start()
+            write_audit_log_task.delay(
+                user_id=user.pk if user else None,
+                action=request.method,
+                path=request.path,
+                ip_address=self._get_client_ip(request),
+                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                content_type_id=getattr(request, "_audit_ct", None),
+                object_id=getattr(request, "_audit_pk", None),
+                ancienne_valeur=getattr(request, "_audit_before", None),
+                nouvelle_valeur=nouvelle_valeur,
+            )
 
         return response
 
@@ -101,21 +96,3 @@ class AuditMiddleware:
             return x_forwarded_for.split(",")[0].strip()
         return request.META.get("REMOTE_ADDR")
 
-    @staticmethod
-    def _write_audit_log(
-        user, action, path, ip_address, user_agent,
-        content_type_id, object_id, ancienne_valeur, nouvelle_valeur,
-    ):
-        try:
-            JournalAudit.objects.create(
-                id_utilisateur=user,
-                type_action=f"{action} {path}"[:100],
-                adresse_ip=ip_address,
-                user_agent=user_agent,
-                content_type_id=content_type_id,
-                id_enregistrement_cible=object_id,
-                ancienne_valeur=ancienne_valeur,
-                nouvelle_valeur=nouvelle_valeur,
-            )
-        except Exception:
-            pass

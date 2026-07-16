@@ -27,16 +27,16 @@ services:
       - "6379:6379"
     restart: unless-stopped
 
-  # ── Backend Django ─────────────────────────────────────────────────────────
+  # ── Backend Django (Gunicorn) ──────────────────────────────────────────────
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     volumes:
-      - ./backend:/app          # bind-mount : hot reload
-      - media_data:/app/media   # fichiers uploadés / PDF générés
-    ports:
-      - "8000:8000"
+      - ./backend:/app          # bind-mount : hot reload on code changes
+      - media_data:/app/media   # uploaded files / generated PDFs
+    # No host port exposed — Nginx is the only external entry-point.
+    # Direct access for debugging: `docker compose exec backend python manage.py ...`
     env_file:
       - .env
     depends_on:
@@ -44,7 +44,25 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-    command: python manage.py runserver 0.0.0.0:8000
+    command: >
+      gunicorn config.wsgi:application
+      --bind 0.0.0.0:8000
+      --workers 4
+      --timeout 120
+      --access-logfile -
+      --error-logfile -
+    restart: unless-stopped
+
+  # ── Nginx (reverse-proxy + media serving) ─────────────────────────────────
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "8000:80"     # External port 8000 → Nginx → Gunicorn (same URL as before)
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - media_data:/app/media:ro    # serve /media/ directly without hitting Django
+    depends_on:
+      - backend
     restart: unless-stopped
 
   # ── Frontend React/Vite ────────────────────────────────────────────────────
@@ -58,7 +76,7 @@ services:
     ports:
       - "5173:5173"
     environment:
-      - BACKEND_HOST=backend
+      - BACKEND_HOST=backend   # Vite dev-server proxy → http://backend:8000 (bypasses Nginx)
     env_file:
       - .env
     depends_on:

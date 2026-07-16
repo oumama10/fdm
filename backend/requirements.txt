@@ -1,3 +1,6 @@
+## WSGI Server
+gunicorn>=22.0,<24.0
+
 ## Core Django
 Django>=6.0,<7.0
 django-environ>=0.11
@@ -5,7 +8,7 @@ whitenoise>=6.7
 psycopg2-binary>=2.9.0
 
 ## REST Framework
-djangorestframework>=3.15,<3.17
+djangorestframework>=3.15
 djangorestframework-simplejwt>=5.3
 djangorestframework-camel-case>=1.4
 drf-nested-routers>=0.93

@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from .views_auth import LoginView, LogoutView, MeView, RefreshView
+from .views_auth import MeView
 from .views import (
 	BatimentViewSet,
 	BeneficiaireViewSet,
@@ -31,9 +31,8 @@ router.register("types-beneficiaire", TypeBeneficiaireViewSet, basename="type-be
 
 
 urlpatterns = [
-	path("login/", LoginView.as_view(), name="auth-login"),
-	path("refresh/", RefreshView.as_view(), name="auth-refresh"),
-	path("logout/", LogoutView.as_view(), name="auth-logout"),
+	# Auth routes (login/refresh/logout) are declared in config/urls.py under /api/auth/.
+	# Only user-profile endpoints live here.
 	path("me/", MeView.as_view(), name="auth-me"),
 	path("etablissement/config/", EtablissementConfigView.as_view(), name="etablissement-config"),
 ] + router.urls

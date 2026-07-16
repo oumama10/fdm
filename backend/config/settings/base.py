@@ -65,6 +65,7 @@ MIDDLEWARE = [
 	"django.contrib.messages.middleware.MessageMiddleware",
 	"django.middleware.clickjacking.XFrameOptionsMiddleware",
 	"apps.core.audit_middleware.AuditMiddleware",
+	"apps.core.security_middleware.SecurityHeadersMiddleware",
 ]
 
 
