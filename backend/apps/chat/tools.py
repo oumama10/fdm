@@ -201,7 +201,8 @@ TOOLS = [
 def tool_get_stock(designation: str) -> dict:
     from apps.resources.models import Stock
     stocks = Stock.objects.filter(
-        id_ressource__designation__icontains=designation
+        id_ressource__designation__icontains=designation,
+        id_ressource__actif=True,
     ).select_related('id_ressource')
     data = [
         {

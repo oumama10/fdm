@@ -5,18 +5,26 @@
     <title>Alerte Délai</title>
 </head>
 <body>
-    <h2>Alerte Délai pour le Marché {{ marche.reference|default:notification.objet_lie.reference }}</h2>
+{# Rendered from two callers: check_marche_deadlines passes `marche` + `jours_restants`; #}
+{# send_notification_email passes `notification`. Never reference a variable the caller #}
+{# may omit inside a filter argument — a missing var there raises VariableDoesNotExist. #}
+{% if marche %}
+    <h2>Alerte Délai pour le Marché {{ marche.reference }}</h2>
     <p>
-        {% if jours_restants is not None %}
+        {% if jours_restants >= 0 %}
             Il reste <strong>{{ jours_restants }}</strong> jour(s) avant la date limite de livraison.
         {% else %}
-            La date limite de livraison est dépassée.
+            La date limite de livraison est <strong>dépassée</strong>.
         {% endif %}
     </p>
     <p>
-        Marché : <strong>{{ marche.reference|default:notification.objet_lie.reference }}</strong><br>
-        Date limite : <strong>{{ marche.date_livraison_prevue|default:notification.objet_lie.date_livraison_prevue }}</strong>
+        Marché : <strong>{{ marche.reference }}</strong><br>
+        Date limite : <strong>{{ marche.date_livraison_prevue }}</strong>
     </p>
+{% else %}
+    <h2>Notification FMPDF</h2>
+    <p>{{ notification.message }}</p>
+{% endif %}
     <p>
         Merci de prendre les mesures nécessaires.<br>
         <em>Faculté de Médecine - FMPDF</em>

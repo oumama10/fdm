@@ -59,6 +59,8 @@ def _notify_gestionnaires_for_stock(stock_id: int) -> None:
     stock = Stock.objects.select_related("id_ressource").filter(pk=stock_id).first()
     if not stock or stock.seuil_alerte is None:
         return
+    if not stock.id_ressource.actif:
+        return  # article soft-deleted — never alert on it
     if stock.quantite_disponible > stock.seuil_alerte:
         return
 
@@ -102,21 +104,46 @@ def on_stock_bas(sender, instance, **kwargs):
         return
 
     previous = getattr(instance, "_previous_stock_state", None)
-    if previous and previous.get("seuil_alerte") is not None:
+    if previous is None:
+        # Stock row just created (e.g. via ensure_stock_for_consommable when an
+        # article is created). At this point quantite_disponible is still the
+        # default 0, before the initial quantity is applied, so this is not a real
+        # stock "descent" — sending an alert here is a false positive.
+        return
+    if previous.get("seuil_alerte") is not None:
         previous_alert = previous["quantite_disponible"] <= previous["seuil_alerte"]
         current_alert = instance.quantite_disponible <= instance.seuil_alerte
-        if previous_alert and current_alert:
+        # Reaching 0 is its own escalation (STOCK ÉPUISÉ → admins), even if the
+        # stock was already below the alert threshold before this save.
+        just_epuise = (
+            instance.quantite_disponible == 0
+            and previous["quantite_disponible"] > 0
+        )
+        if previous_alert and current_alert and not just_epuise:
             return
 
-    gestionnaires = Utilisateur.objects.filter(
-        id_role__nom_role="gestionnaire_magasin",
-        actif=True,
-    )
     _notify_gestionnaires_for_stock(instance.id_stock)
 
 
 @receiver(post_save, sender=Ressource)
 def ensure_stock_for_consommable(sender, instance, **kwargs):
+    if not instance.actif:
+        # Article soft-deleted (SoftDeleteModel.delete() goes through save()):
+        # purge its stock-alert notifications so users stop seeing alerts for
+        # an article that no longer exists.
+        from apps.alerts.signals import _delete_notifications  # noqa: PLC0415
+
+        stock = Stock.objects.filter(id_ressource=instance).first()
+        if stock:
+            _delete_notifications(
+                stock,
+                notification_types=(
+                    NotificationType.ALERTE_STOCK,
+                    NotificationType.ALERTE_CRITIQUE,
+                ),
+                link_prefixes=("/gestionnaire/stock",),
+            )
+        return
     if instance.is_consommable:
         # Get or create stock, keeping seuil_alerte in sync
         stock, created = Stock.objects.get_or_create(

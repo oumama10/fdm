@@ -1,3 +1,4 @@
+import logging
 from datetime import date
 
 from celery import shared_task
@@ -6,11 +7,37 @@ from django.core.mail import send_mail
 from django.template.loader import render_to_string
 
 from apps.alerts.email_utils import send_alert_email
-from apps.alerts.models import AlerteDelai, Notification, NotificationType
+from apps.alerts.models import AlerteDelai, JournalAudit, Notification, NotificationType
 from apps.alerts.notification_service import create_notification
 from config.celery import app
 from apps.procurement.models import MarcheBC
 from apps.users.models import Utilisateur
+
+logger = logging.getLogger(__name__)
+
+
+def _send_alert_email_safe(to_emails, subject, context):
+    """Send the alert email; never let an email failure abort the task."""
+    try:
+        send_alert_email(to_emails, subject, context)
+    except Exception:
+        logger.exception("Failed to send deadline alert email: %s", subject)
+
+
+def _acquit_stale_alertes(marche, *, keep_niveau, keep_penalite):
+    """
+    Acknowledge any still-active alert for *marche* that isn't the current
+    target level. Prevents a single marché from accumulating stale rows
+    (e.g. a leftover 'warning' after it has escalated to 'critique').
+    """
+    AlerteDelai.objects.filter(
+        id_marche=marche,
+        acquitte=False,
+    ).exclude(
+        niveau_alerte=keep_niveau,
+        penalite_applicable=keep_penalite,
+    ).update(acquitte=True)
+
 
 @app.task(queue="alerts")
 def check_marche_deadlines():
@@ -49,42 +76,63 @@ def check_marche_deadlines():
 
         if jours_restants < 0:
             # ── Overdue ──
-            alerte, created = AlerteDelai.objects.get_or_create(
+            AlerteDelai.objects.get_or_create(
                 niveau_alerte="critique",
                 penalite_applicable=True,
                 acquitte=False,
                 defaults={"date_echeance": marche.date_livraison_prevue, **alerte_kwargs},
                 **alerte_kwargs
             )
+            _acquit_stale_alertes(marche, keep_niveau="critique", keep_penalite=True)
+            for user in gestionnaires:
+                create_notification(
+                    user,
+                    NotificationType.ALERTE_DELAI,
+                    f"Le {type_label} {marche.reference} a dépassé son délai "
+                    f"de livraison de {abs(jours_restants)} jour(s).",
+                    content_object=marche,
+                    lien=f"/gestionnaire/marches/{marche.pk}",
+                )
             subject = f"[FMPDF] URGENCE: Délai dépassé — {marche.reference}"
             context = {"marche": marche, "jours_restants": jours_restants}
-            send_alert_email(destinataires_all, subject, context)
+            _send_alert_email_safe(destinataires_all, subject, context)
 
         elif jours_restants <= critique_days:
             # ── Critical zone ──
-            alerte, created = AlerteDelai.objects.get_or_create(
+            AlerteDelai.objects.get_or_create(
                 niveau_alerte="critique",
                 penalite_applicable=False,
                 acquitte=False,
                 defaults={"date_echeance": marche.date_livraison_prevue, **alerte_kwargs},
                 **alerte_kwargs
             )
+            _acquit_stale_alertes(marche, keep_niveau="critique", keep_penalite=False)
+            for user in gestionnaires:
+                create_notification(
+                    user,
+                    NotificationType.ALERTE_DELAI,
+                    f"Le {type_label} {marche.reference} arrive à échéance "
+                    f"dans {jours_restants} jour(s) — délai critique.",
+                    content_object=marche,
+                    lien=f"/gestionnaire/marches/{marche.pk}",
+                )
             subject = (
                 f"[FMPDF] Alerte délai — {marche.reference} "
                 f"({jours_restants}j restants, {type_label})"
             )
             context = {"marche": marche, "jours_restants": jours_restants}
-            send_alert_email(destinataires_all, subject, context)
+            _send_alert_email_safe(destinataires_all, subject, context)
 
         elif jours_restants <= warning_days:
             # ── Warning zone ──
-            alerte, created = AlerteDelai.objects.get_or_create(
+            AlerteDelai.objects.get_or_create(
                 niveau_alerte="warning",
                 penalite_applicable=False,
                 acquitte=False,
                 defaults={"date_echeance": marche.date_livraison_prevue, **alerte_kwargs},
                 **alerte_kwargs
             )
+            _acquit_stale_alertes(marche, keep_niveau="warning", keep_penalite=False)
             for user in gestionnaires:
                 create_notification(
                     user,

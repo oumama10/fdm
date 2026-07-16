@@ -72,6 +72,9 @@ def delete_notifications_on_retour_delete(sender, instance, **kwargs):
 def delete_notifications_on_stock_delete(sender, instance, **kwargs):
     _delete_notifications(
         instance,
-        notification_types=(NotificationType.ALERTE_STOCK,),
+        notification_types=(
+            NotificationType.ALERTE_STOCK,
+            NotificationType.ALERTE_CRITIQUE,  # « STOCK ÉPUISÉ » sent to admins
+        ),
         link_prefixes=("/gestionnaire/stock",),
     )

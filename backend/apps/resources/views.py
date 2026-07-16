@@ -225,7 +225,8 @@ class StockViewSet(_ReadUpdateViewSet):
     permission_classes = [IsGestionnaireOrFinanciereOrAdmin]
 
     def get_queryset(self):
-        qs = Stock.objects.select_related("id_ressource").all()
+        # id_ressource__actif : exclude stocks of soft-deleted articles
+        qs = Stock.objects.select_related("id_ressource").filter(id_ressource__actif=True)
         alerte = self.request.query_params.get("alerte")
         if alerte and alerte.lower() == "true":
             qs = qs.filter(
@@ -434,6 +435,7 @@ def stock_summary(request):
     total_instances = InstanceRessource.objects.count()
 
     cons_alerts = Stock.objects.filter(
+        id_ressource__actif=True,
         seuil_alerte__isnull=False,
         quantite_disponible__lte=F("seuil_alerte"),
     ).count()
